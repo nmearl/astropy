@@ -581,6 +581,21 @@ class Quantity:
 
         return self._new_like(value, unit, propagate_info=True)
 
+    def reshape(self, *shape, **kwargs):
+        """A quantity with the same data in a new shape.
+
+        As for `numpy.ndarray.reshape`, the shape can be given as a tuple or as
+        separate integers. Other arguments (e.g. ``copy``, or ``order`` for array
+        libraries that support it) are passed on to the ``reshape`` function of
+        the array library.
+        """
+        if len(shape) == 1 and not isinstance(shape[0], numbers.Integral):
+            (shape,) = shape
+
+        value = array_namespace(self._value).reshape(self._value, shape, **kwargs)
+
+        return self._new_like(value, propagate_info=True)
+
     def __str__(self):
         unit = self._unit.to_string()
 

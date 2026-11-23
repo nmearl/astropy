@@ -769,6 +769,23 @@ class TestReductionsAndShapes:
         assert type(a.mT) is MyQuantity
 
 
+class TestMethods:
+    def test_reshape(self, xp):
+        a = q(xp, [1.0, 2.0, 3.0, 4.0], u.m)
+        a.info.name = "x"
+
+        result = a.reshape(2, 2)
+
+        assert_quantity(result, [[1.0, 2.0], [3.0, 4.0]], u.m, xp)
+        assert result.info.name == "x"
+        assert a.shape == (4,)
+
+        # As for numpy arrays, the shape can also be given as a tuple.
+        result = a.reshape((4, 1))
+
+        assert_quantity(result, [[1.0], [2.0], [3.0], [4.0]], u.m, xp)
+
+
 class TestUnitFromArguments:
     def test_pow(self, xp, ns):
         a = q(xp, [1.0, 2.0], u.m)
