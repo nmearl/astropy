@@ -780,6 +780,24 @@ class TestMethods:
         assert result.info.name == "x"
         assert result.value is not a.value
 
+    def test_sum(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+        a.info.name = "x"
+
+        result = a.sum()
+
+        assert_quantity(result, 10.0, u.m, xp)
+        # A sum is a calculation, so info is not kept.
+        assert result.info.name is None
+
+        # As for numpy arrays, the axis can be given by position.
+        assert_quantity(a.sum(0), [4.0, 6.0], u.m, xp)
+        assert_quantity(a.sum(axis=1, keepdims=True), [[3.0], [7.0]], u.m, xp)
+
+        b = MyQuantity(xp.asarray([1.0, 2.0]), u.m)
+
+        assert type(b.sum()) is MyQuantity
+
     def test_reshape(self, xp):
         a = q(xp, [1.0, 2.0, 3.0, 4.0], u.m)
         a.info.name = "x"
