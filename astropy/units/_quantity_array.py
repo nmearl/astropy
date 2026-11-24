@@ -652,6 +652,15 @@ class Quantity:
 
         return self._new_like(value, propagate_info=True)
 
+    def sum(self, axis=None, *, dtype=None, keepdims=False):
+        """The sum of the elements, with the same unit.
+
+        Arguments are those of `sum` in the Array API standard.
+        """
+        return self.__array_namespace__().sum(
+            self, axis=axis, dtype=dtype, keepdims=keepdims
+        )
+
     def __str__(self):
         unit = self._unit.to_string()
 
