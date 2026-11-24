@@ -310,6 +310,41 @@ class TestFunctions:
 
         assert type(result) is MyQuantity
 
+    def test_putmask(self):
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+
+        result = np.putmask(a, [True, False, True], Quantity(10.0, u.cm))
+
+        assert result is None
+        assert a.unit is u.m
+        assert_allclose(a.value, [0.1, 2.0, 0.1])
+
+        with pytest.raises(u.UnitConversionError):
+            np.putmask(a, [True, False, True], Quantity(1.0, u.s))
+
+        assert_allclose(a.value, [0.1, 2.0, 0.1])
+
+    def test_putmask_plain_arrays(self):
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+
+        # As for other numpy functions, 0, inf and nan can have any unit.
+        np.putmask(a, [True, False, False], 0.0)
+
+        assert_allclose(a.value, [0.0, 2.0, 3.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.putmask(a, [True, False, False], 1.0)
+
+        # A plain array can be given dimensionless values.
+        b = np.zeros(2)
+
+        np.putmask(b, [True, False], Quantity(50.0, u.percent))
+
+        assert_allclose(b, [0.5, 0.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.putmask(b, [True, False], Quantity(1.0, u.m))
+
     def test_unsupported(self):
         a = Quantity([1.0, 2.0], u.m)
 
