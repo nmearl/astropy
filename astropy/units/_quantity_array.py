@@ -262,6 +262,9 @@ class Quantity:
     def __array_ufunc__(self, function, method, *inputs, **kwargs):
         return _numpy_compat.array_ufunc(function, method, *inputs, **kwargs)
 
+    def __array_function__(self, function, types, args, kwargs):
+        return _numpy_compat.array_function(self, function, types, args, kwargs)
+
     def __jax_array__(self):
         # Quantities cannot be converted to JAX arrays, see open issue.
         # Returns the quantity itself to make JAX operators defer to it;
