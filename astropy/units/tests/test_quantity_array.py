@@ -770,6 +770,16 @@ class TestReductionsAndShapes:
 
 
 class TestMethods:
+    def test_copy(self, xp):
+        a = q(xp, [1.0, 2.0], u.m)
+        a.info.name = "x"
+
+        result = a.copy()
+
+        assert_quantity(result, [1.0, 2.0], u.m, xp)
+        assert result.info.name == "x"
+        assert result.value is not a.value
+
     def test_reshape(self, xp):
         a = q(xp, [1.0, 2.0, 3.0, 4.0], u.m)
         a.info.name = "x"

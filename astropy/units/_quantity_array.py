@@ -488,6 +488,12 @@ class Quantity:
 
         return np.asarray(value, dtype=dtype, copy=copy)
 
+    def copy(self):
+        """A copy of the quantity."""
+        value = array_namespace(self._value).asarray(self._value, copy=True)
+
+        return self._new_like(value, propagate_info=True)
+
     def to(self, unit, equivalencies=[], copy=True):
         """Return a new quantity converted to ``unit``.
 
