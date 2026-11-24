@@ -274,6 +274,52 @@ class TestOutput:
             np.add(a, a, out=a, where=Quantity([True, False], u.m))
 
 
+class TestFunctions:
+    def test_concatenate(self):
+        a = Quantity([1.0, 2.0], u.m)
+        b = Quantity([3.0], u.km)
+
+        result = np.concatenate([a, b])
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 2.0, 3000.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.concatenate([a, Quantity([1.0], u.s)])
+
+    def test_concatenate_plain_arrays(self):
+        a = Quantity([1.0, 2.0], u.m)
+
+        # As for other numpy functions, 0, inf and nan can have any unit.
+        result = np.concatenate([[0.0], a])
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.0, 1.0, 2.0])
+
+        result = np.concatenate([np.zeros(1), a])
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.0, 1.0, 2.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.concatenate([a, [1.0]])
+
+    def test_concatenate_subclass(self):
+        result = np.concatenate([Quantity([1.0], u.m), MyQuantity([2.0], u.m)])
+
+        assert type(result) is MyQuantity
+
+    def test_unsupported(self):
+        a = Quantity([1.0, 2.0], u.m)
+
+        with pytest.raises(TypeError, match="no implementation found"):
+            np.median(a)
+
+        with pytest.raises(TypeError, match="'out'"):
+            np.concatenate([a, a], out=Quantity(np.zeros(4), u.m))
+
+
 class TestResultClass:
     def test_subclass(self):
         result = np.add(MyQuantity([1.0, 2.0], u.m), Quantity(1.0, u.m))

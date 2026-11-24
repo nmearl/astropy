@@ -21,6 +21,7 @@ from .converters import (
     converters_and_unit,
     writes_partially,
 )
+from .function_helpers import FUNCTION_HELPERS
 from .namespace import _is_quantity_unit, _wrap, apply_converter, split
 from .rules import (
     ARBITRARY,
@@ -41,6 +42,8 @@ UFUNC_RULES = {
     if isinstance(getattr(np, name, None), np.ufunc)
 }
 UFUNC_RULES[np.power] = UFUNC_RULES[np.float_power] = "pow"
+
+FUNCTIONS = {np.concatenate: FUNCTION_HELPERS[np.concatenate]}
 
 
 def _arbitrary(x, unit):
@@ -223,3 +226,38 @@ def array_ufunc(function, method, *inputs, **kwargs):
         return _result(result, unit, outputs[0], inputs)
 
     return tuple(map(_result, result, units, outputs, (inputs,) * function.nout))
+
+
+def array_function(source, function, types, args, kwargs):
+    """Evaluate a numpy function for quantities.
+
+    Only functions in ``FUNCTIONS`` are supported.
+    """
+    if not all(
+        issubclass(t, (np.ndarray, _quantity_array.Quantity, _LegacyQuantity))
+        for t in types
+    ):
+        return NotImplemented
+
+    if not isinstance(source._value, np.ndarray):
+        raise TypeError(
+            "numpy functions are only supported for quantities with numpy "
+            "arrays as values; use the namespace of the quantity instead."
+        )
+
+    helper = FUNCTIONS.get(function)
+
+    if helper is None:
+        return NotImplemented
+
+    if kwargs.get("out") is not None:
+        raise TypeError(f"'{function.__name__}' does not support 'out' for quantities.")
+
+    try:
+        args, kwargs, unit, out = helper(*args, **kwargs)
+    except NotImplementedError:
+        return NotImplemented
+
+    result = function(*args, **kwargs)
+
+    return source._new_like(result, unit)

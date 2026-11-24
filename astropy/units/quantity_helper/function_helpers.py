@@ -391,6 +391,10 @@ def nan_to_num(x, copy=True, nan=0.0, posinf=None, neginf=None):
 def _as_quantity(a):
     """Convert argument to a Quantity (or raise NotImplementedError)."""
     from astropy.units import Quantity
+    from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
+
+    if isinstance(a, ArrayAPIQuantity):
+        return a
 
     try:
         return Quantity(a, copy=None, subok=True)
@@ -425,7 +429,7 @@ def _quantities2arrays(*args, unit_from_first=False):
     # If we care about the unit being explicit, then check whether this
     # argument actually had a unit, or was likely inferred.
     if not unit_from_first and (
-        q.unit is q._default_unit and not hasattr(args[0], "unit")
+        not hasattr(args[0], "unit") and q.unit is q._default_unit
     ):
         # Here, the argument could still be things like [10*u.one, 11.*u.one]),
         # i.e., properly dimensionless.  So, we only override with anything
