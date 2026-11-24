@@ -785,6 +785,77 @@ class TestMethods:
 
         assert_quantity(result, [[1.0], [2.0], [3.0], [4.0]], u.m, xp)
 
+    def test_ravel(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+        a.info.name = "x"
+
+        result = a.ravel()
+
+        assert_quantity(result, [1.0, 2.0, 3.0, 4.0], u.m, xp)
+        assert result.info.name == "x"
+        assert a.shape == (2, 2)
+
+    def test_flatten(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+        a.info.name = "x"
+
+        result = a.flatten()
+
+        assert_quantity(result, [1.0, 2.0, 3.0, 4.0], u.m, xp)
+        assert result.info.name == "x"
+        assert a.shape == (2, 2)
+
+    def test_transpose(self, xp):
+        a = q(xp, [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], u.m)
+        a.info.name = "x"
+
+        result = a.transpose()
+
+        assert_quantity(result, [[1.0, 4.0], [2.0, 5.0], [3.0, 6.0]], u.m, xp)
+        assert result.info.name == "x"
+        assert a.shape == (2, 3)
+
+        # As for numpy arrays, the axes can be given as a tuple or as
+        # separate integers.
+        b = q(xp, [[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]], u.m)
+
+        assert a.transpose(1, 0).shape == (3, 2)
+        assert b.transpose(1, 2, 0).shape == (2, 3, 1)
+        assert b.transpose((2, 0, 1)).shape == (3, 1, 2)
+
+    def test_swapaxes(self, xp):
+        a = q(xp, [[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]], u.m)
+        a.info.name = "x"
+
+        result = a.swapaxes(0, 2)
+
+        assert_quantity(
+            result, [[[1.0], [4.0]], [[2.0], [5.0]], [[3.0], [6.0]]], u.m, xp
+        )
+        assert result.info.name == "x"
+        assert a.shape == (1, 2, 3)
+
+        # As for numpy arrays, axes can be counted from the end.
+        assert a.swapaxes(1, -1).shape == (1, 3, 2)
+
+    def test_squeeze(self, xp):
+        a = q(xp, [[[1.0], [2.0]]], u.m)
+        a.info.name = "x"
+
+        result = a.squeeze()
+
+        assert_quantity(result, [1.0, 2.0], u.m, xp)
+        assert result.info.name == "x"
+        assert a.shape == (1, 2, 1)
+
+        # As for numpy arrays, the axes to remove can be given.
+        assert a.squeeze(axis=0).shape == (2, 1)
+        assert a.squeeze(axis=(0, 2)).shape == (2,)
+
+        b = q(xp, [1.0, 2.0], u.m)
+
+        assert b.squeeze().shape == (2,)
+
 
 class TestUnitFromArguments:
     def test_pow(self, xp, ns):
