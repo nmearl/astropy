@@ -584,15 +584,65 @@ class Quantity:
     def reshape(self, *shape, **kwargs):
         """A quantity with the same data in a new shape.
 
-        As for `numpy.ndarray.reshape`, the shape can be given as a tuple or as
-        separate integers. Other arguments (e.g. ``copy``, or ``order`` for array
-        libraries that support it) are passed on to the ``reshape`` function of
-        the array library.
+        The shape can be given as a tuple or as separate integers. Other arguments
+        (e.g. ``copy``, or ``order`` for array libraries that support it) are passed
+        on to the ``reshape`` function of the array library.
         """
         if len(shape) == 1 and not isinstance(shape[0], numbers.Integral):
             (shape,) = shape
 
         value = array_namespace(self._value).reshape(self._value, shape, **kwargs)
+
+        return self._new_like(value, propagate_info=True)
+
+    def ravel(self):
+        """A one-dimensional quantity with the same data.
+
+        This uses ``reshape``, since ``ravel`` is not part of the Array API standard.
+        """
+        value = array_namespace(self._value).reshape(self._value, (-1,))
+
+        return self._new_like(value, propagate_info=True)
+
+    def flatten(self):
+        """A one-dimensional copy of the quantity."""
+        value = array_namespace(self._value).reshape(self._value, (-1,), copy=True)
+
+        return self._new_like(value, propagate_info=True)
+
+    def transpose(self, *axes):
+        """Reverse or permute the axes of the quantity.
+
+        The axes can be given as a tuple or as separate integers.
+        """
+        if len(axes) == 1 and not isinstance(axes[0], numbers.Integral):
+            (axes,) = axes
+
+        if not axes:
+            axes = tuple(reversed(range(self.ndim)))
+
+        value = array_namespace(self._value).permute_dims(self._value, axes)
+
+        return self._new_like(value, propagate_info=True)
+
+    def swapaxes(self, axis1, axis2):
+        """A quantity with two axes interchanged."""
+        axes = list(range(self.ndim))
+        axes[axis1], axes[axis2] = axes[axis2], axes[axis1]
+
+        value = array_namespace(self._value).permute_dims(self._value, tuple(axes))
+
+        return self._new_like(value, propagate_info=True)
+
+    def squeeze(self, axis=None):
+        """A quantity with axes of length one removed.
+
+        If ``axis`` is not given, all such axes are removed.
+        """
+        if axis is None:
+            axis = tuple(i for i, n in enumerate(self.shape) if n == 1)
+
+        value = array_namespace(self._value).squeeze(self._value, axis=axis)
 
         return self._new_like(value, propagate_info=True)
 
