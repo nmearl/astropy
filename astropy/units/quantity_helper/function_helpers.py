@@ -327,10 +327,13 @@ def full_like(a, fill_value, *args, **kwargs):
 
 def putmask_impl(a, /, mask, values):
     from astropy.units import Quantity
+    from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
 
-    if isinstance(a, Quantity):
-        return (a.view(np.ndarray), mask, a._to_own_unit(values)), {}, a.unit, None
-    elif isinstance(values, Quantity):
+    if isinstance(a, (Quantity, ArrayAPIQuantity)):
+        array = a._value if isinstance(a, ArrayAPIQuantity) else a.view(np.ndarray)
+
+        return (array, mask, a._to_own_unit(values)), {}, a.unit, None
+    elif isinstance(values, (Quantity, ArrayAPIQuantity)):
         return (a, mask, values.to_value(dimensionless_unscaled)), {}, None, None
     else:
         raise NotImplementedError

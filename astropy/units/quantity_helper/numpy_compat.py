@@ -43,7 +43,10 @@ UFUNC_RULES = {
 }
 UFUNC_RULES[np.power] = UFUNC_RULES[np.float_power] = "pow"
 
-FUNCTIONS = {np.concatenate: FUNCTION_HELPERS[np.concatenate]}
+FUNCTIONS = {
+    np.concatenate: FUNCTION_HELPERS[np.concatenate],
+    np.putmask: FUNCTION_HELPERS[np.putmask]
+}
 
 
 def _arbitrary(x, unit):
@@ -259,5 +262,8 @@ def array_function(source, function, types, args, kwargs):
         return NotImplemented
 
     result = function(*args, **kwargs)
+
+    if unit is None or result is None:
+        return result
 
     return source._new_like(result, unit)
