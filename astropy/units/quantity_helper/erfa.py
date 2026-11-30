@@ -26,7 +26,7 @@ erfa_ufuncs = (
     "pv2s", "pvdpv", "pvm", "pvmpv", "pvppv", "pvstar", "pvtob", "pvu", "pvup",
     "pvxpv", "rxpv", "s2pv", "s2xpv", "starpv", "sxpv", "trxpv", "gd2gc", "gd2gce",
     "gc2gd", "gc2gde", "ldn", "apco13", "aper", "apio",
-    "atciq", "atciqn", "atciqz", "aticq", "atioq", "atoiq",
+    "atciq", "atciqn", "aticqn", "atciqz", "aticq", "atioq", "atoiq",
 )  # fmt: skip
 
 
