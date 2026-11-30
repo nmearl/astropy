@@ -429,6 +429,30 @@ class TestFunctions:
             assert type(result) is Quantity
             assert result.unit is u.m
 
+    def test_amax_amin(self):
+        a = Quantity([[1.0, 2.0], [3.0, 6.0]], u.m)
+
+        result = np.amax(a, axis=0)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [3.0, 6.0])
+
+        result = np.amin(a, initial=Quantity(50.0, u.cm))
+
+        assert result.unit is u.m
+        assert_allclose(result.value, 0.5)
+
+    def test_argmin_argmax(self):
+        a = Quantity([[1.0, 6.0], [3.0, 2.0]], u.m)
+
+        # Indices have no unit.
+        assert np.argmax(a) == 1
+        assert np.argmin(a) == 0
+        assert not isinstance(np.argmax(a), Quantity)
+        assert_array_equal(np.argmax(a, axis=0), [1, 0])
+        assert_array_equal(np.argmin(a, axis=1, keepdims=True), [[0], [1]])
+
     def test_reductions_numpy_arguments(self):
         a = Quantity([1.0, 2.0, 3.0], u.m)
 

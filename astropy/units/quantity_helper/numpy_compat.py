@@ -46,7 +46,10 @@ UFUNC_RULES[np.power] = UFUNC_RULES[np.float_power] = "pow"
 
 
 def _reduction(function, result_unit=lambda a: a.unit):
-    """Helper for a numpy reduction, with result unit ``result_unit(a)``."""
+    """Helper for a numpy reduction, with result unit ``result_unit(a)``.
+
+    If that unit is None, the result is a plain array.
+    """
     signature = inspect.signature(function)
 
     def helper(*args, **kwargs):
@@ -94,7 +97,20 @@ FUNCTIONS = {
     np.linalg.svd: FUNCTION_HELPERS[np.linalg.svd],
     **{
         function: _reduction(function)
-        for function in (np.sum, np.max, np.min, np.mean, np.ptp, np.std)
+        for function in (
+            np.sum,
+            np.max,
+            np.amax,
+            np.min,
+            np.amin,
+            np.mean,
+            np.ptp,
+            np.std,
+        )
+    },
+    **{
+        function: _reduction(function, lambda a: None)
+        for function in (np.argmin, np.argmax)
     },
     np.var: _reduction(np.var, lambda a: a.unit**2),
     np.prod: _prod,
