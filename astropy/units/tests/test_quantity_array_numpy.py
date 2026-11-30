@@ -402,20 +402,6 @@ class TestFunctions:
         with pytest.raises(u.UnitConversionError):
             np.sum(a, initial=Quantity(1.0, u.s))
 
-    def test_sum_out(self):
-        a = Quantity([1.0, 2.0], u.m)
-
-        with pytest.raises(TypeError, match="'out'"):
-            np.sum(a, out=Quantity(0.0, u.m))
-
-        # A plain array given as out by position would lose the unit.
-        out = np.zeros(())
-
-        with pytest.raises(TypeError):
-            np.sum(a, None, None, out)
-
-        assert out == 0.0
-
     def test_reductions(self):
         a = Quantity([[1.0, 2.0], [3.0, 6.0]], u.m)
 
@@ -470,17 +456,14 @@ class TestFunctions:
         with pytest.raises(u.UnitConversionError):
             np.min(a, initial=Quantity(1.0, u.s))
 
-        with pytest.raises(TypeError, match="'out'"):
-            np.max(a, out=Quantity(0.0, u.m))
-
         # A plain array given as out by position would lose the unit; for
         # max, out comes before keepdims, for mean after dtype.
         out = np.zeros(())
 
-        with pytest.raises(TypeError):
+        with pytest.raises(u.UnitTypeError):
             np.max(a, None, out)
 
-        with pytest.raises(TypeError):
+        with pytest.raises(u.UnitTypeError):
             np.mean(a, None, None, out)
 
         assert out == 0.0
@@ -571,9 +554,6 @@ class TestFunctions:
         with pytest.raises(u.UnitsError):
             np.cumprod(Quantity([1.0, 2.0], u.m))
 
-        with pytest.raises(TypeError, match="'out'"):
-            np.cumprod(Quantity([1.0], u.one), out=Quantity([0.0], u.one))
-
     def test_nan_reductions(self):
         a = Quantity([[1.0, np.nan], [3.0, 6.0]], u.m)
 
@@ -624,8 +604,102 @@ class TestFunctions:
         with pytest.raises(TypeError, match="no implementation found"):
             np.median(a)
 
-        with pytest.raises(TypeError, match="'out'"):
-            np.concatenate([a, a], out=Quantity(np.zeros(4), u.m))
+
+class TestFunctionOutput:
+    def test_out(self):
+        a = Quantity([1.0, 2.0], u.m)
+        out = Quantity(0.0, u.s)
+
+        result = np.sum(a, out=out)
+
+        # The result is written to out, which gets the unit of the result.
+        assert result is out
+        assert out.unit is u.m
+        assert_allclose(out.value, 3.0)
+
+        # Also when out is given by position.
+        np.max(a, None, out)
+
+        assert_allclose(out.value, 2.0)
+
+        out = Quantity(np.zeros(3), u.one)
+
+        result = np.concatenate([a, Quantity([300.0], u.cm)], out=out)
+
+        assert result is out
+        assert out.unit is u.m
+        assert_allclose(out.value, [1.0, 2.0, 3.0])
+
+    def test_out_unit_changes(self):
+        out = Quantity(np.zeros(2), u.m)
+
+        np.cumprod(Quantity([2.0, 3.0], u.percent), out=out)
+
+        assert out.unit is u.dimensionless_unscaled
+        assert_allclose(out.value, [0.02, 0.0006])
+
+        out = Quantity(0.0, u.m)
+
+        np.var(Quantity([1.0, 2.0, 3.0], u.m), out=out)
+
+        assert out.unit == u.m**2
+        assert_allclose(out.value, 2 / 3)
+
+    def test_out_checked_before_writing(self):
+        a = Quantity([1.5, 2.0], u.m)
+
+        # A class that cannot hold the unit of the result.
+        out = Length(np.zeros(()), u.m)
+
+        with pytest.raises(u.UnitTypeError):
+            np.var(a, out=out)
+
+        assert out.unit is u.m
+        assert out.value == 0.0
+
+        # A dtype that cannot hold the result.
+        out = Quantity(np.zeros((), dtype=int), u.m, dtype=int)
+
+        with pytest.raises(TypeError, match="cast"):
+            np.sum(a, out=out)
+
+        assert out.value == 0
+
+        # Plain arrays cannot hold a result with a unit.
+        out = np.zeros(())
+
+        with pytest.raises(u.UnitTypeError):
+            np.sum(a, out=out)
+
+        assert out == 0.0
+
+    def test_out_with_plain_input(self):
+        # Plain input is taken to be dimensionless.
+        out = Quantity(0.0, u.m)
+
+        result = np.var(np.array([1.0, 2.0, 3.0]), out=out)
+
+        assert result is out
+        assert out.unit == u.dimensionless_unscaled
+        assert_allclose(out.value, 2 / 3)
+
+        np.prod(np.array([2.0, 3.0]), out=out)
+
+        assert out.unit == u.dimensionless_unscaled
+        assert_allclose(out.value, 6.0)
+
+    def test_out_plain_results(self):
+        a = Quantity([1.0, 6.0, 3.0], u.m)
+        out = np.zeros((), dtype=int)
+
+        result = np.argmax(a, out=out)
+
+        assert result is out
+        assert out == 1
+
+        # Quantities cannot hold a result without a unit.
+        with pytest.raises(TypeError, match="non-quantity"):
+            np.argmax(a, out=Quantity(np.zeros((), dtype=int), u.m, dtype=int))
 
 
 class TestResultClass:
