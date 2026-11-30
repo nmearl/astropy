@@ -702,6 +702,37 @@ class Quantity:
         """The mean of the elements, with the same unit."""
         return self.__array_namespace__().mean(self, axis=axis, keepdims=keepdims)
 
+    def clip(self, min=None, max=None):
+        """The quantity with values clipped to ``min`` and ``max``.
+
+        The bounds are converted to the unit of the quantity.
+        """
+        return self.__array_namespace__().clip(self, min, max)
+
+    def round(self):
+        """The quantity with values rounded to the nearest integer, with the same unit."""
+        return self.__array_namespace__().round(self)
+
+    def cumsum(self, axis=None, *, dtype=None):
+        """The cumulative sum of the elements, with the same unit.
+
+        The sum is over the flattened quantity if ``axis`` is not given.
+        """
+        x = self.ravel() if axis is None else self
+        axis = 0 if axis is None else axis
+
+        return self.__array_namespace__().cumulative_sum(x, axis=axis, dtype=dtype)
+
+    def cumprod(self, axis=None, *, dtype=None):
+        """The cumulative product of the elements, which have to be dimensionless.
+
+        The product is over the flattened quantity if ``axis`` is not given.
+        """
+        x = self.ravel() if axis is None else self
+        axis = 0 if axis is None else axis
+
+        return self.__array_namespace__().cumulative_prod(x, axis=axis, dtype=dtype)
+
     def __str__(self):
         unit = self._unit.to_string()
 

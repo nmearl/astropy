@@ -29,6 +29,7 @@ from .rules import (
     BINARY_RULES,
     UNARY_RULES,
     array_power,
+    dimensionless_to_dimensionless,
     plan,
     static_power,
 )
@@ -91,6 +92,22 @@ def _prod(*args, **kwargs):
     return (apply_converter(_data_array(a), conv),), arguments, unit, None
 
 
+_CUMPROD_SIGNATURE = inspect.signature(np.cumprod)
+
+
+def _cumprod(*args, **kwargs):
+    """Helper for `numpy.cumprod`, which requires dimensionless input."""
+    arguments = _CUMPROD_SIGNATURE.bind(*args, **kwargs).arguments
+    a = arguments.pop("a")
+
+    if arguments.get("out") is not None:
+        raise NotImplementedError
+
+    (conv,), unit = plan(dimensionless_to_dimensionless, (a.unit,))
+
+    return (apply_converter(_data_array(a), conv),), arguments, unit, None
+
+
 FUNCTIONS = {
     np.concatenate: FUNCTION_HELPERS[np.concatenate],
     np.putmask: FUNCTION_HELPERS[np.putmask],
@@ -106,6 +123,7 @@ FUNCTIONS = {
             np.mean,
             np.ptp,
             np.std,
+            np.cumsum,
         )
     },
     **{
@@ -114,6 +132,7 @@ FUNCTIONS = {
     },
     np.var: _reduction(np.var, lambda a: a.unit**2),
     np.prod: _prod,
+    np.cumprod: _cumprod,
 }
 
 
