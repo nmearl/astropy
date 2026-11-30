@@ -13,6 +13,7 @@ from astropy.units import _quantity_array
 from astropy.units.core import dimensionless_unscaled
 from astropy.units.errors import UnitConversionError
 from astropy.units.quantity import Quantity as _LegacyQuantity
+from astropy.units.si import percent
 
 from .converters import (
     can_have_arbitrary_unit,
@@ -89,6 +90,24 @@ def _dimensionless(function):
     return helper
 
 
+def _quantile(function, q_unit):
+    """Helper for a numpy quantile function, with ``q`` converted to ``q_unit``."""
+    signature = inspect.signature(function)
+
+    def helper(*args, **kwargs):
+        arguments = signature.bind(*args, **kwargs).arguments
+        a = _as_quantity(arguments.pop("a"))
+        q = arguments.pop("q")
+        out = arguments.pop("out", None)
+
+        if isinstance(q, (_quantity_array.Quantity, _LegacyQuantity)):
+            q = q.to_value(q_unit)
+
+        return (_data_array(a), q), arguments, a.unit, out
+
+    return helper
+
+
 _PROD_SIGNATURE = inspect.signature(np.prod)
 
 
@@ -131,6 +150,8 @@ FUNCTIONS = {
             np.nanmean,
             np.nanstd,
             np.nancumsum,
+            np.median,
+            np.nanmedian,
         )
     },
     **{
@@ -144,6 +165,14 @@ FUNCTIONS = {
         for function in (np.cumprod, np.nancumprod, np.nanprod)
     },
     np.nanvar: _reduction(np.nanvar, lambda a: a.unit**2),
+    **{
+        function: _quantile(function, dimensionless_unscaled)
+        for function in (np.quantile, np.nanquantile)
+    },
+    **{
+        function: _quantile(function, percent)
+        for function in (np.percentile, np.nanpercentile)
+    },
 }
 
 
