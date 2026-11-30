@@ -131,9 +131,9 @@ def _check_arguments(name, args, kwargs):
 
 def _converted(name, args, rule=same_unit):
     """Values of ``args``, converted following ``rule``, and the result unit."""
-    values, units = zip(*map(split, args))
+    values, units = zip(*(split(x) for x in args))
 
-    if not any(map(_is_quantity_unit, units)):
+    if not any(_is_quantity_unit(unit) for unit in units):
         return list(args), None
 
     converters, unit = plan(rule, units, (("name", name),))
@@ -296,7 +296,7 @@ def _range_values(name, args, unit):
     argument is a quantity, the values are taken to be in ``unit``.
     """
     unit = _optional_unit(unit)
-    values, units = zip(*map(split, args))
+    values, units = zip(*(split(x) for x in args))
     quantity_units = [unit for unit in units if _is_quantity_unit(unit)]
 
     if not quantity_units:
@@ -318,6 +318,30 @@ def _range_values(name, args, unit):
 def _given(**kwargs):
     """The keyword arguments that are not `None`."""
     return {key: value for key, value in kwargs.items() if value is not None}
+
+
+def _prod_plan(unit, shape, axis):
+    """Converter and unit of the product over ``axis`` of values in ``unit``.
+
+    If ``shape`` is None, the number of elements is taken to be unknown.
+    """
+    n = None
+
+    if shape is not None:
+        if axis is None:
+            axes = range(len(shape))
+        else:
+            axes = (axis,) if isinstance(axis, numbers.Integral) else axis
+
+        sizes = [shape[i] for i in axes]
+
+        # Unknown sizes are None, or nan for dask.
+        if all(isinstance(size, int) for size in sizes):
+            n = math.prod(sizes)
+
+    (conv,), unit = plan(prod_rule, (unit,), (("n", n),))
+
+    return conv, unit
 
 
 class QuantityNamespace:
@@ -396,18 +420,8 @@ class QuantityNamespace:
         if not _is_quantity_unit(unit):
             return self._xp.prod(x, axis=axis, **kwargs)
 
-        shape = value.shape
+        conv, unit = _prod_plan(unit, value.shape, axis)
 
-        if axis is None:
-            axes = range(len(shape))
-        else:
-            axes = (axis,) if isinstance(axis, int) else axis
-
-        sizes = [shape[i] for i in axes]
-        # Unknown sizes are None, or nan for dask.
-        known = all(isinstance(size, int) for size in sizes)
-        n = math.prod(sizes) if known else None
-        (conv,), unit = plan(prod_rule, (unit,), (("n", n),))
         result = self._xp.prod(apply_converter(value, conv), axis=axis, **kwargs)
 
         return _wrap(result, unit, (x,))
