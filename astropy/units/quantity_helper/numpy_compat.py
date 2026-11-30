@@ -22,7 +22,7 @@ from .converters import (
     converters_and_unit,
     writes_partially,
 )
-from .function_helpers import FUNCTION_HELPERS, _data_array
+from .function_helpers import FUNCTION_HELPERS, _as_quantity, _data_array
 from .namespace import _is_quantity_unit, _prod_plan, _wrap, apply_converter, split
 from .rules import (
     ARBITRARY,
@@ -55,17 +55,15 @@ def _reduction(function, result_unit=lambda a: a.unit):
 
     def helper(*args, **kwargs):
         arguments = signature.bind(*args, **kwargs).arguments
-        a = arguments.pop("a")
+        a = _as_quantity(arguments.pop("a"))
         unit = result_unit(a)
-
-        if arguments.get("out") is not None:
-            raise NotImplementedError
+        out = arguments.pop("out", None)
 
         for name in ("initial", "mean"):
             if name in arguments:
                 arguments[name] = a._to_own_unit(arguments[name])
 
-        return (_data_array(a),), arguments, unit, None
+        return (_data_array(a),), arguments, unit, out
 
     return helper
 
@@ -76,10 +74,8 @@ def _dimensionless(function):
 
     def helper(*args, **kwargs):
         arguments = signature.bind(*args, **kwargs).arguments
-        a = arguments.pop("a")
-
-        if arguments.get("out") is not None:
-            raise NotImplementedError
+        a = _as_quantity(arguments.pop("a"))
+        out = arguments.pop("out", None)
 
         (conv,), unit = plan(dimensionless_to_dimensionless, (a.unit,))
 
@@ -88,7 +84,7 @@ def _dimensionless(function):
                 arguments["initial"], unit=dimensionless_unscaled
             )
 
-        return (apply_converter(_data_array(a), conv),), arguments, unit, None
+        return (apply_converter(_data_array(a), conv),), arguments, unit, out
 
     return helper
 
@@ -99,10 +95,8 @@ _PROD_SIGNATURE = inspect.signature(np.prod)
 def _prod(*args, **kwargs):
     """Helper for `numpy.prod`, with unit to the power of the number of elements."""
     arguments = _PROD_SIGNATURE.bind(*args, **kwargs).arguments
-    a = arguments.pop("a")
-
-    if arguments.get("out") is not None:
-        raise NotImplementedError
+    a = _as_quantity(arguments.pop("a"))
+    out = arguments.pop("out", None)
 
     shape = None if "where" in arguments else a.shape
     conv, unit = _prod_plan(a.unit, shape, arguments.get("axis"))
@@ -112,7 +106,7 @@ def _prod(*args, **kwargs):
             arguments["initial"], unit=dimensionless_unscaled
         )
 
-    return (apply_converter(_data_array(a), conv),), arguments, unit, None
+    return (apply_converter(_data_array(a), conv),), arguments, unit, out
 
 
 FUNCTIONS = {
@@ -231,24 +225,25 @@ def _output_value(output, unit, inputs, function):
             "Can only store output in quantities with numpy arrays as values."
         )
 
-    # Python numbers are kept, since they do not set the type of the result.
-    values = [split(x)[0] for x in inputs]
-    result_type = np.result_type(
-        *[
-            v if isinstance(v, (numbers.Number, np.ndarray)) else np.asarray(v)
-            for v in values
-        ]
-    )
-
-    if not (
-        result_type.names
-        or output.dtype.names
-        or np.can_cast(result_type, output.dtype, casting="same_kind")
-    ):
-        raise TypeError(
-            "Arguments cannot be cast safely to inplace output with "
-            f"dtype={output.dtype}"
+    if inputs:
+        # Python numbers are kept, since they do not set the type of the result.
+        values = [split(x)[0] for x in inputs]
+        result_type = np.result_type(
+            *[
+                v if isinstance(v, (numbers.Number, np.ndarray)) else np.asarray(v)
+                for v in values
+            ]
         )
+
+        if not (
+            result_type.names
+            or output.dtype.names
+            or np.can_cast(result_type, output.dtype, casting="same_kind")
+        ):
+            raise TypeError(
+                "Arguments cannot be cast safely to inplace output with "
+                f"dtype={output.dtype}"
+            )
 
     return output._value
 
@@ -359,15 +354,22 @@ def array_function(source, function, types, args, kwargs):
     if helper is None:
         return NotImplemented
 
-    if kwargs.get("out") is not None:
-        raise TypeError(f"'{function.__name__}' does not support 'out' for quantities.")
+    out = kwargs.pop("out", None)
 
     try:
-        args, kwargs, unit, out = helper(*args, **kwargs)
+        args, kwargs, unit, helper_out = helper(*args, **kwargs)
+        out = helper_out if out is None else out
     except NotImplementedError:
         return NotImplemented
 
+    if out is not None:
+        inputs = [arg for arg in args if isinstance(arg, np.ndarray)]
+        kwargs["out"] = _output_value(out, unit, inputs, function)
+
     result = function(*args, **kwargs)
+
+    if out is not None:
+        return _result(result, unit, out, ())
 
     return _function_result(source, result, unit)
 
