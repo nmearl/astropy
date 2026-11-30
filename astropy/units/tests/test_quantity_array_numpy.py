@@ -638,6 +638,39 @@ class TestFunctions:
         # Calculations do not keep info.
         assert np.sum(a).info.name is None
 
+    def test_stack_functions(self):
+        a = Quantity([1.0, 2.0], u.m)
+        b = Quantity([300.0, 400.0], u.cm)
+
+        result = np.stack([a, b])
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [[1.0, 2.0], [3.0, 4.0]])
+
+        assert_allclose(np.stack([a, b], axis=1).value, [[1.0, 3.0], [2.0, 4.0]])
+        assert_allclose(np.hstack([a, b]).value, [1.0, 2.0, 3.0, 4.0])
+        assert np.vstack([a, b]).shape == (2, 2)
+        assert np.dstack([a, b]).shape == (1, 2, 2)
+        assert np.column_stack([a, b]).shape == (2, 2)
+
+        for result in (np.hstack([a, b]), np.vstack([a, b]), np.column_stack([a, b])):
+            assert result.unit is u.m
+
+        # As for concatenate, 0, inf and nan can have any unit.
+        assert_allclose(np.hstack([np.zeros(1), a]).value, [0.0, 1.0, 2.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.vstack([a, Quantity([1.0, 2.0], u.s)])
+
+        with pytest.raises(u.UnitConversionError):
+            np.hstack([a, [1.0]])
+
+        out = Quantity(np.zeros((2, 2)), u.s)
+
+        assert np.stack([a, b], out=out) is out
+        assert out.unit is u.m
+
     def test_nan_reductions(self):
         a = Quantity([[1.0, np.nan], [3.0, 6.0]], u.m)
 
