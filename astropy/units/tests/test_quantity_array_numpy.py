@@ -345,6 +345,25 @@ class TestFunctions:
         with pytest.raises(u.UnitConversionError):
             np.putmask(b, [True, False], Quantity(1.0, u.m))
 
+    def test_svd(self):
+        a = Quantity([[3.0, 0.0], [0.0, 4.0]], u.m)
+
+        result = np.linalg.svd(a)
+
+        # Only the singular values have the unit of the input.
+        assert type(result) is type(np.linalg.svd(np.eye(2)))
+        assert type(result.S) is Quantity
+        assert result.S.unit is u.m
+        assert_allclose(result.S.value, [4.0, 3.0])
+        assert type(result.U) is np.ndarray
+        assert type(result.Vh) is np.ndarray
+
+        result = np.linalg.svd(a, compute_uv=False)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [4.0, 3.0])
+
     def test_unsupported(self):
         a = Quantity([1.0, 2.0], u.m)
 

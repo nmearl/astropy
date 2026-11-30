@@ -45,7 +45,8 @@ UFUNC_RULES[np.power] = UFUNC_RULES[np.float_power] = "pow"
 
 FUNCTIONS = {
     np.concatenate: FUNCTION_HELPERS[np.concatenate],
-    np.putmask: FUNCTION_HELPERS[np.putmask]
+    np.putmask: FUNCTION_HELPERS[np.putmask],
+    np.linalg.svd: FUNCTION_HELPERS[np.linalg.svd],
 }
 
 
@@ -263,7 +264,17 @@ def array_function(source, function, types, args, kwargs):
 
     result = function(*args, **kwargs)
 
+    return _function_result(source, result, unit)
+
+
+def _function_result(source, result, unit):
+    """The result of a numpy function, with ``unit`` if it is not None."""
     if unit is None or result is None:
         return result
+
+    if isinstance(result, (tuple, list)):
+        make = getattr(result, "_make", type(result))
+
+        return make(_function_result(source, r, u) for r, u in zip(result, unit))
 
     return source._new_like(result, unit)
