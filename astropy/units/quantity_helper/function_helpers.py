@@ -325,14 +325,19 @@ def full_like(a, fill_value, *args, **kwargs):
     return (a.view(np.ndarray), a._to_own_unit(fill_value)) + args, kwargs, unit, None
 
 
+def _data_array(q):
+    """The numpy array that holds the data of a quantity of either class."""
+    from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
+
+    return q._value if isinstance(q, ArrayAPIQuantity) else q.view(np.ndarray)
+
+
 def putmask_impl(a, /, mask, values):
     from astropy.units import Quantity
     from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
 
     if isinstance(a, (Quantity, ArrayAPIQuantity)):
-        array = a._value if isinstance(a, ArrayAPIQuantity) else a.view(np.ndarray)
-
-        return (array, mask, a._to_own_unit(values)), {}, a.unit, None
+        return (_data_array(a), mask, a._to_own_unit(values)), {}, a.unit, None
     elif isinstance(values, (Quantity, ArrayAPIQuantity)):
         return (a, mask, values.to_value(dimensionless_unscaled)), {}, None, None
     else:
@@ -1426,7 +1431,7 @@ def svd(a, full_matrices=True, compute_uv=True, hermitian=False):
     if compute_uv:
         unit = (None, unit, None)
 
-    return ((a.view(np.ndarray), full_matrices, compute_uv, hermitian), {}, unit, None)
+    return ((_data_array(a), full_matrices, compute_uv, hermitian), {}, unit, None)
 
 
 def _interpret_tol(tol, unit):
