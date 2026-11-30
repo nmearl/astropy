@@ -574,6 +574,50 @@ class TestFunctions:
         with pytest.raises(TypeError, match="'out'"):
             np.cumprod(Quantity([1.0], u.one), out=Quantity([0.0], u.one))
 
+    def test_nan_reductions(self):
+        a = Quantity([[1.0, np.nan], [3.0, 6.0]], u.m)
+
+        assert_allclose(np.nansum(a).value, 10.0)
+        assert_allclose(np.nanmax(a, axis=0).value, [3.0, 6.0])
+        assert_allclose(np.nanmin(a, initial=Quantity(200.0, u.cm)).value, 1.0)
+        assert_allclose(np.nanmean(a, axis=1).value, [1.0, 4.5])
+        assert_allclose(np.nanstd(a[1]).value, 1.5)
+        assert_allclose(np.nancumsum(a).value, [1.0, 1.0, 4.0, 10.0])
+
+        for result in (np.nansum(a), np.nanmax(a), np.nanmean(a), np.nancumsum(a)):
+            assert type(result) is Quantity
+            assert result.unit is u.m
+
+        result = np.nanvar(a[1])
+
+        assert result.unit == u.m**2
+        assert_allclose(result.value, 2.25)
+
+        # Indices have no unit.
+        assert np.nanargmax(a) == 3
+        assert np.nanargmin(a) == 0
+        assert not isinstance(np.nanargmax(a), Quantity)
+
+    def test_nanprod_nancumprod(self):
+        a = Quantity([2.0, np.nan, 3.0], u.percent)
+
+        # Since nan is taken to be 1, the input has to be dimensionless.
+        result = np.nanprod(a, initial=Quantity(200.0, u.percent))
+
+        assert result.unit is u.dimensionless_unscaled
+        assert_allclose(result.value, 0.0012)
+
+        result = np.nancumprod(a)
+
+        assert result.unit is u.dimensionless_unscaled
+        assert_allclose(result.value, [0.02, 0.02, 0.0006])
+
+        with pytest.raises(u.UnitsError):
+            np.nanprod(Quantity([2.0, np.nan], u.m))
+
+        with pytest.raises(u.UnitsError):
+            np.nancumprod(Quantity([2.0, np.nan], u.m))
+
     def test_unsupported(self):
         a = Quantity([1.0, 2.0], u.m)
 
