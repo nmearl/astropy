@@ -798,6 +798,37 @@ class TestMethods:
 
         assert type(b.sum()) is MyQuantity
 
+    def test_max_min_mean(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 6.0]], u.m)
+
+        assert_quantity(a.max(), 6.0, u.m, xp)
+        assert_quantity(a.min(0), [1.0, 2.0], u.m, xp)
+        assert_quantity(a.mean(axis=1, keepdims=True), [[1.5], [4.5]], u.m, xp)
+
+    def test_std_var(self, xp):
+        a = q(xp, [1.0, 2.0, 3.0], u.m)
+
+        assert_quantity(a.std(), np.sqrt(2 / 3), u.m, xp)
+        assert_quantity(a.std(correction=1), 1.0, u.m, xp)
+        assert_quantity(a.var(), 2 / 3, u.m**2, xp)
+        assert_quantity(a.var(correction=1), 1.0, u.m**2, xp)
+
+    def test_prod(self, xp):
+        a = q(xp, [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], u.m)
+
+        assert_quantity(a.prod(), 720.0, u.m**6, xp)
+        assert_quantity(a.prod(0), [4.0, 10.0, 18.0], u.m**2, xp)
+
+    def test_argmax_argmin(self, xp):
+        a = q(xp, [[1.0, 6.0], [3.0, 2.0]], u.m)
+
+        # Indices have no unit.
+        assert not isinstance(a.argmax(), Quantity)
+        assert int(to_numpy(a.argmax())) == 1
+        assert int(to_numpy(a.argmin())) == 0
+        assert_array_equal(to_numpy(a.argmax(axis=0)), [1, 0])
+        assert_array_equal(to_numpy(a.argmin(axis=1, keepdims=True)), [[0], [1]])
+
     def test_reshape(self, xp):
         a = q(xp, [1.0, 2.0, 3.0, 4.0], u.m)
         a.info.name = "x"

@@ -664,6 +664,44 @@ class Quantity:
             self, axis=axis, dtype=dtype, keepdims=keepdims
         )
 
+    def std(self, axis=None, *, correction=0, keepdims=False):
+        """The standard deviation of the elements, with the same unit."""
+        return self.__array_namespace__().std(
+            self, axis=axis, correction=correction, keepdims=keepdims
+        )
+
+    def var(self, axis=None, *, correction=0, keepdims=False):
+        """The variance of the elements, with the unit squared."""
+        return self.__array_namespace__().var(
+            self, axis=axis, correction=correction, keepdims=keepdims
+        )
+
+    def prod(self, axis=None, *, dtype=None, keepdims=False):
+        """The product of the elements, with the unit to the power of their number."""
+        return self.__array_namespace__().prod(
+            self, axis=axis, dtype=dtype, keepdims=keepdims
+        )
+
+    def max(self, axis=None, *, keepdims=False):
+        """The maximum of the elements, with the same unit."""
+        return self.__array_namespace__().max(self, axis=axis, keepdims=keepdims)
+
+    def min(self, axis=None, *, keepdims=False):
+        """The minimum of the elements, with the same unit."""
+        return self.__array_namespace__().min(self, axis=axis, keepdims=keepdims)
+
+    def argmax(self, axis=None, *, keepdims=False):
+        """The index of the largest element, as a plain array."""
+        return self.__array_namespace__().argmax(self, axis=axis, keepdims=keepdims)
+
+    def argmin(self, axis=None, *, keepdims=False):
+        """The index of the smallest element, as a plain array."""
+        return self.__array_namespace__().argmin(self, axis=axis, keepdims=keepdims)
+
+    def mean(self, axis=None, *, keepdims=False):
+        """The mean of the elements, with the same unit."""
+        return self.__array_namespace__().mean(self, axis=axis, keepdims=keepdims)
+
     def __str__(self):
         unit = self._unit.to_string()
 
