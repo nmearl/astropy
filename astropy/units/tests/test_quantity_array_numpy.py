@@ -554,6 +554,61 @@ class TestFunctions:
         with pytest.raises(u.UnitsError):
             np.cumprod(Quantity([1.0, 2.0], u.m))
 
+    def test_median(self):
+        a = Quantity([[1.0, 2.0, 9.0], [4.0, 6.0, 3.0]], u.m)
+
+        result = np.median(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, 3.5)
+        assert_allclose(np.median(a, axis=1, keepdims=True).value, [[2.0], [4.0]])
+
+        out = Quantity(np.zeros(3), u.s)
+
+        assert np.median(a, axis=0, out=out) is out
+        assert out.unit is u.m
+        assert_allclose(out.value, [2.5, 4.0, 6.0])
+
+    def test_nanmedian(self):
+        a = Quantity([[1.0, np.nan, 9.0], [4.0, 6.0, 3.0]], u.m)
+
+        result = np.nanmedian(a, axis=1)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [5.0, 4.0])
+
+    def test_quantile_percentile(self):
+        a = Quantity([1.0, 2.0, 3.0, 4.0, 5.0], u.m)
+
+        result = np.quantile(a, 0.25)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, 2.0)
+
+        # A quantity q is converted to the scale the function expects.
+        assert_allclose(np.quantile(a, Quantity(75.0, u.percent)).value, 4.0)
+        assert_allclose(np.percentile(a, 75.0).value, 4.0)
+        assert_allclose(np.percentile(a, Quantity([0.25, 0.75], u.one)).value, [2, 4])
+
+        with pytest.raises(u.UnitConversionError):
+            np.quantile(a, Quantity(0.5, u.m))
+
+        out = Quantity(np.zeros(2), u.s)
+
+        assert np.percentile(a, [0.0, 100.0], out=out) is out
+        assert out.unit is u.m
+        assert_allclose(out.value, [1.0, 5.0])
+
+    def test_nanquantile_nanpercentile(self):
+        a = Quantity([1.0, np.nan, 3.0, 5.0], u.m)
+
+        assert_allclose(np.nanquantile(a, 0.5).value, 3.0)
+        assert_allclose(np.nanpercentile(a, Quantity(0.5, u.one)).value, 3.0)
+        assert np.nanpercentile(a, 50.0).unit is u.m
+
     def test_nan_reductions(self):
         a = Quantity([[1.0, np.nan], [3.0, 6.0]], u.m)
 
@@ -602,7 +657,7 @@ class TestFunctions:
         a = Quantity([1.0, 2.0], u.m)
 
         with pytest.raises(TypeError, match="no implementation found"):
-            np.median(a)
+            np.outer(a, a)
 
 
 class TestFunctionOutput:
