@@ -1,0 +1,1 @@
+Fixed using ``erfa.ufunc.aticqn`` with quantities before any other erfa ufunc.

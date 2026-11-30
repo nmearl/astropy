@@ -23,7 +23,12 @@ from .converters import (
     converters_and_unit,
     writes_partially,
 )
-from .function_helpers import FUNCTION_HELPERS, _as_quantity, _data_array
+from .function_helpers import (
+    FUNCTION_HELPERS,
+    _as_quantity,
+    _data_array,
+    _quantities2arrays,
+)
 from .namespace import _is_quantity_unit, _prod_plan, _wrap, apply_converter, split
 from .rules import (
     ARBITRARY,
@@ -66,6 +71,22 @@ def _single_array(function, result_unit=lambda a: a.unit):
                 arguments[name] = a._to_own_unit(arguments[name])
 
         return (_data_array(a),), arguments, unit, out
+
+    return helper
+
+
+def _sequence(function):
+    """Helper for a numpy function of a sequence of arrays, in a common unit."""
+    signature = inspect.signature(function)
+    # The sequence is the first argument ("arrays" or "tup").
+    name = next(iter(signature.parameters))
+
+    def helper(*args, **kwargs):
+        arguments = signature.bind(*args, **kwargs).arguments
+        arrays, unit = _quantities2arrays(*arguments.pop(name))
+        out = arguments.pop("out", None)
+
+        return (arrays,), arguments, unit, out
 
     return helper
 
@@ -188,6 +209,10 @@ FUNCTIONS = {
         for function in (np.percentile, np.nanpercentile)
     },
     **{function: _single_array(function) for function in VIEWS},
+    **{
+        function: _sequence(function)
+        for function in (np.stack, np.hstack, np.vstack, np.dstack, np.column_stack)
+    },
 }
 
 
