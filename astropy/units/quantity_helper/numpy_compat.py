@@ -47,10 +47,11 @@ UFUNC_RULES = {
 UFUNC_RULES[np.power] = UFUNC_RULES[np.float_power] = "pow"
 
 
-def _reduction(function, result_unit=lambda a: a.unit):
-    """Helper for a numpy reduction, with result unit ``result_unit(a)``.
+def _single_array(function, result_unit=lambda a: a.unit):
+    """Helper for a numpy function of a single array ``a``.
 
-    If that unit is None, the result is a plain array.
+    The result unit is given by ``result_unit(a)``. If that unit is None, the
+    result is a plain array.
     """
     signature = inspect.signature(function)
 
@@ -128,12 +129,25 @@ def _prod(*args, **kwargs):
     return (apply_converter(_data_array(a), conv),), arguments, unit, out
 
 
+VIEWS = frozenset(
+    [
+        np.reshape,
+        np.transpose,
+        np.squeeze,
+        np.ravel,
+        np.swapaxes,
+        np.moveaxis,
+        np.expand_dims,
+    ]
+)
+
+
 FUNCTIONS = {
     np.concatenate: FUNCTION_HELPERS[np.concatenate],
     np.putmask: FUNCTION_HELPERS[np.putmask],
     np.linalg.svd: FUNCTION_HELPERS[np.linalg.svd],
     **{
-        function: _reduction(function)
+        function: _single_array(function)
         for function in (
             np.sum,
             np.max,
@@ -155,16 +169,16 @@ FUNCTIONS = {
         )
     },
     **{
-        function: _reduction(function, lambda a: None)
+        function: _single_array(function, lambda a: None)
         for function in (np.argmin, np.argmax, np.nanargmax, np.nanargmin)
     },
-    np.var: _reduction(np.var, lambda a: a.unit**2),
+    np.var: _single_array(np.var, lambda a: a.unit**2),
     np.prod: _prod,
     **{
         function: _dimensionless(function)
         for function in (np.cumprod, np.nancumprod, np.nanprod)
     },
-    np.nanvar: _reduction(np.nanvar, lambda a: a.unit**2),
+    np.nanvar: _single_array(np.nanvar, lambda a: a.unit**2),
     **{
         function: _quantile(function, dimensionless_unscaled)
         for function in (np.quantile, np.nanquantile)
@@ -173,6 +187,7 @@ FUNCTIONS = {
         function: _quantile(function, percent)
         for function in (np.percentile, np.nanpercentile)
     },
+    **{function: _single_array(function) for function in VIEWS},
 }
 
 
@@ -400,10 +415,10 @@ def array_function(source, function, types, args, kwargs):
     if out is not None:
         return _result(result, unit, out, ())
 
-    return _function_result(source, result, unit)
+    return _function_result(source, result, unit, propagate_info=function in VIEWS)
 
 
-def _function_result(source, result, unit):
+def _function_result(source, result, unit, propagate_info=False):
     """The result of a numpy function, with ``unit`` if it is not None."""
     if unit is None or result is None:
         return result
@@ -411,6 +426,8 @@ def _function_result(source, result, unit):
     if isinstance(result, (tuple, list)):
         make = getattr(result, "_make", type(result))
 
-        return make(_function_result(source, r, u) for r, u in zip(result, unit))
+        return make(
+            _function_result(source, r, u, propagate_info) for r, u in zip(result, unit)
+        )
 
-    return source._new_like(result, unit)
+    return source._new_like(result, unit, propagate_info=propagate_info)
