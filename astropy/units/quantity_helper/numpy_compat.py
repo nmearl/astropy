@@ -70,6 +70,29 @@ def _reduction(function, result_unit=lambda a: a.unit):
     return helper
 
 
+def _dimensionless(function):
+    """Helper for a numpy function that requires dimensionless input."""
+    signature = inspect.signature(function)
+
+    def helper(*args, **kwargs):
+        arguments = signature.bind(*args, **kwargs).arguments
+        a = arguments.pop("a")
+
+        if arguments.get("out") is not None:
+            raise NotImplementedError
+
+        (conv,), unit = plan(dimensionless_to_dimensionless, (a.unit,))
+
+        if "initial" in arguments:
+            arguments["initial"] = a._to_own_unit(
+                arguments["initial"], unit=dimensionless_unscaled
+            )
+
+        return (apply_converter(_data_array(a), conv),), arguments, unit, None
+
+    return helper
+
+
 _PROD_SIGNATURE = inspect.signature(np.prod)
 
 
@@ -92,22 +115,6 @@ def _prod(*args, **kwargs):
     return (apply_converter(_data_array(a), conv),), arguments, unit, None
 
 
-_CUMPROD_SIGNATURE = inspect.signature(np.cumprod)
-
-
-def _cumprod(*args, **kwargs):
-    """Helper for `numpy.cumprod`, which requires dimensionless input."""
-    arguments = _CUMPROD_SIGNATURE.bind(*args, **kwargs).arguments
-    a = arguments.pop("a")
-
-    if arguments.get("out") is not None:
-        raise NotImplementedError
-
-    (conv,), unit = plan(dimensionless_to_dimensionless, (a.unit,))
-
-    return (apply_converter(_data_array(a), conv),), arguments, unit, None
-
-
 FUNCTIONS = {
     np.concatenate: FUNCTION_HELPERS[np.concatenate],
     np.putmask: FUNCTION_HELPERS[np.putmask],
@@ -124,15 +131,25 @@ FUNCTIONS = {
             np.ptp,
             np.std,
             np.cumsum,
+            np.nansum,
+            np.nanmax,
+            np.nanmin,
+            np.nanmean,
+            np.nanstd,
+            np.nancumsum,
         )
     },
     **{
         function: _reduction(function, lambda a: None)
-        for function in (np.argmin, np.argmax)
+        for function in (np.argmin, np.argmax, np.nanargmax, np.nanargmin)
     },
     np.var: _reduction(np.var, lambda a: a.unit**2),
     np.prod: _prod,
-    np.cumprod: _cumprod,
+    **{
+        function: _dimensionless(function)
+        for function in (np.cumprod, np.nancumprod, np.nanprod)
+    },
+    np.nanvar: _reduction(np.nanvar, lambda a: a.unit**2),
 }
 
 
