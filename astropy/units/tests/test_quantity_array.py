@@ -829,6 +829,57 @@ class TestMethods:
         assert_array_equal(to_numpy(a.argmax(axis=0)), [1, 0])
         assert_array_equal(to_numpy(a.argmin(axis=1, keepdims=True)), [[0], [1]])
 
+    def test_clip(self, xp):
+        a = q(xp, [1.0, 2.0, 4.0, 5.0], u.m)
+
+        # The bounds are converted to the unit of the quantity.
+        result = a.clip(q(xp, 150.0, u.cm), q(xp, 0.004, u.km))
+
+        assert_quantity(result, [1.5, 2.0, 4.0, 4.0], u.m, xp)
+        assert_quantity(a.clip(max=q(xp, 3.0, u.m)), [1.0, 2.0, 3.0, 3.0], u.m, xp)
+
+        with pytest.raises(u.UnitConversionError):
+            a.clip(q(xp, 1.0, u.s))
+
+        # Plain bounds are only possible for dimensionless quantities.
+        with pytest.raises(u.UnitConversionError):
+            a.clip(2.0)
+
+        # As for the current Quantity class, combining a scaled dimensionless
+        # quantity with plain bounds gives an unscaled result.
+        b = q(xp, [1.0, 2.0, 4.0], u.km / u.m)
+
+        result = b.clip(1500.0)
+
+        assert_quantity(result, [1500.0, 2000.0, 4000.0], u.dimensionless_unscaled, xp)
+
+    def test_round(self, xp):
+        a = q(xp, [1.2, 2.5, -3.7], u.m)
+
+        assert_quantity(a.round(), [1.0, 2.0, -4.0], u.m, xp)
+
+    def test_cumsum(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+
+        # As for numpy arrays, the quantity is flattened if no axis is given.
+        assert_quantity(a.cumsum(), [1.0, 3.0, 6.0, 10.0], u.m, xp)
+        assert_quantity(a.cumsum(1), [[1.0, 3.0], [3.0, 7.0]], u.m, xp)
+
+    def test_cumprod(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.one)
+
+        assert_quantity(a.cumprod(), [1.0, 2.0, 6.0, 24.0], u.one, xp)
+        assert_quantity(a.cumprod(axis=0), [[1.0, 2.0], [3.0, 8.0]], u.one, xp)
+
+        # Scaled dimensionless quantities are converted.
+        b = q(xp, [2.0, 3.0], u.percent)
+
+        assert_quantity(b.cumprod(), [0.02, 0.0006], u.dimensionless_unscaled, xp)
+
+        # Each element would have a different unit.
+        with pytest.raises(u.UnitsError):
+            q(xp, [1.0, 2.0], u.m).cumprod()
+
     def test_reshape(self, xp):
         a = q(xp, [1.0, 2.0, 3.0, 4.0], u.m)
         a.info.name = "x"

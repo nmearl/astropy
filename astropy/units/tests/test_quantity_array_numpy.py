@@ -545,6 +545,35 @@ class TestFunctions:
         assert result.unit is u.dimensionless_unscaled
         assert_allclose(result.value, 0.0008)
 
+    def test_cumsum(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+
+        result = np.cumsum(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 3.0, 6.0, 10.0])
+        assert_allclose(np.cumsum(a, axis=1).value, [[1.0, 3.0], [3.0, 7.0]])
+
+    def test_cumprod(self):
+        result = np.cumprod(Quantity([[1.0, 2.0], [3.0, 4.0]], u.one), axis=0)
+
+        assert result.unit is u.dimensionless_unscaled
+        assert_allclose(result.value, [[1.0, 2.0], [3.0, 8.0]])
+
+        # Scaled dimensionless quantities are converted.
+        result = np.cumprod(Quantity([2.0, 3.0], u.percent))
+
+        assert result.unit is u.dimensionless_unscaled
+        assert_allclose(result.value, [0.02, 0.0006])
+
+        # Each element would have a different unit.
+        with pytest.raises(u.UnitsError):
+            np.cumprod(Quantity([1.0, 2.0], u.m))
+
+        with pytest.raises(TypeError, match="'out'"):
+            np.cumprod(Quantity([1.0], u.one), out=Quantity([0.0], u.one))
+
     def test_unsupported(self):
         a = Quantity([1.0, 2.0], u.m)
 
