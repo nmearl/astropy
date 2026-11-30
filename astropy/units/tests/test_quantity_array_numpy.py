@@ -609,6 +609,35 @@ class TestFunctions:
         assert_allclose(np.nanpercentile(a, Quantity(0.5, u.one)).value, 3.0)
         assert np.nanpercentile(a, 50.0).unit is u.m
 
+    def test_shape_functions(self):
+        a = Quantity(np.arange(6.0), u.m)
+        a.info.name = "x"
+
+        result = np.reshape(a, (1, 2, 3))
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert result.shape == (1, 2, 3)
+        # As for slices, the result is a view, so info is kept.
+        assert result.info.name == "x"
+
+        b = result
+        assert np.transpose(b).shape == (3, 2, 1)
+        assert np.transpose(b, (0, 2, 1)).shape == (1, 3, 2)
+        assert np.squeeze(b).shape == (2, 3)
+        assert np.ravel(b).shape == (6,)
+        assert np.swapaxes(b, 0, 2).shape == (3, 2, 1)
+        assert np.moveaxis(b, 0, -1).shape == (2, 3, 1)
+        assert np.expand_dims(a, 0).shape == (1, 6)
+        assert_allclose(np.transpose(b)[:, 1, 0].value, [3.0, 4.0, 5.0])
+
+        for result in (np.transpose(b), np.squeeze(b), np.ravel(b)):
+            assert result.unit is u.m
+            assert result.info.name == "x"
+
+        # Calculations do not keep info.
+        assert np.sum(a).info.name is None
+
     def test_nan_reductions(self):
         a = Quantity([[1.0, np.nan], [3.0, 6.0]], u.m)
 
