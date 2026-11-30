@@ -364,6 +364,163 @@ class TestFunctions:
         assert result.unit is u.m
         assert_allclose(result.value, [4.0, 3.0])
 
+    def test_sum(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+
+        result = np.sum(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, 10.0)
+
+        result = np.sum(a, axis=0, keepdims=True)
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [[4.0, 6.0]])
+
+        assert type(np.sum(MyQuantity([1.0, 2.0], u.m))) is MyQuantity
+
+    def test_sum_numpy_arguments(self):
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+
+        result = np.sum(a, where=[True, False, True])
+
+        assert result.unit is u.m
+        assert_allclose(result.value, 4.0)
+
+        result = np.sum(a, initial=Quantity(1.0, u.km))
+
+        assert result.unit is u.m
+        assert_allclose(result.value, 1006.0)
+
+        # As for other numpy functions, 0, inf and nan can have any unit.
+        assert_allclose(np.sum(a, initial=0.0).value, 6.0)
+
+        with pytest.raises(u.UnitConversionError):
+            np.sum(a, initial=1.0)
+
+        with pytest.raises(u.UnitConversionError):
+            np.sum(a, initial=Quantity(1.0, u.s))
+
+    def test_sum_out(self):
+        a = Quantity([1.0, 2.0], u.m)
+
+        with pytest.raises(TypeError, match="'out'"):
+            np.sum(a, out=Quantity(0.0, u.m))
+
+        # A plain array given as out by position would lose the unit.
+        out = np.zeros(())
+
+        with pytest.raises(TypeError):
+            np.sum(a, None, None, out)
+
+        assert out == 0.0
+
+    def test_reductions(self):
+        a = Quantity([[1.0, 2.0], [3.0, 6.0]], u.m)
+
+        assert_allclose(np.max(a).value, 6.0)
+        assert_allclose(np.min(a, axis=0).value, [1.0, 2.0])
+        assert_allclose(np.mean(a, axis=1).value, [1.5, 4.5])
+        assert_allclose(np.ptp(a).value, 5.0)
+        assert_allclose(np.std(a[0]).value, 0.5)
+
+        for result in (np.max(a), np.min(a), np.mean(a), np.ptp(a), np.std(a)):
+            assert type(result) is Quantity
+            assert result.unit is u.m
+
+    def test_reductions_numpy_arguments(self):
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+
+        # Arguments are found by name, wherever they are in the signature.
+        result = np.max(a, where=[True, True, False], initial=Quantity(1.5, u.km))
+
+        assert result.unit is u.m
+        assert_allclose(result.value, 1500.0)
+
+        result = np.std(a, mean=Quantity(200.0, u.cm))
+
+        assert result.unit is u.m
+        assert_allclose(result.value, np.sqrt(2 / 3))
+
+        with pytest.raises(u.UnitConversionError):
+            np.min(a, initial=Quantity(1.0, u.s))
+
+        with pytest.raises(TypeError, match="'out'"):
+            np.max(a, out=Quantity(0.0, u.m))
+
+        # A plain array given as out by position would lose the unit; for
+        # max, out comes before keepdims, for mean after dtype.
+        out = np.zeros(())
+
+        with pytest.raises(TypeError):
+            np.max(a, None, out)
+
+        with pytest.raises(TypeError):
+            np.mean(a, None, None, out)
+
+        assert out == 0.0
+
+    def test_var(self):
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+
+        result = np.var(a)
+
+        assert type(result) is Quantity
+        assert result.unit == u.m**2
+        assert_allclose(result.value, 2 / 3)
+
+        # The mean is in the unit of the input, not squared.
+        result = np.var(a, mean=Quantity(200.0, u.cm), ddof=1)
+
+        assert result.unit == u.m**2
+        assert_allclose(result.value, 1.0)
+
+        with pytest.raises(u.UnitConversionError):
+            np.var(a, mean=Quantity(2.0, u.m**2))
+
+    def test_prod(self):
+        a = Quantity([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], u.m)
+
+        result = np.prod(a)
+
+        assert type(result) is Quantity
+        assert result.unit == u.m**6
+        assert_allclose(result.value, 720.0)
+
+        # The power is the number of elements multiplied for each result.
+        result = np.prod(a, axis=0)
+
+        assert result.unit == u.m**2
+        assert_allclose(result.value, [4.0, 10.0, 18.0])
+
+        assert np.prod(a, axis=np.int64(1)).unit == u.m**3
+        assert np.prod(a, axis=(0, 1)).unit == u.m**6
+
+    def test_prod_numpy_arguments(self):
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+
+        # initial is a factor in the product, so it has to be dimensionless.
+        result = np.prod(a, initial=Quantity(50.0, u.percent))
+
+        assert result.unit == u.m**3
+        assert_allclose(result.value, 3.0)
+
+        with pytest.raises(u.UnitConversionError):
+            np.prod(a, initial=Quantity(2.0, u.m))
+
+        # With where, the number of elements multiplied can differ between
+        # results, so only dimensionless input is possible.
+        with pytest.raises(u.UnitsError):
+            np.prod(a, where=[True, False, True])
+
+        result = np.prod(
+            Quantity([2.0, 3.0, 4.0], u.percent), where=[True, False, True]
+        )
+
+        assert result.unit is u.dimensionless_unscaled
+        assert_allclose(result.value, 0.0008)
+
     def test_unsupported(self):
         a = Quantity([1.0, 2.0], u.m)
 

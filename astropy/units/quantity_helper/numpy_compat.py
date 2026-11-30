@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import inspect
 import math
 import numbers
 
@@ -21,8 +22,8 @@ from .converters import (
     converters_and_unit,
     writes_partially,
 )
-from .function_helpers import FUNCTION_HELPERS
-from .namespace import _is_quantity_unit, _wrap, apply_converter, split
+from .function_helpers import FUNCTION_HELPERS, _data_array
+from .namespace import _is_quantity_unit, _prod_plan, _wrap, apply_converter, split
 from .rules import (
     ARBITRARY,
     BINARY_RULES,
@@ -43,10 +44,60 @@ UFUNC_RULES = {
 }
 UFUNC_RULES[np.power] = UFUNC_RULES[np.float_power] = "pow"
 
+
+def _reduction(function, result_unit=lambda a: a.unit):
+    """Helper for a numpy reduction, with result unit ``result_unit(a)``."""
+    signature = inspect.signature(function)
+
+    def helper(*args, **kwargs):
+        arguments = signature.bind(*args, **kwargs).arguments
+        a = arguments.pop("a")
+        unit = result_unit(a)
+
+        if arguments.get("out") is not None:
+            raise NotImplementedError
+
+        for name in ("initial", "mean"):
+            if name in arguments:
+                arguments[name] = a._to_own_unit(arguments[name])
+
+        return (_data_array(a),), arguments, unit, None
+
+    return helper
+
+
+_PROD_SIGNATURE = inspect.signature(np.prod)
+
+
+def _prod(*args, **kwargs):
+    """Helper for `numpy.prod`, with unit to the power of the number of elements."""
+    arguments = _PROD_SIGNATURE.bind(*args, **kwargs).arguments
+    a = arguments.pop("a")
+
+    if arguments.get("out") is not None:
+        raise NotImplementedError
+
+    shape = None if "where" in arguments else a.shape
+    conv, unit = _prod_plan(a.unit, shape, arguments.get("axis"))
+
+    if "initial" in arguments:
+        arguments["initial"] = a._to_own_unit(
+            arguments["initial"], unit=dimensionless_unscaled
+        )
+
+    return (apply_converter(_data_array(a), conv),), arguments, unit, None
+
+
 FUNCTIONS = {
     np.concatenate: FUNCTION_HELPERS[np.concatenate],
     np.putmask: FUNCTION_HELPERS[np.putmask],
     np.linalg.svd: FUNCTION_HELPERS[np.linalg.svd],
+    **{
+        function: _reduction(function)
+        for function in (np.sum, np.max, np.min, np.mean, np.ptp, np.std)
+    },
+    np.var: _reduction(np.var, lambda a: a.unit**2),
+    np.prod: _prod,
 }
 
 
@@ -74,7 +125,7 @@ def _converters_and_unit(function, method, inputs):
 
     units = tuple(split(x)[1] for x in inputs)
 
-    if not any(map(_is_quantity_unit, units)):
+    if not any(_is_quantity_unit(unit) for unit in units):
         # Only an output is a quantity; inputs are taken to be dimensionless.
         units = (dimensionless_unscaled,) * len(units)
 
@@ -104,7 +155,7 @@ def _converters_and_unit(function, method, inputs):
     except UnitConversionError:
         # As for any number, plain arrays of 0, inf or nan can have any unit,
         # e.g. for comparisons like np.less(q, np.zeros(3)).
-        arbitrary = tuple(map(_arbitrary, inputs, units))
+        arbitrary = tuple(_arbitrary(x, unit) for x, unit in zip(inputs, units))
 
         if arbitrary == units:
             raise
@@ -191,7 +242,7 @@ def array_ufunc(function, method, *inputs, **kwargs):
             )
 
     if isinstance(kwargs.get("where"), _quantity_array.Quantity) or any(
-        map(_defers, (*inputs, *(outputs or ())))
+        _defers(x) for x in (*inputs, *(outputs or ()))
     ):
         # Let other overrides handle their own types; the mask should be a
         # plain boolean array.
@@ -229,7 +280,9 @@ def array_ufunc(function, method, *inputs, **kwargs):
     if function.nout == 1:
         return _result(result, unit, outputs[0], inputs)
 
-    return tuple(map(_result, result, units, outputs, (inputs,) * function.nout))
+    return tuple(
+        _result(r, u, out, inputs) for r, u, out in zip(result, units, outputs)
+    )
 
 
 def array_function(source, function, types, args, kwargs):
