@@ -92,6 +92,24 @@ def _sequence(function):
     return helper
 
 
+def _atleast(*arrs):
+    """Helper for the numpy atleast functions, with each array keeping its unit."""
+    units = tuple(
+        arr.unit
+        if isinstance(arr, (_quantity_array.Quantity, _LegacyQuantity))
+        else None
+        for arr in arrs
+    )
+
+    arrays = tuple(
+        _data_array(arr) if unit is not None else arr for arr, unit in zip(arrs, units)
+    )
+
+    unit = units[0] if len(arrs) == 1 else units
+
+    return arrays, {}, unit, None
+
+
 def _dimensionless(function):
     """Helper for a numpy function that requires dimensionless input."""
     signature = inspect.signature(function)
@@ -151,20 +169,26 @@ def _prod(*args, **kwargs):
     return (apply_converter(_data_array(a), conv),), arguments, unit, out
 
 
-VIEWS = frozenset(
-    [
-        np.reshape,
-        np.transpose,
-        np.squeeze,
-        np.ravel,
-        np.swapaxes,
-        np.moveaxis,
-        np.expand_dims,
-        np.flip,
-        np.fliplr,
-        np.flipud,
-        np.rot90,
-    ]
+ATLEAST = frozenset([np.atleast_1d, np.atleast_2d, np.atleast_3d])
+
+
+VIEWS = (
+    frozenset(
+        [
+            np.reshape,
+            np.transpose,
+            np.squeeze,
+            np.ravel,
+            np.swapaxes,
+            np.moveaxis,
+            np.expand_dims,
+            np.flip,
+            np.fliplr,
+            np.flipud,
+            np.rot90,
+        ]
+    )
+    | ATLEAST
 )
 
 
@@ -213,7 +237,8 @@ FUNCTIONS = {
         function: _quantile(function, percent)
         for function in (np.percentile, np.nanpercentile)
     },
-    **{function: _single_array(function) for function in VIEWS},
+    **{function: _single_array(function) for function in VIEWS - ATLEAST},
+    **dict.fromkeys(ATLEAST, _atleast),
     **{
         function: _sequence(function)
         for function in (np.stack, np.hstack, np.vstack, np.dstack, np.column_stack)
