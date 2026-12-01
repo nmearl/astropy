@@ -13,7 +13,7 @@ from astropy.units import _quantity_array
 from astropy.units.core import dimensionless_unscaled
 from astropy.units.errors import UnitConversionError
 from astropy.units.quantity import Quantity as _LegacyQuantity
-from astropy.units.si import percent
+from astropy.units.si import degree, percent, radian
 
 from .converters import (
     can_have_arbitrary_unit,
@@ -131,10 +131,11 @@ def _atleast(*arrs):
 def _dimensionless(function):
     """Helper for a numpy function that requires dimensionless input."""
     signature = inspect.signature(function)
+    arr_name = next(iter(signature.parameters))
 
     def helper(*args, **kwargs):
         arguments = signature.bind(*args, **kwargs).arguments
-        a = _as_quantity(arguments.pop("a"))
+        a = _as_quantity(arguments.pop(arr_name))
         out = arguments.pop("out", None)
 
         (conv,), unit = plan(dimensionless_to_dimensionless, (a.unit,))
@@ -207,7 +208,40 @@ def _broadcast_arrays(*args, subok=False):
     return values, {}, units if subok else None, None
 
 
+def _angle(z, deg=False):
+    """Helper for `numpy.angle`, with the result in degrees for ``deg=True``."""
+    z = _as_quantity(z)
+
+    return (_data_array(z),), {"deg": deg}, degree if deg else radian, None
+
+
 ATLEAST = frozenset([np.atleast_1d, np.atleast_2d, np.atleast_3d])
+
+# Functions of a single array with results without a unit.
+PLAIN_RESULTS = frozenset(
+    [
+        np.argmin,
+        np.argmax,
+        np.nanargmax,
+        np.nanargmin,
+        np.argsort,
+        np.argwhere,
+        np.nonzero,
+        np.flatnonzero,
+        np.diag_indices_from,
+        np.tril_indices_from,
+        np.triu_indices_from,
+        np.ndim,
+        np.shape,
+        np.size,
+        np.iscomplex,
+        np.isreal,
+        np.isneginf,
+        np.isposinf,
+        np.iscomplexobj,
+        np.isrealobj,
+    ]
+)
 
 # Functions that only move or select the elements of a single array.
 REARRANGE = frozenset(
@@ -242,6 +276,8 @@ REARRANGE = frozenset(
         np.dsplit,
         np.unstack,
         np.take_along_axis,
+        np.real,
+        np.imag,
     ]
 )
 
@@ -269,6 +305,7 @@ FUNCTIONS = {
             np.ptp,
             np.std,
             np.cumsum,
+            np.cumulative_sum,
             np.nansum,
             np.nanmax,
             np.nanmin,
@@ -277,17 +314,17 @@ FUNCTIONS = {
             np.nancumsum,
             np.median,
             np.nanmedian,
+            np.around,
+            np.round,
+            np.fix,
         )
     },
-    **{
-        function: _single_array(function, lambda a: None)
-        for function in (np.argmin, np.argmax, np.nanargmax, np.nanargmin)
-    },
+    **{function: _single_array(function, lambda a: None) for function in PLAIN_RESULTS},
     np.var: _single_array(np.var, lambda a: a.unit**2),
     np.prod: _prod,
     **{
         function: _dimensionless(function)
-        for function in (np.cumprod, np.nancumprod, np.nanprod)
+        for function in (np.cumprod, np.cumulative_prod, np.nancumprod, np.nanprod)
     },
     np.nanvar: _single_array(np.nanvar, lambda a: a.unit**2),
     **{
@@ -311,6 +348,7 @@ FUNCTIONS = {
     np.put: _single_array(np.put, to_own_unit=("v",)),
     np.put_along_axis: _single_array(np.put_along_axis, to_own_unit=("values",)),
     np.fill_diagonal: _single_array(np.fill_diagonal, to_own_unit=("val",)),
+    np.angle: _angle,
 }
 
 

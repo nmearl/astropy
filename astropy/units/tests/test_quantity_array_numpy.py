@@ -554,6 +554,47 @@ class TestFunctions:
         with pytest.raises(u.UnitsError):
             np.cumprod(Quantity([1.0, 2.0], u.m))
 
+    def test_cumulative_sum(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+
+        result = np.cumulative_sum(a, axis=1)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [[1.0, 3.0], [3.0, 7.0]])
+
+        # The initial 0 is in the unit of the array.
+        result = np.cumulative_sum(Quantity([1.0, 2.0], u.m), include_initial=True)
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.0, 1.0, 3.0])
+
+    def test_cumulative_prod(self):
+        result = np.cumulative_prod(Quantity([[1.0, 2.0], [3.0, 4.0]], u.one), axis=0)
+
+        assert result.unit is u.dimensionless_unscaled
+        assert_allclose(result.value, [[1.0, 2.0], [3.0, 8.0]])
+
+        # Scaled dimensionless quantities are converted.
+        result = np.cumulative_prod(
+            Quantity([2.0, 3.0], u.percent), include_initial=True
+        )
+
+        assert result.unit is u.dimensionless_unscaled
+        assert_allclose(result.value, [1.0, 0.02, 0.0006])
+
+        with pytest.raises(u.UnitsError):
+            np.cumulative_prod(Quantity([1.0, 2.0], u.m))
+
+    def test_cumulative_out(self):
+        out = Quantity([0.0, 0.0], u.cm)
+
+        result = np.cumulative_sum(Quantity([1.0, 2.0], u.m), out=out)
+
+        assert result is out
+        assert out.unit is u.m
+        assert_allclose(out.value, [1.0, 3.0])
+
     def test_median(self):
         a = Quantity([[1.0, 2.0, 9.0], [4.0, 6.0, 3.0]], u.m)
 
@@ -779,6 +820,123 @@ class TestFunctions:
         assert result is out
         assert out.unit is u.m
         assert_allclose(out.value, [1.0, 3.0])
+
+    def test_plain_result_functions(self):
+        a = Quantity([[3.0, -np.inf], [0.0, np.inf]], u.m)
+
+        assert_array_equal(np.argsort(a, axis=1), [[1, 0], [0, 1]])
+        assert_array_equal(np.argwhere(a), [[0, 0], [0, 1], [1, 1]])
+        assert_array_equal(np.flatnonzero(a), [0, 1, 3])
+        assert_array_equal(np.isneginf(a), [[False, True], [False, False]])
+        assert_array_equal(np.isposinf(a), [[False, False], [False, True]])
+        assert_array_equal(np.isreal(a), [[True, True], [True, True]])
+        assert_array_equal(np.iscomplex(a), [[False, False], [False, False]])
+        assert np.ndim(a) == 2
+        assert np.shape(a) == (2, 2)
+        assert np.size(a) == 4
+        assert np.size(a, axis=0) == 2
+        assert np.isrealobj(a)
+        assert not np.iscomplexobj(a)
+
+        for result in (
+            np.argsort(a),
+            np.argwhere(a),
+            np.flatnonzero(a),
+            np.isneginf(a),
+            np.isposinf(a),
+            np.isreal(a),
+            np.iscomplex(a),
+        ):
+            assert type(result) is np.ndarray
+
+    def test_plain_result_index_tuples(self):
+        a = Quantity([[3.0, 0.0], [0.0, 4.0]], u.m)
+
+        result = np.nonzero(a)
+
+        assert type(result) is tuple
+        assert all(type(r) is np.ndarray for r in result)
+        assert_array_equal(result[0], [0, 1])
+        assert_array_equal(result[1], [0, 1])
+
+        for result in (
+            np.diag_indices_from(a),
+            np.tril_indices_from(a),
+            np.triu_indices_from(a, k=1),
+        ):
+            assert type(result) is tuple
+            assert all(type(r) is np.ndarray for r in result)
+
+        assert_array_equal(np.triu_indices_from(a, k=1)[1], [1])
+
+    def test_plain_result_out(self):
+        a = Quantity([-np.inf, 1.0], u.m)
+        out = np.zeros(2, dtype=bool)
+
+        result = np.isneginf(a, out=out)
+
+        assert result is out
+        assert_array_equal(out, [True, False])
+
+    def test_real_imag(self):
+        a = Quantity([1.0 + 2.0j, 3.0 - 4.0j], u.m)
+        a.info.name = "x"
+
+        for function, expected in ((np.real, [1.0, 3.0]), (np.imag, [2.0, -4.0])):
+            result = function(a)
+
+            assert type(result) is Quantity
+            assert result.unit is u.m
+            assert result.info.name == "x"
+            assert_allclose(result.value, expected)
+
+    def test_rounding(self):
+        a = Quantity([1.26, -2.54], u.m)
+        a.info.name = "x"
+
+        assert_allclose(np.around(a, 1).value, [1.3, -2.5])
+        assert_allclose(np.round(a, decimals=1).value, [1.3, -2.5])
+
+        for result in (np.around(a), np.round(a)):
+            assert type(result) is Quantity
+            assert result.unit is u.m
+            # Calculations do not keep info.
+            assert result.info.name is None
+
+    @pytest.mark.filterwarnings("ignore:numpy.fix is deprecated:DeprecationWarning")
+    def test_fix(self):
+        a = Quantity([1.26, -2.54], u.m)
+
+        result = np.fix(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, -2.0])
+
+    def test_rounding_out(self):
+        a = Quantity([1.26, -2.54], u.m)
+        out = Quantity([0.0, 0.0], u.cm)
+
+        result = np.round(a, 1, out=out)
+
+        assert result is out
+        assert out.unit is u.m
+        assert_allclose(out.value, [1.3, -2.5])
+
+    def test_angle(self):
+        a = Quantity([1.0 + 1.0j, -2.0 + 0.0j], u.m)
+
+        result = np.angle(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.rad
+        assert_allclose(result.value, [np.pi / 4, np.pi])
+
+        # The current Quantity class gives rad here.
+        result = np.angle(a, deg=True)
+
+        assert result.unit is u.deg
+        assert_allclose(result.value, [45.0, 180.0])
 
     def test_take_along_axis(self):
         a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
