@@ -1015,6 +1015,74 @@ class TestFunctions:
         assert out.unit == u.m * u.s
         assert_allclose(out.value, [[3.0, 4.0], [6.0, 8.0]])
 
+    def test_linalg_same_unit(self):
+        a = Quantity([[3.0, 0.0], [0.0, 4.0]], u.m)
+        a.info.name = "x"
+
+        assert_allclose(np.trace(a).value, 7.0)
+        assert_allclose(np.linalg.trace(a, offset=1).value, 0.0)
+        assert_allclose(np.linalg.svdvals(a).value, [4.0, 3.0])
+
+        for result in (np.trace(a), np.linalg.trace(a), np.linalg.svdvals(a)):
+            assert type(result) is Quantity
+            assert result.unit is u.m
+            assert result.info.name is None
+
+    def test_trace_out(self):
+        a = Quantity([[3.0, 0.0], [0.0, 4.0]], u.m)
+        out = Quantity(0.0, u.cm)
+
+        result = np.trace(a, out=out)
+
+        assert result is out
+        assert out.unit is u.m
+        assert_allclose(out.value, 7.0)
+
+    def test_linalg_rearrange(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+        a.info.name = "x"
+
+        assert_allclose(np.linalg.diagonal(a).value, [1.0, 4.0])
+        assert_allclose(np.linalg.matrix_transpose(a).value, [[1.0, 3.0], [2.0, 4.0]])
+
+        for result in (np.linalg.diagonal(a), np.linalg.matrix_transpose(a)):
+            assert type(result) is Quantity
+            assert result.unit is u.m
+            assert result.info.name == "x"
+
+    def test_cond(self):
+        result = np.linalg.cond(Quantity([[1.0, 0.0], [0.0, 4.0]], u.m))
+
+        assert not isinstance(result, Quantity)
+        assert_allclose(result, 4.0)
+
+    def test_norms(self):
+        v = Quantity([3.0, 0.0, 4.0], u.m)
+        a = Quantity([[3.0, 0.0], [0.0, 4.0]], u.m)
+
+        assert_allclose(np.linalg.norm(v).value, 5.0)
+        assert_allclose(np.linalg.norm(a, "nuc").value, 7.0)
+        assert_allclose(np.linalg.vector_norm(v, ord=np.inf).value, 4.0)
+        assert_allclose(np.linalg.matrix_norm(a, ord=2).value, 4.0)
+
+        for result in (
+            np.linalg.norm(v),
+            np.linalg.norm(a, "nuc"),
+            np.linalg.vector_norm(v),
+            np.linalg.matrix_norm(a),
+        ):
+            assert type(result) is Quantity
+            assert result.unit is u.m
+
+    def test_norms_ord_0(self):
+        # For ord=0, the norm is the number of nonzero elements.
+        v = Quantity([3.0, 0.0, 4.0], u.m)
+
+        for result in (np.linalg.norm(v, 0), np.linalg.vector_norm(v, ord=0)):
+            assert type(result) is Quantity
+            assert result.unit is u.dimensionless_unscaled
+            assert_allclose(result.value, 2.0)
+
     def test_take_along_axis(self):
         a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
         a.info.name = "x"
