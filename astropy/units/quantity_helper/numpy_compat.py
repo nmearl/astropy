@@ -123,6 +123,26 @@ def _product(function):
     return helper
 
 
+def _norm(function):
+    """Helper for a numpy norm, dimensionless for ``ord=0``.
+
+    For ``ord=0``, the norm is the number of nonzero elements.
+    """
+    signature = inspect.signature(function)
+
+    def helper(*args, **kwargs):
+        bound = signature.bind(*args, **kwargs)
+        arguments = bound.arguments
+
+        x = _as_quantity(arguments["x"])
+        arguments["x"] = _data_array(x)
+        unit = dimensionless_unscaled if arguments.get("ord") == 0 else x.unit
+
+        return bound.args, bound.kwargs, unit, None
+
+    return helper
+
+
 def _each_array(arrays):
     """The values of ``arrays`` and their units, None for plain arrays."""
     units = tuple(
@@ -260,6 +280,7 @@ PLAIN_RESULTS = frozenset(
         np.isposinf,
         np.iscomplexobj,
         np.isrealobj,
+        np.linalg.cond,
     ]
 )
 
@@ -298,6 +319,8 @@ REARRANGE = frozenset(
         np.take_along_axis,
         np.real,
         np.imag,
+        np.linalg.diagonal,
+        np.linalg.matrix_transpose,
     ]
 )
 
@@ -337,6 +360,9 @@ FUNCTIONS = {
             np.around,
             np.round,
             np.fix,
+            np.trace,
+            np.linalg.trace,
+            np.linalg.svdvals,
         )
     },
     **{function: _single_array(function, lambda a: None) for function in PLAIN_RESULTS},
@@ -387,6 +413,10 @@ FUNCTIONS = {
             np.linalg.vecdot,
             np.linalg.tensordot,
         )
+    },
+    **{
+        function: _norm(function)
+        for function in (np.linalg.norm, np.linalg.vector_norm, np.linalg.matrix_norm)
     },
 }
 
