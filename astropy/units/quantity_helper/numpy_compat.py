@@ -224,6 +224,12 @@ REARRANGE = frozenset(
         np.sort,
         np.partition,
         np.diagflat,
+        np.split,
+        np.array_split,
+        np.hsplit,
+        np.vsplit,
+        np.dsplit,
+        np.unstack,
     ]
 )
 
@@ -515,15 +521,22 @@ def array_function(source, function, types, args, kwargs):
 
 
 def _function_result(source, result, unit, propagate_info=False):
-    """The result of a numpy function, with ``unit`` if it is not None."""
+    """The result of a numpy function, with ``unit`` if it is not None.
+
+    For a tuple or list of results, ``unit`` is a unit for all of them, or a tuple with
+    a unit for each.
+    """
     if unit is None or result is None:
         return result
 
     if isinstance(result, (tuple, list)):
         make = getattr(result, "_make", type(result))
 
+        units = unit if isinstance(unit, (tuple, list)) else [unit] * len(result)
+
         return make(
-            _function_result(source, r, u, propagate_info) for r, u in zip(result, unit)
+            _function_result(source, r, u, propagate_info)
+            for r, u in zip(result, units)
         )
 
     return source._new_like(result, unit, propagate_info=propagate_info)
