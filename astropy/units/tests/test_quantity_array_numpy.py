@@ -656,6 +656,37 @@ class TestFunctions:
             assert result.unit is u.m
             assert result.info.name == "x"
 
+    def test_atleast_functions(self):
+        a = Quantity(1.0, u.m)
+        a.info.name = "x"
+
+        result = np.atleast_1d(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert result.shape == (1,)
+        assert result.info.name == "x"
+        assert np.atleast_2d(a).shape == (1, 1)
+        assert np.atleast_3d(a).shape == (1, 1, 1)
+
+    def test_atleast_functions_several_arrays(self):
+        # Each array keeps its own unit, and plain arrays stay plain.
+        a = Quantity([1.0, 2.0], u.m)
+        b = Quantity(3.0, u.s)
+
+        result = np.atleast_2d(a, b, [4.0])
+
+        assert type(result) is tuple
+        assert len(result) == 3
+        assert type(result[0]) is Quantity
+        assert result[0].unit is u.m
+        assert result[0].shape == (1, 2)
+        assert type(result[1]) is Quantity
+        assert result[1].unit is u.s
+        assert result[1].shape == (1, 1)
+        assert type(result[2]) is np.ndarray
+        assert_allclose(result[2], [[4.0]])
+
     def test_stack_functions(self):
         a = Quantity([1.0, 2.0], u.m)
         b = Quantity([300.0, 400.0], u.cm)
