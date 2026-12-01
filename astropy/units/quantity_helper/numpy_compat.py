@@ -52,26 +52,37 @@ UFUNC_RULES = {
 UFUNC_RULES[np.power] = UFUNC_RULES[np.float_power] = "pow"
 
 
-def _single_array(function, result_unit=lambda a: a.unit):
-    """Helper for a numpy function of a single array, its first argument.
+def _single_array(
+    function,
+    result_unit=lambda a: a.unit,
+    *,
+    array_name=None,
+    to_own_unit=("initial", "mean"),
+):
+    """Helper for a numpy function of a single array.
 
-    The result unit is given by ``result_unit(a)``. If that unit is None, the
-    result is a plain array.
+    The array is the argument ``array_name``, by default the first. The result
+    unit is given by ``result_unit(a)``. If that unit is None, the result is a
+    plain array. The arguments named in to_own_unit are converted to the unit
+    of the array.
     """
     signature = inspect.signature(function)
-    arr_name = next(iter(signature.parameters))
+    arr_name = array_name or next(iter(signature.parameters))
 
     def helper(*args, **kwargs):
-        arguments = signature.bind(*args, **kwargs).arguments
-        a = _as_quantity(arguments.pop(arr_name))
+        bound = signature.bind(*args, **kwargs)
+        arguments = bound.arguments
+        a = _as_quantity(arguments[arr_name])
         unit = result_unit(a)
         out = arguments.pop("out", None)
 
-        for name in ("initial", "mean"):
+        for name in to_own_unit:
             if name in arguments:
                 arguments[name] = a._to_own_unit(arguments[name])
 
-        return (_data_array(a),), arguments, unit, out
+        arguments[arr_name] = _data_array(a)
+
+        return bound.args, bound.kwargs, unit, out
 
     return helper
 
@@ -230,11 +241,16 @@ REARRANGE = frozenset(
         np.vsplit,
         np.dsplit,
         np.unstack,
+        np.take_along_axis,
     ]
 )
 
 # Results of functions without calculation keep info.
-KEEP_INFO = REARRANGE | ATLEAST | {np.broadcast_to, np.broadcast_arrays}
+KEEP_INFO = (
+    REARRANGE
+    | ATLEAST
+    | {np.broadcast_to, np.broadcast_arrays, np.compress, np.extract}
+)
 
 
 FUNCTIONS = {
@@ -290,6 +306,11 @@ FUNCTIONS = {
         function: _sequence(function)
         for function in (np.stack, np.hstack, np.vstack, np.dstack, np.column_stack)
     },
+    np.compress: _single_array(np.compress, array_name="a"),
+    np.extract: _single_array(np.extract, array_name="arr"),
+    np.put: _single_array(np.put, to_own_unit=("v",)),
+    np.put_along_axis: _single_array(np.put_along_axis, to_own_unit=("values",)),
+    np.fill_diagonal: _single_array(np.fill_diagonal, to_own_unit=("val",)),
 }
 
 
