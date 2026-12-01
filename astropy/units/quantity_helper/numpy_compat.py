@@ -53,16 +53,17 @@ UFUNC_RULES[np.power] = UFUNC_RULES[np.float_power] = "pow"
 
 
 def _single_array(function, result_unit=lambda a: a.unit):
-    """Helper for a numpy function of a single array ``a``.
+    """Helper for a numpy function of a single array, its first argument.
 
     The result unit is given by ``result_unit(a)``. If that unit is None, the
     result is a plain array.
     """
     signature = inspect.signature(function)
+    arr_name = next(iter(signature.parameters))
 
     def helper(*args, **kwargs):
         arguments = signature.bind(*args, **kwargs).arguments
-        a = _as_quantity(arguments.pop("a"))
+        a = _as_quantity(arguments.pop(arr_name))
         unit = result_unit(a)
         out = arguments.pop("out", None)
 
@@ -159,6 +160,10 @@ VIEWS = frozenset(
         np.swapaxes,
         np.moveaxis,
         np.expand_dims,
+        np.flip,
+        np.fliplr,
+        np.flipud,
+        np.rot90,
     ]
 )
 

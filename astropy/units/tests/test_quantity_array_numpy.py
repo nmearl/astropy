@@ -638,6 +638,24 @@ class TestFunctions:
         # Calculations do not keep info.
         assert np.sum(a).info.name is None
 
+    def test_flip_functions(self):
+        # These name their array m, not a.
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+        a.info.name = "x"
+
+        assert_allclose(np.flip(a).value, [[4.0, 3.0], [2.0, 1.0]])
+        assert_allclose(np.flip(a, axis=0).value, [[3.0, 4.0], [1.0, 2.0]])
+        assert_allclose(np.fliplr(a).value, [[2.0, 1.0], [4.0, 3.0]])
+        assert_allclose(np.flipud(a).value, [[3.0, 4.0], [1.0, 2.0]])
+        assert_allclose(np.rot90(a).value, [[2.0, 4.0], [1.0, 3.0]])
+        assert_allclose(np.rot90(a, 2).value, [[4.0, 3.0], [2.0, 1.0]])
+        assert_allclose(np.rot90(a, axes=(1, 0)).value, [[3.0, 1.0], [4.0, 2.0]])
+
+        for result in (np.flip(a), np.fliplr(a), np.flipud(a), np.rot90(a)):
+            assert type(result) is Quantity
+            assert result.unit is u.m
+            assert result.info.name == "x"
+
     def test_stack_functions(self):
         a = Quantity([1.0, 2.0], u.m)
         b = Quantity([300.0, 400.0], u.cm)
