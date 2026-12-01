@@ -711,6 +711,42 @@ class TestFunctions:
         assert out.unit is u.m
         assert_allclose(out.value, [1.0, 3.0])
 
+    def test_split_functions(self):
+        a = Quantity(np.arange(8.0).reshape(2, 2, 2), u.m)
+        a.info.name = "x"
+
+        result = np.split(a, 2)
+
+        assert type(result) is list
+        assert len(result) == 2
+        assert_allclose(result[1].value, [[[4.0, 5.0], [6.0, 7.0]]])
+
+        assert [r.shape for r in np.array_split(a, 3, axis=1)] == [
+            (2, 1, 2),
+            (2, 1, 2),
+            (2, 0, 2),
+        ]
+        assert np.hsplit(a, 2)[0].shape == (2, 1, 2)
+        assert np.vsplit(a, 2)[0].shape == (1, 2, 2)
+        assert np.dsplit(a, 2)[0].shape == (2, 2, 1)
+
+        result = np.unstack(a, axis=2)
+
+        assert type(result) is tuple
+        assert len(result) == 2
+        assert_allclose(result[1].value, [[1.0, 3.0], [5.0, 7.0]])
+
+        for function in (np.split, np.array_split, np.hsplit, np.vsplit, np.dsplit):
+            for r in function(a, 2):
+                assert type(r) is Quantity
+                assert r.unit is u.m
+                assert r.info.name == "x"
+
+        for r in np.unstack(a):
+            assert type(r) is Quantity
+            assert r.unit is u.m
+            assert r.info.name == "x"
+
     def test_atleast_functions(self):
         a = Quantity(1.0, u.m)
         a.info.name = "x"
