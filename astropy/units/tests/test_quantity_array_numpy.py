@@ -747,6 +747,78 @@ class TestFunctions:
             assert r.unit is u.m
             assert r.info.name == "x"
 
+    def test_compress_extract(self):
+        # The array is the second argument, after the condition.
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+        a.info.name = "x"
+
+        result = np.compress([True, False], a, axis=1)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert result.info.name == "x"
+        assert_allclose(result.value, [[1.0], [3.0]])
+
+        result = np.compress(condition=[False, True], a=a, axis=0)
+
+        assert_allclose(result.value, [[3.0, 4.0]])
+
+        result = np.extract([[True, False], [False, True]], a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert result.info.name == "x"
+        assert_allclose(result.value, [1.0, 4.0])
+
+    def test_compress_out(self):
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+        out = Quantity([0.0, 0.0], u.cm)
+
+        result = np.compress([True, False, True], a, out=out)
+
+        assert result is out
+        assert out.unit is u.m
+        assert_allclose(out.value, [1.0, 3.0])
+
+    def test_take_along_axis(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+        a.info.name = "x"
+
+        result = np.take_along_axis(a, np.array([[1], [0]]), axis=1)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert result.info.name == "x"
+        assert_allclose(result.value, [[2.0], [3.0]])
+
+    def test_put_functions(self):
+        # Values are converted to the unit of the array before writing.
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+
+        assert np.put(a, [0], Quantity(1.0, u.km)) is None
+        assert_allclose(a.value, [[1000.0, 2.0], [3.0, 4.0]])
+
+        np.put_along_axis(a, np.array([[1], [1]]), Quantity(5.0, u.cm), axis=1)
+        assert_allclose(a.value, [[1000.0, 0.05], [3.0, 0.05]])
+
+        np.fill_diagonal(a, Quantity(2.0, u.cm))
+        assert_allclose(a.value, [[0.02, 0.05], [3.0, 0.02]])
+        assert a.unit is u.m
+
+    def test_put_functions_wrong_unit(self):
+        a = Quantity([1.0, 2.0], u.m)
+
+        with pytest.raises(u.UnitConversionError):
+            np.put(a, [0], Quantity(1.0, u.s))
+        with pytest.raises(u.UnitConversionError):
+            np.fill_diagonal(a.reshape(1, 2), 1.0)
+
+        assert_allclose(a.value, [1.0, 2.0])
+
+        # Plain values that are all 0 can have any unit.
+        np.put(a, [1], 0.0)
+        assert_allclose(a.value, [1.0, 0.0])
+
     def test_atleast_functions(self):
         a = Quantity(1.0, u.m)
         a.info.name = "x"
