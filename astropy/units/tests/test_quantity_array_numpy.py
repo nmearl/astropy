@@ -938,6 +938,83 @@ class TestFunctions:
         assert result.unit is u.deg
         assert_allclose(result.value, [45.0, 180.0])
 
+    def test_products(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+        b = Quantity([[1.0, 0.0], [0.0, 2.0]], u.s)
+
+        assert_allclose(np.dot(a, b).value, [[1.0, 4.0], [3.0, 8.0]])
+        assert_allclose(np.tensordot(a, b, axes=1).value, [[1.0, 4.0], [3.0, 8.0]])
+        assert_allclose(np.linalg.matmul(a, b).value, [[1.0, 4.0], [3.0, 8.0]])
+        assert_allclose(
+            np.linalg.tensordot(a, b, axes=1).value, [[1.0, 4.0], [3.0, 8.0]]
+        )
+        assert_allclose(np.kron(a, b).value[0], [1.0, 0.0, 2.0, 0.0])
+
+        for result in (
+            np.dot(a, b),
+            np.tensordot(a, b),
+            np.linalg.matmul(a, b),
+            np.linalg.tensordot(a, b),
+            np.kron(a, b),
+        ):
+            assert type(result) is Quantity
+            assert result.unit == u.m * u.s
+
+    def test_vector_products(self):
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+        b = Quantity([4.0, 5.0, 6.0], u.s)
+
+        assert_allclose(np.outer(a, b).value[0], [4.0, 5.0, 6.0])
+        assert_allclose(np.linalg.outer(a, b).value[0], [4.0, 5.0, 6.0])
+        assert_allclose(np.inner(a, b).value, 32.0)
+        assert_allclose(np.vdot(a, b).value, 32.0)
+        assert_allclose(np.linalg.vecdot(a, b).value, 32.0)
+        assert_allclose(np.cross(a, b).value, [-3.0, 6.0, -3.0])
+        assert_allclose(np.linalg.cross(a, b).value, [-3.0, 6.0, -3.0])
+        assert_allclose(np.convolve(a, b).value, [4.0, 13.0, 28.0, 27.0, 18.0])
+        assert_allclose(np.correlate(a, b).value, 32.0)
+        assert_allclose(np.correlate(a, b, mode="full").value[0], 6.0)
+
+        for result in (
+            np.outer(a, b),
+            np.linalg.outer(a, b),
+            np.inner(a, b),
+            np.vdot(a, b),
+            np.linalg.vecdot(a, b),
+            np.cross(a, b),
+            np.linalg.cross(a, b),
+            np.convolve(a, b),
+            np.correlate(a, b),
+        ):
+            assert type(result) is Quantity
+            assert result.unit == u.m * u.s
+
+    def test_products_plain_input(self):
+        # Plain arrays are dimensionless.
+        a = Quantity([1.0, 2.0], u.m)
+
+        result = np.dot(a, np.array([3.0, 4.0]))
+
+        assert type(result) is Quantity
+        assert result.unit == u.m
+        assert_allclose(result.value, 11.0)
+
+        result = np.outer(np.array([3.0, 4.0]), a)
+
+        assert result.unit == u.m
+        assert_allclose(result.value, [[3.0, 6.0], [4.0, 8.0]])
+
+    def test_products_out(self):
+        a = Quantity([1.0, 2.0], u.m)
+        b = Quantity([3.0, 4.0], u.s)
+        out = Quantity(np.zeros((2, 2)), u.m)
+
+        result = np.outer(a, b, out=out)
+
+        assert result is out
+        assert out.unit == u.m * u.s
+        assert_allclose(out.value, [[3.0, 4.0], [6.0, 8.0]])
+
     def test_take_along_axis(self):
         a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
         a.info.name = "x"
@@ -1132,7 +1209,7 @@ class TestFunctions:
         a = Quantity([1.0, 2.0], u.m)
 
         with pytest.raises(TypeError, match="no implementation found"):
-            np.outer(a, a)
+            np.piecewise(a, [a > 1.5 * u.m], [0.0, 1.0])
 
 
 class TestFunctionOutput:
