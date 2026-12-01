@@ -198,8 +198,8 @@ def _broadcast_arrays(*args, subok=False):
 
 ATLEAST = frozenset([np.atleast_1d, np.atleast_2d, np.atleast_3d])
 
-
-SINGLE_ARRAY_VIEWS = frozenset(
+# Functions that only move or select the elements of a single array.
+REARRANGE = frozenset(
     [
         np.reshape,
         np.transpose,
@@ -212,11 +212,23 @@ SINGLE_ARRAY_VIEWS = frozenset(
         np.fliplr,
         np.flipud,
         np.rot90,
+        np.diagonal,
+        np.rollaxis,
+        np.matrix_transpose,
+        np.trim_zeros,
+        np.repeat,
+        np.tile,
+        np.roll,
+        np.take,
+        np.delete,
+        np.sort,
+        np.partition,
+        np.diagflat,
     ]
 )
 
-
-VIEWS = SINGLE_ARRAY_VIEWS | ATLEAST | {np.broadcast_to, np.broadcast_arrays}
+# Results of functions without calculation keep info.
+KEEP_INFO = REARRANGE | ATLEAST | {np.broadcast_to, np.broadcast_arrays}
 
 
 FUNCTIONS = {
@@ -264,7 +276,7 @@ FUNCTIONS = {
         function: _quantile(function, percent)
         for function in (np.percentile, np.nanpercentile)
     },
-    **{function: _single_array(function) for function in SINGLE_ARRAY_VIEWS},
+    **{function: _single_array(function) for function in REARRANGE},
     **dict.fromkeys(ATLEAST, _atleast),
     np.broadcast_to: _broadcast_to,
     np.broadcast_arrays: _broadcast_arrays,
@@ -499,7 +511,7 @@ def array_function(source, function, types, args, kwargs):
     if out is not None:
         return _result(result, unit, out, ())
 
-    return _function_result(source, result, unit, propagate_info=function in VIEWS)
+    return _function_result(source, result, unit, propagate_info=function in KEEP_INFO)
 
 
 def _function_result(source, result, unit, propagate_info=False):

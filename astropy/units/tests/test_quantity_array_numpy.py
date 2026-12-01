@@ -656,6 +656,61 @@ class TestFunctions:
             assert result.unit is u.m
             assert result.info.name == "x"
 
+    def test_rearrange_functions(self):
+        a = Quantity([[3.0, 1.0, 2.0], [6.0, 5.0, 4.0]], u.m)
+        a.info.name = "x"
+
+        assert_allclose(np.diagonal(a).value, [3.0, 5.0])
+        assert np.rollaxis(a, 1).shape == (3, 2)
+        assert np.matrix_transpose(a).shape == (3, 2)
+        assert_allclose(np.repeat(a, 2, axis=0).value[:, 0], [3.0, 3.0, 6.0, 6.0])
+        assert np.tile(a, 2).shape == (2, 6)
+        assert_allclose(np.roll(a, 1, axis=1).value[0], [2.0, 3.0, 1.0])
+        assert_allclose(np.take(a, [0, 2], axis=1).value[0], [3.0, 2.0])
+        assert_allclose(np.delete(a, 0, axis=1).value[0], [1.0, 2.0])
+        assert_allclose(np.sort(a).value[0], [1.0, 2.0, 3.0])
+        assert_allclose(np.partition(a, 0).value[:, 0], [1.0, 4.0])
+        assert np.diagflat(a).shape == (6, 6)
+
+        for result in (
+            np.diagonal(a),
+            np.rollaxis(a, 1),
+            np.matrix_transpose(a),
+            np.repeat(a, 2),
+            np.tile(a, 2),
+            np.roll(a, 1),
+            np.take(a, [0, 2]),
+            np.delete(a, 0),
+            np.sort(a),
+            np.partition(a, 0),
+            np.diagflat(a),
+        ):
+            assert type(result) is Quantity
+            assert result.unit is u.m
+            # As for the current Quantity class, results of functions without
+            # calculation keep info, also when they are copies.
+            assert result.info.name == "x"
+
+    def test_trim_zeros(self):
+        # trim_zeros names its array filt.
+        a = Quantity([0.0, 1.0, 2.0, 0.0], u.m)
+
+        result = np.trim_zeros(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 2.0])
+
+    def test_take_out(self):
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+        out = Quantity([0.0, 0.0], u.cm)
+
+        result = np.take(a, [0, 2], out=out)
+
+        assert result is out
+        assert out.unit is u.m
+        assert_allclose(out.value, [1.0, 3.0])
+
     def test_atleast_functions(self):
         a = Quantity(1.0, u.m)
         a.info.name = "x"
