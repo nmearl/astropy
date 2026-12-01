@@ -103,6 +103,26 @@ def _sequence(function):
     return helper
 
 
+def _product(function):
+    """Helper for a numpy function of two arrays, with the product of their units."""
+    signature = inspect.signature(function)
+    first, second = list(signature.parameters)[:2]
+
+    def helper(*args, **kwargs):
+        bound = signature.bind(*args, **kwargs)
+        arguments = bound.arguments
+        out = arguments.pop("out", None)
+        a = _as_quantity(arguments[first])
+        b = _as_quantity(arguments[second])
+
+        arguments[first] = _data_array(a)
+        arguments[second] = _data_array(b)
+
+        return bound.args, bound.kwargs, a.unit * b.unit, out
+
+    return helper
+
+
 def _each_array(arrays):
     """The values of ``arrays`` and their units, None for plain arrays."""
     units = tuple(
@@ -349,6 +369,25 @@ FUNCTIONS = {
     np.put_along_axis: _single_array(np.put_along_axis, to_own_unit=("values",)),
     np.fill_diagonal: _single_array(np.fill_diagonal, to_own_unit=("val",)),
     np.angle: _angle,
+    **{
+        function: _product(function)
+        for function in (
+            np.dot,
+            np.outer,
+            np.inner,
+            np.vdot,
+            np.cross,
+            np.tensordot,
+            np.kron,
+            np.correlate,
+            np.convolve,
+            np.linalg.outer,
+            np.linalg.cross,
+            np.linalg.matmul,
+            np.linalg.vecdot,
+            np.linalg.tensordot,
+        )
+    },
 }
 
 
