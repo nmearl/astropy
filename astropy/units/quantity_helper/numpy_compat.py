@@ -92,22 +92,29 @@ def _sequence(function):
     return helper
 
 
-def _atleast(*arrs):
-    """Helper for the numpy atleast functions, with each array keeping its unit."""
+def _each_array(arrays):
+    """The values of ``arrays`` and their units, None for plain arrays."""
     units = tuple(
         arr.unit
         if isinstance(arr, (_quantity_array.Quantity, _LegacyQuantity))
         else None
-        for arr in arrs
+        for arr in arrays
     )
 
-    arrays = tuple(
-        _data_array(arr) if unit is not None else arr for arr, unit in zip(arrs, units)
+    values = tuple(
+        _data_array(arr) if unit is not None else arr
+        for arr, unit in zip(arrays, units)
     )
 
+    return values, units
+
+
+def _atleast(*arrs):
+    """Helper for the numpy atleast functions, with each array keeping its unit."""
+    values, units = _each_array(arrs)
     unit = units[0] if len(arrs) == 1 else units
 
-    return arrays, {}, unit, None
+    return values, {}, unit, None
 
 
 def _dimensionless(function):
@@ -169,27 +176,47 @@ def _prod(*args, **kwargs):
     return (apply_converter(_data_array(a), conv),), arguments, unit, out
 
 
+_BROADCAST_TO_SIGNATURE = inspect.signature(np.broadcast_to)
+
+
+def _broadcast_to(*args, **kwargs):
+    """Helper for `numpy.broadcast_to`, with a quantity result only for ``subok=True``."""
+    arguments = _BROADCAST_TO_SIGNATURE.bind(*args, **kwargs).arguments
+    array = _as_quantity(arguments.pop("array"))
+
+    unit = array.unit if arguments.get("subok", False) else None
+
+    return (_data_array(array),), arguments, unit, None
+
+
+def _broadcast_arrays(*args, subok=False):
+    """Helper for `numpy.broadcast_arrays`, with quantity results only for ``subok=True``."""
+    values, units = _each_array(args)
+
+    return values, {}, units if subok else None, None
+
+
 ATLEAST = frozenset([np.atleast_1d, np.atleast_2d, np.atleast_3d])
 
 
-VIEWS = (
-    frozenset(
-        [
-            np.reshape,
-            np.transpose,
-            np.squeeze,
-            np.ravel,
-            np.swapaxes,
-            np.moveaxis,
-            np.expand_dims,
-            np.flip,
-            np.fliplr,
-            np.flipud,
-            np.rot90,
-        ]
-    )
-    | ATLEAST
+SINGLE_ARRAY_VIEWS = frozenset(
+    [
+        np.reshape,
+        np.transpose,
+        np.squeeze,
+        np.ravel,
+        np.swapaxes,
+        np.moveaxis,
+        np.expand_dims,
+        np.flip,
+        np.fliplr,
+        np.flipud,
+        np.rot90,
+    ]
 )
+
+
+VIEWS = SINGLE_ARRAY_VIEWS | ATLEAST | {np.broadcast_to, np.broadcast_arrays}
 
 
 FUNCTIONS = {
@@ -237,8 +264,10 @@ FUNCTIONS = {
         function: _quantile(function, percent)
         for function in (np.percentile, np.nanpercentile)
     },
-    **{function: _single_array(function) for function in VIEWS - ATLEAST},
+    **{function: _single_array(function) for function in SINGLE_ARRAY_VIEWS},
     **dict.fromkeys(ATLEAST, _atleast),
+    np.broadcast_to: _broadcast_to,
+    np.broadcast_arrays: _broadcast_arrays,
     **{
         function: _sequence(function)
         for function in (np.stack, np.hstack, np.vstack, np.dstack, np.column_stack)

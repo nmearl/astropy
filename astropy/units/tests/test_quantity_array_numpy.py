@@ -687,6 +687,49 @@ class TestFunctions:
         assert type(result[2]) is np.ndarray
         assert_allclose(result[2], [[4.0]])
 
+    def test_broadcast_to(self):
+        a = Quantity([1.0, 2.0], u.m)
+        a.info.name = "x"
+
+        # As for numpy subclasses, the result is a plain array by default.
+        result = np.broadcast_to(a, (2, 2))
+
+        assert type(result) is np.ndarray
+        assert_allclose(result, [[1.0, 2.0], [1.0, 2.0]])
+
+        result = np.broadcast_to(a, (2, 2), subok=True)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert result.info.name == "x"
+        assert_allclose(result.value, [[1.0, 2.0], [1.0, 2.0]])
+
+    def test_broadcast_arrays(self):
+        a = Quantity([1.0, 2.0], u.m)
+        a.info.name = "x"
+        b = Quantity([[3.0], [4.0]], u.s)
+
+        # As for numpy subclasses, the results are plain arrays by default.
+        result = np.broadcast_arrays(a, b, 5.0)
+
+        assert type(result) is tuple
+        assert len(result) == 3
+        assert all(type(r) is np.ndarray for r in result)
+        assert all(r.shape == (2, 2) for r in result)
+
+        # With subok=True, each array keeps its own unit.
+        result = np.broadcast_arrays(a, b, 5.0, subok=True)
+
+        assert type(result[0]) is Quantity
+        assert result[0].unit is u.m
+        assert result[0].info.name == "x"
+        assert_allclose(result[0].value, [[1.0, 2.0], [1.0, 2.0]])
+        assert type(result[1]) is Quantity
+        assert result[1].unit is u.s
+        assert_allclose(result[1].value, [[3.0, 3.0], [4.0, 4.0]])
+        assert type(result[2]) is np.ndarray
+        assert_allclose(result[2], [[5.0, 5.0], [5.0, 5.0]])
+
     def test_stack_functions(self):
         a = Quantity([1.0, 2.0], u.m)
         b = Quantity([300.0, 400.0], u.cm)
