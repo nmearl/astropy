@@ -1242,6 +1242,146 @@ class TestFunctions:
         assert path == ["einsum_path", (0, 1)]
         assert isinstance(description, str)
 
+    def test_linspace(self):
+        # As for the current Quantity class, the result is in the unit of stop.
+        result = np.linspace(Quantity(1.0, u.m), Quantity(300.0, u.cm), 3)
+
+        assert type(result) is Quantity
+        assert result.unit is u.cm
+        assert_allclose(result.value, [100.0, 200.0, 300.0])
+
+        result = np.linspace(
+            Quantity([0.0, 1.0], u.m), Quantity(2.0, u.m), num=3, axis=1
+        )
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [[0.0, 1.0, 2.0], [1.0, 1.5, 2.0]])
+
+        # Plain values that are all 0 can have any unit.
+        result = np.linspace(0.0, Quantity(2.0, u.m), 3)
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.0, 1.0, 2.0])
+
+        with pytest.raises(u.UnitsError):
+            np.linspace(Quantity(1.0, u.m), Quantity(3.0, u.s), 3)
+
+    def test_linspace_retstep(self):
+        result, step = np.linspace(
+            Quantity(1.0, u.m), Quantity(3.0, u.m), 3, retstep=True
+        )
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 2.0, 3.0])
+        assert type(step) is Quantity
+        assert step.unit is u.m
+        assert_allclose(step.value, 1.0)
+
+    def test_meshgrid(self):
+        # Each array keeps its own unit, and plain arrays stay plain.
+        x = Quantity([1.0, 2.0], u.m)
+        x.info.name = "x"
+        y = Quantity([3.0, 4.0, 5.0], u.s)
+
+        result = np.meshgrid(x, y, [7.0])
+
+        assert type(result) is tuple
+        assert len(result) == 3
+        assert type(result[0]) is Quantity
+        assert result[0].unit is u.m
+        assert result[0].info.name == "x"
+        assert result[0].shape == (3, 2, 1)
+        assert type(result[1]) is Quantity
+        assert result[1].unit is u.s
+        assert_allclose(result[1].value[:, 0, 0], [3.0, 4.0, 5.0])
+        assert type(result[2]) is np.ndarray
+
+        result = np.meshgrid(x, y, indexing="ij", sparse=True)
+
+        assert result[0].shape == (2, 1)
+        assert result[1].shape == (1, 3)
+
+    def test_lexsort(self):
+        a = Quantity([1.0, 2.0, 1.0], u.m)
+        b = Quantity([3.0, 1.0, 2.0], u.s)
+
+        # A tuple, since numpy dispatches on a list of keys as a whole.
+        result = np.lexsort((b, a))
+
+        assert type(result) is np.ndarray
+        assert_array_equal(result, [2, 0, 1])
+
+        # The rows of a 2-D array are the keys.
+        assert_array_equal(
+            np.lexsort(Quantity([[3.0, 1.0, 2.0], [1.0, 2.0, 1.0]], u.m)), [2, 0, 1]
+        )
+
+    def test_average(self):
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+
+        result = np.average(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, 2.0)
+
+        # The unit of the weights cancels.
+        for weights in ([1.0, 1.0, 2.0], Quantity([1.0, 1.0, 2.0], u.s)):
+            result = np.average(a, weights=weights)
+
+            assert result.unit is u.m
+            assert_allclose(result.value, 2.25)
+
+        result = np.average(Quantity([[1.0, 2.0], [3.0, 4.0]], u.m), axis=0)
+
+        assert_allclose(result.value, [2.0, 3.0])
+
+    def test_average_returned(self):
+        # The sum of the weights is in their unit.
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+
+        result, weights_sum = np.average(
+            a, weights=Quantity([1.0, 1.0, 2.0], u.s), returned=True
+        )
+
+        assert result.unit is u.m
+        assert_allclose(result.value, 2.25)
+        assert type(weights_sum) is Quantity
+        assert weights_sum.unit is u.s
+        assert_allclose(weights_sum.value, 4.0)
+
+        # Without weights, or with plain ones, the sum is plain.
+        result, weights_sum = np.average(a, returned=True)
+
+        assert result.unit is u.m
+        assert not isinstance(weights_sum, Quantity)
+        assert_allclose(weights_sum, 3.0)
+
+    def test_trapezoid(self):
+        y = Quantity([1.0, 2.0, 3.0], u.m)
+
+        result = np.trapezoid(y)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, 4.0)
+
+        result = np.trapezoid(y, dx=Quantity(2.0, u.s))
+
+        assert result.unit == u.m * u.s
+        assert_allclose(result.value, 8.0)
+
+        result = np.trapezoid(y, Quantity([0.0, 1.0, 3.0], u.s))
+
+        assert result.unit == u.m * u.s
+        assert_allclose(result.value, 6.5)
+
+        # Plain spacings are dimensionless.
+        result = np.trapezoid(y, x=[0.0, 1.0, 3.0])
+
+        assert result.unit == u.m
+        assert_allclose(result.value, 6.5)
+
     def test_take_along_axis(self):
         a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
         a.info.name = "x"

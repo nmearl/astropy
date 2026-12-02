@@ -270,6 +270,79 @@ def _angle(z, deg=False):
     return (_data_array(z),), {"deg": deg}, degree if deg else radian, None
 
 
+_LINSPACE_SIGNATURE = inspect.signature(np.linspace)
+
+
+def _linspace(*args, **kwargs):
+    """Helper for `numpy.linspace`, in the unit of ``stop``."""
+    bound = _LINSPACE_SIGNATURE.bind(*args, **kwargs)
+    arguments = bound.arguments
+
+    (arguments["stop"], arguments["start"]), unit = _quantities2arrays(
+        arguments["stop"], arguments["start"]
+    )
+
+    if arguments.get("retstep", False):
+        unit = (unit, unit)
+
+    return bound.args, bound.kwargs, unit, None
+
+
+_AVERAGE_SIGNATURE = inspect.signature(np.average)
+
+
+def _average(*args, **kwargs):
+    """Helper for `numpy.average`, with the sum of the weights in their unit."""
+    bound = _AVERAGE_SIGNATURE.bind(*args, **kwargs)
+    arguments = bound.arguments
+
+    a = _as_quantity(arguments.pop("a"))
+    arguments["a"] = _data_array(a)
+
+    (arguments["weights"],), (weights_unit,) = _each_array((arguments.get("weights"),))
+
+    if arguments.get("returned", False):
+        unit = (a.unit, weights_unit)
+    else:
+        unit = a.unit
+
+    return bound.args, bound.kwargs, unit, None
+
+
+_TRAPEZOID_SIGNATURE = inspect.signature(np.trapezoid)
+
+
+def _trapezoid(*args, **kwargs):
+    """Helper for `numpy.trapezoid`, with the unit of ``y`` times that of the spacing."""
+    bound = _TRAPEZOID_SIGNATURE.bind(*args, **kwargs)
+    arguments = bound.arguments
+
+    name = "dx" if arguments.get("x") is None else "x"
+    spacing = _as_quantity(arguments.pop(name, 1.0))
+    y = _as_quantity(arguments.pop("y"))
+
+    arguments["y"] = _data_array(y)
+    arguments[name] = _data_array(spacing)
+
+    unit = y.unit * spacing.unit
+
+    return bound.args, bound.kwargs, unit, None
+
+
+def _meshgrid(*xi, **kwargs):
+    """Helper for `numpy.meshgrid`, with each array keeping its unit."""
+    values, units = _each_array(xi)
+
+    return values, kwargs, units, None
+
+
+def _lexsort(keys, axis=-1):
+    """Helper for `numpy.lexsort`, with a plain result."""
+    values, _ = _each_array(keys)
+
+    return (values,), {"axis": axis}, None, None
+
+
 def _multi_dot(arrays, *, out=None):
     """Helper for `numpy.linalg.multi_dot`, with the product of the units."""
     values, unit = _multiplied(arrays)
@@ -360,7 +433,7 @@ REARRANGE = frozenset(
 KEEP_INFO = (
     REARRANGE
     | ATLEAST
-    | {np.broadcast_to, np.broadcast_arrays, np.compress, np.extract}
+    | {np.broadcast_to, np.broadcast_arrays, np.compress, np.extract, np.meshgrid}
 )
 
 
@@ -470,8 +543,13 @@ FUNCTIONS = {
             np.min_scalar_type,
             np.einsum_path,
         ),
-        _plain_result
-    )
+        _plain_result,
+    ),
+    np.linspace: _linspace,
+    np.meshgrid: _meshgrid,
+    np.lexsort: _lexsort,
+    np.average: _average,
+    np.trapezoid: _trapezoid,
 }
 
 
