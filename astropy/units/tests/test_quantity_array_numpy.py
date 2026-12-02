@@ -1083,6 +1083,64 @@ class TestFunctions:
             assert result.unit is u.dimensionless_unscaled
             assert_allclose(result.value, 2.0)
 
+    def test_multi_dot(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+        b = Quantity([[1.0, 0.0], [0.0, 2.0]], u.s)
+
+        # Plain arrays are dimensionless.
+        result = np.linalg.multi_dot([a, b, np.array([[1.0], [1.0]])])
+
+        assert type(result) is Quantity
+        assert result.unit == u.m * u.s
+        assert_allclose(result.value, [[5.0], [11.0]])
+
+    def test_multi_dot_out(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+        b = Quantity([[1.0, 0.0], [0.0, 2.0]], u.s)
+        out = Quantity(np.zeros((2, 2)), u.m)
+
+        result = np.linalg.multi_dot([a, b, b], out=out)
+
+        assert result is out
+        assert out.unit == u.m * u.s**2
+        assert_allclose(out.value, [[1.0, 8.0], [3.0, 16.0]])
+
+    def test_einsum(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+        b = Quantity([[1.0, 0.0], [0.0, 2.0]], u.s)
+
+        result = np.einsum("ij,jk->ik", a, b)
+
+        assert type(result) is Quantity
+        assert result.unit == u.m * u.s
+        assert_allclose(result.value, [[1.0, 4.0], [3.0, 8.0]])
+
+        result = np.einsum("ii", a)
+
+        assert result.unit is u.m
+        assert_allclose(result.value, 5.0)
+
+        result = np.einsum("ij,ij->", a, b, optimize=True)
+
+        assert result.unit == u.m * u.s
+        assert_allclose(result.value, 9.0)
+
+    def test_einsum_out(self):
+        a = Quantity([1.0, 2.0], u.m)
+        out = Quantity(0.0, u.s)
+
+        result = np.einsum("i,i", a, a, out=out)
+
+        assert result is out
+        assert out.unit == u.m**2
+        assert_allclose(out.value, 5.0)
+
+    def test_einsum_subscripts_string_only(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+
+        with pytest.raises(ValueError, match="subscripts"):
+            np.einsum(a, [0, 1], a, [1, 2])
+
     def test_take_along_axis(self):
         a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
         a.info.name = "x"

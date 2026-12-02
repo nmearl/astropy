@@ -143,6 +143,14 @@ def _norm(function):
     return helper
 
 
+def _multiplied(arrays):
+    """The values of ``arrays``, and the product of their units."""
+    quantities = [_as_quantity(arr) for arr in arrays]
+    unit = math.prod((q.unit for q in quantities), start=dimensionless_unscaled)
+
+    return [_data_array(q) for q in quantities], unit
+
+
 def _each_array(arrays):
     """The values of ``arrays`` and their units, None for plain arrays."""
     units = tuple(
@@ -253,6 +261,23 @@ def _angle(z, deg=False):
     z = _as_quantity(z)
 
     return (_data_array(z),), {"deg": deg}, degree if deg else radian, None
+
+
+def _multi_dot(arrays, *, out=None):
+    """Helper for `numpy.linalg.multi_dot`, with the product of the units."""
+    values, unit = _multiplied(arrays)
+
+    return (values,), {}, unit, out
+
+
+def _einsum(subscripts, *operands, out=None, **kwargs):
+    """Helper for `numpy.einsum`, with the product of the units of the operands."""
+    if not isinstance(subscripts, str):
+        raise ValueError('only "subscripts" string mode supported for einsum.')
+
+    values, unit = _multiplied(operands)
+
+    return (subscripts, *values), kwargs, unit, out
 
 
 ATLEAST = frozenset([np.atleast_1d, np.atleast_2d, np.atleast_3d])
@@ -418,6 +443,8 @@ FUNCTIONS = {
         function: _norm(function)
         for function in (np.linalg.norm, np.linalg.vector_norm, np.linalg.matrix_norm)
     },
+    np.linalg.multi_dot: _multi_dot,
+    np.einsum: _einsum,
 }
 
 
