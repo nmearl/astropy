@@ -1382,6 +1382,67 @@ class TestFunctions:
         assert result.unit == u.m
         assert_allclose(result.value, 6.5)
 
+    def test_i0(self):
+        result = np.i0(Quantity([0.0, 1.0], u.one))
+
+        assert type(result) is Quantity
+        assert result.unit is u.dimensionless_unscaled
+        assert_allclose(result.value, [1.0, 1.266065878])
+
+        # Scaled dimensionless quantities are converted.
+        assert_allclose(np.i0(Quantity([100.0], u.percent)).value, [1.266065878])
+
+        with pytest.raises(u.UnitsError):
+            np.i0(Quantity([1.0], u.m))
+
+    def test_empty_like(self):
+        a = Quantity([1.0, 2.0], u.m)
+        a.info.name = "x"
+
+        result = np.empty_like(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert result.info.name == "x"
+        assert result.shape == (2,)
+        assert result.dtype == np.float64
+
+        assert np.empty_like(a, dtype=int).dtype == int
+        assert np.empty_like(a, shape=(3, 2)).shape == (3, 2)
+
+        # As for numpy subclasses, subok=False gives a plain array.
+        assert type(np.empty_like(a, subok=False)) is np.ndarray
+
+    def test_apply_along_axis(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+
+        result = np.apply_along_axis(np.sum, 0, a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [4.0, 6.0])
+
+        # The unit is that of the results of the function, and extra
+        # arguments are passed on to it.
+        result = np.apply_along_axis(lambda x, n: x**n, 1, a, 2)
+
+        assert result.unit == u.m**2
+        assert_allclose(result.value, [[1.0, 4.0], [9.0, 16.0]])
+
+        result = np.apply_along_axis(lambda x: x.to(u.cm), 0, a)
+
+        assert result.unit is u.cm
+        assert_allclose(result.value, [[100.0, 200.0], [300.0, 400.0]])
+
+    def test_apply_along_axis_plain_results(self):
+        # The current Quantity class gives these the unit of the array.
+        a = Quantity([[1.0, 3.0], [2.0, 0.0]], u.m)
+
+        result = np.apply_along_axis(np.argmax, 0, a)
+
+        assert type(result) is np.ndarray
+        assert_array_equal(result, [1, 0])
+
     def test_take_along_axis(self):
         a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
         a.info.name = "x"

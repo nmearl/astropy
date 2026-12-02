@@ -243,17 +243,23 @@ def _prod(*args, **kwargs):
     return (apply_converter(_data_array(a), conv),), arguments, unit, out
 
 
-_BROADCAST_TO_SIGNATURE = inspect.signature(np.broadcast_to)
+def _subok(function):
+    """Helper for a numpy function of a single array, a quantity only for ``subok=True``."""
+    signature = inspect.signature(function)
+    arr_name = next(iter(signature.parameters))
+    subok_default = signature.parameters["subok"].default
 
+    def helper(*args, **kwargs):
+        bound = signature.bind(*args, **kwargs)
+        arguments = bound.arguments
+        array = _as_quantity(arguments[arr_name])
+        arguments[arr_name] = _data_array(array)
 
-def _broadcast_to(*args, **kwargs):
-    """Helper for `numpy.broadcast_to`, with a quantity result only for ``subok=True``."""
-    arguments = _BROADCAST_TO_SIGNATURE.bind(*args, **kwargs).arguments
-    array = _as_quantity(arguments.pop("array"))
+        unit = array.unit if arguments.get("subok", subok_default) else None
 
-    unit = array.unit if arguments.get("subok", False) else None
+        return bound.args, bound.kwargs, unit, None
 
-    return (_data_array(array),), arguments, unit, None
+    return helper
 
 
 def _broadcast_arrays(*args, subok=False):
@@ -327,6 +333,26 @@ def _trapezoid(*args, **kwargs):
     unit = y.unit * spacing.unit
 
     return bound.args, bound.kwargs, unit, None
+
+
+def _apply_along_axis(func1d, axis, arr, *args, **kwargs):
+    """Helper for `numpy.apply_along_axis`, with the unit of the results of ``func1d``."""
+    unit = None
+
+    def func(value, *args, **kwargs):
+        nonlocal unit
+
+        result = func1d(arr._new_like(value), *args, **kwargs)
+
+        if not isinstance(result, (_quantity_array.Quantity, _LegacyQuantity)):
+            return result
+
+        if unit is None:
+            unit = result.unit
+
+        return result.to_value(unit)
+
+    return np.apply_along_axis(func, axis, arr._value, *args, **kwargs), unit
 
 
 def _meshgrid(*xi, **kwargs):
@@ -433,7 +459,14 @@ REARRANGE = frozenset(
 KEEP_INFO = (
     REARRANGE
     | ATLEAST
-    | {np.broadcast_to, np.broadcast_arrays, np.compress, np.extract, np.meshgrid}
+    | {
+        np.broadcast_to,
+        np.broadcast_arrays,
+        np.compress,
+        np.extract,
+        np.meshgrid,
+        np.empty_like,
+    }
 )
 
 
@@ -476,7 +509,13 @@ FUNCTIONS = {
     np.prod: _prod,
     **{
         function: _dimensionless(function)
-        for function in (np.cumprod, np.cumulative_prod, np.nancumprod, np.nanprod)
+        for function in (
+            np.cumprod,
+            np.cumulative_prod,
+            np.nancumprod,
+            np.nanprod,
+            np.i0,
+        )
     },
     np.nanvar: _single_array(np.nanvar, lambda a: a.unit**2),
     **{
@@ -489,7 +528,8 @@ FUNCTIONS = {
     },
     **{function: _single_array(function) for function in REARRANGE},
     **dict.fromkeys(ATLEAST, _atleast),
-    np.broadcast_to: _broadcast_to,
+    np.broadcast_to: _subok(np.broadcast_to),
+    np.empty_like: _subok(np.empty_like),
     np.broadcast_arrays: _broadcast_arrays,
     **{
         function: _sequence(function)
@@ -550,6 +590,11 @@ FUNCTIONS = {
     np.lexsort: _lexsort,
     np.average: _average,
     np.trapezoid: _trapezoid,
+}
+
+# Functions with a helper that computes the result, giving the result and its unit.
+DISPATCHED = {
+    np.apply_along_axis: _apply_along_axis,
 }
 
 
@@ -754,6 +799,14 @@ def array_function(source, function, types, args, kwargs):
             "numpy functions are only supported for quantities with numpy "
             "arrays as values; use the namespace of the quantity instead."
         )
+
+    if function in DISPATCHED:
+        try:
+            result, unit = DISPATCHED[function](*args, **kwargs)
+        except NotImplementedError:
+            return NotImplemented
+
+        return _function_result(source, result, unit)
 
     helper = FUNCTIONS.get(function)
 
