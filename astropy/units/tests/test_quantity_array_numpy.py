@@ -1141,6 +1141,107 @@ class TestFunctions:
         with pytest.raises(ValueError, match="subscripts"):
             np.einsum(a, [0, 1], a, [1, 2])
 
+    def test_unique_values(self):
+        a = Quantity([3.0, 1.0, 3.0, 2.0], u.m)
+
+        result = np.unique_values(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(np.sort(result.value), [1.0, 2.0, 3.0])
+
+    def test_unique_results(self):
+        # Only the values have the unit of the array.
+        a = Quantity([3.0, 1.0, 3.0, 2.0], u.m)
+
+        result = np.unique_all(a)
+
+        assert type(result).__name__ == "UniqueAllResult"
+        assert type(result.values) is Quantity
+        assert result.values.unit is u.m
+        assert_allclose(result.values.value, [1.0, 2.0, 3.0])
+        assert type(result.indices) is np.ndarray
+        assert_array_equal(result.indices, [1, 3, 0])
+        assert type(result.inverse_indices) is np.ndarray
+        assert_array_equal(result.inverse_indices, [2, 0, 2, 1])
+        assert type(result.counts) is np.ndarray
+        assert_array_equal(result.counts, [1, 1, 2])
+
+        result = np.unique_counts(a)
+
+        assert result.values.unit is u.m
+        assert_array_equal(result.counts, [1, 1, 2])
+
+        result = np.unique_inverse(a)
+
+        assert result.values.unit is u.m
+        assert_array_equal(result.inverse_indices, [2, 0, 2, 1])
+
+    def test_searchsorted(self):
+        # The values to insert are converted to the unit of the array.
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+
+        assert np.searchsorted(a, Quantity(150.0, u.cm)) == 1
+        assert_array_equal(
+            np.searchsorted(a, Quantity([150.0, 200.0], u.cm), side="right"), [1, 2]
+        )
+        assert type(np.searchsorted(a, Quantity([1.0], u.m))) is np.ndarray
+
+        with pytest.raises(u.UnitConversionError):
+            np.searchsorted(a, 1.5)
+        with pytest.raises(u.UnitConversionError):
+            np.searchsorted(a, Quantity(1.5, u.s))
+
+    def test_ediff1d(self):
+        a = Quantity([1.0, 2.0, 4.0], u.m)
+
+        result = np.ediff1d(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 2.0])
+
+        # to_end and to_begin are converted to the unit of the array.
+        result = np.ediff1d(
+            a, to_end=Quantity(100.0, u.cm), to_begin=Quantity([0.0], u.m)
+        )
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.0, 1.0, 2.0, 1.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.ediff1d(a, to_end=1.0)
+
+    def test_memory_functions(self):
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+        b = Quantity([1.0, 2.0, 3.0], u.m)
+
+        assert np.shares_memory(a, a[1:])
+        assert np.may_share_memory(a, a[1:], max_work=0)
+        assert not np.shares_memory(a, b)
+        assert not np.may_share_memory(a, b)
+
+    def test_dtype_functions(self):
+        a = Quantity([1.0, 2.0], u.m)
+        b = Quantity(np.array([1, 2], dtype=np.int32), u.s, dtype=np.int32)
+
+        assert np.result_type(a, b, np.float32) == np.float64
+        assert np.result_type(b, np.int64) == np.int64
+        assert np.can_cast(b, np.float64)
+        assert not np.can_cast(a, np.int32)
+        assert np.can_cast(a, np.int32, casting="unsafe")
+        assert np.common_type(a, b) is np.float64
+        assert np.min_scalar_type(a) == np.float64
+
+    def test_einsum_path(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+        b = Quantity([[1.0, 0.0], [0.0, 2.0]], u.s)
+
+        path, description = np.einsum_path("ij,jk->ik", a, b, optimize="optimal")
+
+        assert path == ["einsum_path", (0, 1)]
+        assert isinstance(description, str)
+
     def test_take_along_axis(self):
         a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
         a.info.name = "x"

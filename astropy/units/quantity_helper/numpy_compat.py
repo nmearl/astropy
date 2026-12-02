@@ -176,6 +176,13 @@ def _atleast(*arrs):
     return values, {}, unit, None
 
 
+def _plain_result(*args, **kwargs):
+    """Helper for a numpy function with a plain result, of any number of arrays."""
+    values, _ = _each_array(args)
+
+    return values, kwargs, None, None
+
+
 def _dimensionless(function):
     """Helper for a numpy function that requires dimensionless input."""
     signature = inspect.signature(function)
@@ -388,6 +395,7 @@ FUNCTIONS = {
             np.trace,
             np.linalg.trace,
             np.linalg.svdvals,
+            np.unique_values,
         )
     },
     **{function: _single_array(function, lambda a: None) for function in PLAIN_RESULTS},
@@ -445,6 +453,25 @@ FUNCTIONS = {
     },
     np.linalg.multi_dot: _multi_dot,
     np.einsum: _einsum,
+    **{
+        function: _single_array(function, lambda a: (a.unit, None))
+        for function in (np.unique_counts, np.unique_inverse)
+    },
+    np.unique_all: _single_array(np.unique_all, lambda a: (a.unit, None, None, None)),
+    np.searchsorted: _single_array(np.searchsorted, lambda a: None, to_own_unit=("v",)),
+    np.ediff1d: _single_array(np.ediff1d, to_own_unit=("to_end", "to_begin")),
+    **dict.fromkeys(
+        (
+            np.shares_memory,
+            np.may_share_memory,
+            np.result_type,
+            np.can_cast,
+            np.common_type,
+            np.min_scalar_type,
+            np.einsum_path,
+        ),
+        _plain_result
+    )
 }
 
 
