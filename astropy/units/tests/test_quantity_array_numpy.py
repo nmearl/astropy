@@ -823,6 +823,69 @@ class TestFunctions:
         assert out.unit is u.m
         assert_allclose(out.value, [1.0, 3.0])
 
+    def test_clip(self):
+        # The bounds are converted to the unit of the array.
+        a = Quantity([3.0, 1.0, 2.0], u.m)
+
+        result = np.clip(a, Quantity(150.0, u.cm), Quantity(2500.0, u.mm))
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [2.5, 1.5, 2.0])
+
+        result = np.clip(a, Quantity(150.0, u.cm), None)
+
+        assert_allclose(result.value, [3.0, 1.5, 2.0])
+
+        result = np.clip(a, min=Quantity(150.0, u.cm))
+
+        assert_allclose(result.value, [3.0, 1.5, 2.0])
+
+        # Zero can have any unit.
+        result = np.clip(Quantity([-1.0, 1.0], u.m), 0, None)
+
+        assert_allclose(result.value, [0.0, 1.0])
+
+        with pytest.raises(u.UnitsError):
+            np.clip(a, 1.5, None)
+
+        with pytest.raises(u.UnitsError):
+            np.clip(a, Quantity(1.0, u.s), None)
+
+    def test_clip_integer(self):
+        # Bounds are not stored, so the result is promoted as for numpy.
+        a = Quantity([3, 1, 2], u.m, dtype=int)
+
+        result = np.clip(a, Quantity(1.5, u.m), None)
+
+        assert result.dtype == np.float64
+        assert_allclose(result.value, [3.0, 1.5, 2.0])
+
+    def test_clip_out(self):
+        a = Quantity([3.0, 1.0, 2.0], u.m)
+        out = Quantity([0.0, 0.0, 0.0], u.s)
+
+        result = np.clip(a, Quantity(1.5, u.m), None, out)
+
+        assert result is out
+        assert out.unit is u.m
+        assert_allclose(out.value, [3.0, 1.5, 2.0])
+
+    def test_astype(self):
+        a = Quantity([1.0, 2.0], u.m)
+        a.info.name = "x"
+
+        result = np.astype(a, np.float32)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert result.dtype == np.float32
+        assert result.info.name == "x"
+        assert_allclose(result.value, [1.0, 2.0])
+
+        # Without a copy, the value is shared if the dtype is unchanged.
+        assert np.astype(a, np.float64, copy=False).value is a.value
+
     def test_plain_result_functions(self):
         a = Quantity([[3.0, -np.inf], [0.0, np.inf]], u.m)
 
@@ -1563,11 +1626,15 @@ class TestFunctions:
         a = Quantity([1.0, 2.0, 1.0], u.m)
         b = Quantity([3.0, 1.0, 2.0], u.s)
 
-        # A tuple, since numpy dispatches on a list of keys as a whole.
         result = np.lexsort((b, a))
 
         assert type(result) is np.ndarray
         assert_array_equal(result, [2, 0, 1])
+
+        # numpy does not look inside a list of keys, and instead converts the
+        # quantities to arrays, which would drop their units.
+        with pytest.raises(TypeError, match="drop the unit"):
+            np.lexsort([b, a])
 
         # The rows of a 2-D array are the keys.
         assert_array_equal(

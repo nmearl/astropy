@@ -61,13 +61,15 @@ def _single_array(
     *,
     array_name=None,
     to_own_unit=("initial", "mean"),
+    check_precision=True,
 ):
     """Helper for a numpy function of a single array.
 
     The array is the argument ``array_name``, by default the first. The result
     unit is given by ``result_unit(a)``. If that unit is None, the result is a
     plain array. The arguments named in to_own_unit are converted to the unit
-    of the array.
+    of the array. If not check_precision, they may lose precision when
+    converted, as for bounds that are not stored in the array.
     """
     signature = inspect.signature(function)
     arr_name = array_name or next(iter(signature.parameters))
@@ -80,8 +82,8 @@ def _single_array(
         out = arguments.pop("out", None)
 
         for name in to_own_unit:
-            if name in arguments:
-                arguments[name] = a._to_own_unit(arguments[name])
+            if (value := arguments.get(name)) is not None:
+                arguments[name] = a._to_own_unit(value, check_precision=check_precision)
 
         arguments[arr_name] = _data_array(a)
 
@@ -510,6 +512,7 @@ KEEP_INFO = (
         np.extract,
         np.meshgrid,
         np.empty_like,
+        np.astype,
     }
 )
 
@@ -543,6 +546,7 @@ FUNCTIONS = {
             np.linalg.trace,
             np.linalg.svdvals,
             np.unique_values,
+            np.astype,
         )
     },
     **{function: _single_array(function, lambda a: None) for function in PLAIN_RESULTS},
@@ -581,6 +585,9 @@ FUNCTIONS = {
     },
     np.compress: _single_array(np.compress, array_name="a"),
     np.extract: _single_array(np.extract, array_name="arr"),
+    np.clip: _single_array(
+        np.clip, to_own_unit=("a_min", "a_max", "min", "max"), check_precision=False
+    ),
     np.put: _single_array(np.put, to_own_unit=("v",)),
     np.put_along_axis: _single_array(np.put_along_axis, to_own_unit=("values",)),
     np.fill_diagonal: _single_array(np.fill_diagonal, to_own_unit=("val",)),
