@@ -2029,6 +2029,160 @@ class TestFunctions:
         assert result.unit == u.s**-1
         assert_allclose(result.value, [0.0, 0.5, 1.0])
 
+    def test_histogram(self):
+        a = Quantity([1.0, 2.0, 2.5, 4.0], u.m)
+
+        counts, edges = np.histogram(a, bins=3)
+
+        assert type(counts) is np.ndarray
+        assert_array_equal(counts, [1, 2, 1])
+        assert type(edges) is Quantity
+        assert edges.unit is u.m
+        assert_allclose(edges.value, [1.0, 2.0, 3.0, 4.0])
+
+        # Bins and range are converted to the unit of the data.
+        counts, edges = np.histogram(a, bins=Quantity([0.0, 200.0, 500.0], u.cm))
+
+        assert_array_equal(counts, [1, 3])
+        assert edges.unit is u.m
+        assert_allclose(edges.value, [0.0, 2.0, 5.0])
+
+        limits = (Quantity(0.0, u.m), Quantity(600.0, u.cm))
+        counts, edges = np.histogram(a, bins=3, range=limits)
+
+        assert_array_equal(counts, [1, 2, 1])
+        assert_allclose(edges.value, [0.0, 2.0, 4.0, 6.0])
+
+        result = np.histogram_bin_edges(a, bins=3, range=Quantity([0.0, 6.0], u.m))
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.0, 2.0, 4.0, 6.0])
+
+    def test_histogram_weights_density(self):
+        a = Quantity([1.0, 2.0, 2.5, 4.0], u.m)
+
+        counts, edges = np.histogram(
+            a, bins=3, weights=Quantity([1.0, 1.0, 2.0, 1.0], u.kg)
+        )
+
+        assert type(counts) is Quantity
+        assert counts.unit is u.kg
+        assert_allclose(counts.value, [1.0, 3.0, 1.0])
+
+        counts, edges = np.histogram(a, bins=3, density=True)
+
+        assert type(counts) is Quantity
+        assert isinstance(counts.unit, u.UnitBase)
+        assert counts.unit == u.m**-1
+        assert_allclose(counts.value, [0.25, 0.5, 0.25])
+
+    def test_histogram2d(self):
+        x = Quantity([1.0, 2.0, 2.5, 4.0], u.m)
+        y = Quantity([10.0, 20.0, 30.0, 40.0], u.cm)
+
+        counts, x_edges, y_edges = np.histogram2d(x, y, bins=2)
+
+        assert type(counts) is np.ndarray
+        assert_allclose(counts, [[2.0, 0.0], [0.0, 2.0]])
+        assert x_edges.unit is u.m
+        assert_allclose(x_edges.value, [1.0, 2.5, 4.0])
+        assert y_edges.unit is u.cm
+        assert_allclose(y_edges.value, [10.0, 25.0, 40.0])
+
+        bins = [Quantity([0.0, 2.0, 5.0], u.m), Quantity([0.0, 25.0, 50.0], u.cm)]
+        counts, x_edges, y_edges = np.histogram2d(x, y, bins=bins)
+
+        assert_allclose(counts, [[1.0, 0.0], [1.0, 2.0]])
+        assert_allclose(x_edges.value, [0.0, 2.0, 5.0])
+        assert_allclose(y_edges.value, [0.0, 25.0, 50.0])
+
+        weights = Quantity([1.0, 1.0, 2.0, 1.0], u.kg)
+        counts, x_edges, y_edges = np.histogram2d(
+            x, y, bins=2, density=True, weights=weights
+        )
+
+        assert counts.unit == u.kg / (u.m * u.cm)
+
+        counts, x_edges, y_edges = np.histogram2d(x, y, bins=2, density=True)
+
+        assert isinstance(counts.unit, u.UnitBase)
+        assert counts.unit == 1 / (u.m * u.cm)
+
+    def test_histogramdd(self):
+        x = Quantity([1.0, 2.0, 2.5, 4.0], u.m)
+        y = Quantity([10.0, 20.0, 30.0, 40.0], u.cm)
+
+        counts, edges = np.histogramdd((x, y), bins=2)
+
+        assert type(counts) is np.ndarray
+        assert_allclose(counts, [[2.0, 0.0], [0.0, 2.0]])
+        assert edges[0].unit is u.m
+        assert_allclose(edges[0].value, [1.0, 2.5, 4.0])
+        assert edges[1].unit is u.cm
+        assert_allclose(edges[1].value, [10.0, 25.0, 40.0])
+
+        limits = [
+            (Quantity(0.0, u.m), Quantity(5.0, u.m)),
+            (Quantity(0.0, u.cm), Quantity(50.0, u.cm)),
+        ]
+        counts, edges = np.histogramdd((x, y), bins=2, range=limits)
+
+        assert_allclose(counts, [[2.0, 0.0], [0.0, 2.0]])
+        assert_allclose(edges[0].value, [0.0, 2.5, 5.0])
+
+        # A single array has one unit for all its columns.
+        sample = Quantity([[1.0, 10.0], [2.0, 20.0], [2.5, 30.0], [4.0, 40.0]], u.m)
+
+        counts, edges = np.histogramdd(sample, bins=2)
+
+        assert_allclose(counts, [[2.0, 0.0], [0.0, 2.0]])
+        assert edges[0].unit is u.m
+        assert edges[1].unit is u.m
+        assert_allclose(edges[1].value, [10.0, 25.0, 40.0])
+
+        counts, edges = np.histogramdd(sample, bins=2, density=True)
+
+        assert isinstance(counts.unit, u.UnitBase)
+        assert counts.unit == u.m**-2
+
+    def test_histogram_quantity_bin_count(self):
+        # The number of bins cannot have a unit.
+        x = Quantity([1.0, 2.0], u.m)
+
+        with pytest.raises(TypeError, match="no implementation found"):
+            np.histogram(x, bins=Quantity(2, u.m))
+
+        with pytest.raises(TypeError, match="no implementation found"):
+            np.histogram2d(x, x, bins=Quantity(2, u.m))
+
+        with pytest.raises(TypeError, match="no implementation found"):
+            np.histogramdd((x, x), bins=Quantity(2, u.m))
+
+    def test_bincount(self):
+        result = np.bincount(
+            np.array([0, 1, 1]), weights=Quantity([1.0, 2.0, 3.0], u.kg)
+        )
+
+        assert type(result) is Quantity
+        assert result.unit is u.kg
+        assert_allclose(result.value, [1.0, 5.0])
+
+        # Indices cannot have a unit.
+        with pytest.raises(TypeError, match="no implementation found"):
+            np.bincount(Quantity(np.array([0, 1]), u.m, dtype=int))
+
+    def test_digitize(self):
+        a = Quantity([1.0, 2.0, 2.5, 4.0], u.m)
+
+        result = np.digitize(a, Quantity([0.0, 200.0, 500.0], u.cm))
+
+        assert type(result) is np.ndarray
+        assert_array_equal(result, [1, 2, 2, 2])
+
+        with pytest.raises(u.UnitConversionError):
+            np.digitize(a, Quantity([0.0, 2.0], u.s))
+
     def test_pad(self):
         a = Quantity([1.0, 2.0], u.m)
 

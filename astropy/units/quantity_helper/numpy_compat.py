@@ -650,6 +650,12 @@ FUNCTIONS = {
             np.fft.irfftn,
             np.fft.hfft,
             np.fft.ihfft,
+            np.histogram,
+            np.histogram2d,
+            np.histogramdd,
+            np.histogram_bin_edges,
+            np.bincount,
+            np.digitize,
         )
     },
 }
