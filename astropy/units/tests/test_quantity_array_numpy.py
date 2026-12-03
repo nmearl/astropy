@@ -3041,6 +3041,109 @@ class TestFunctionOutput:
             np.argmax(a, out=Quantity(np.zeros((), dtype=int), u.m, dtype=int))
 
 
+class TestMethodArguments:
+    """Arguments of methods that only numpy has."""
+
+    def test_sum_prod(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+        where = [[True, False], [True, True]]
+
+        result = a.sum(axis=1, initial=Quantity(10.0, u.cm), where=where)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.1, 7.1])
+
+        result = Quantity([2.0, 3.0], u.one).prod(initial=2.0)
+
+        assert result.unit == u.dimensionless_unscaled
+        assert_allclose(result.value, 12.0)
+
+        result = Quantity([2.0, 3.0], u.one).prod(where=[True, False])
+
+        assert_allclose(result.value, 2.0)
+
+    def test_max_min(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+        where = [[True, False], [True, True]]
+
+        result = a.max(axis=1, initial=Quantity(0.0, u.m), where=where)
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 4.0])
+
+        # initial is converted to the unit of the quantity.
+        result = a.min(initial=Quantity(50.0, u.cm))
+
+        assert result.unit is u.m
+        assert_allclose(result.value, 0.5)
+
+        with pytest.raises(u.UnitsError):
+            a.min(initial=Quantity(1.0, u.s))
+
+    def test_mean(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+
+        result = a.mean(axis=1, where=[[True, False], [True, True]])
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 3.5])
+
+    def test_std_var(self):
+        a = Quantity([1.0, 2.0, 3.0, 10.0], u.m)
+        where = [True, True, True, False]
+
+        result = a.std(ddof=1, where=where)
+
+        assert result.unit is u.m
+        assert_allclose(result.value, 1.0)
+
+        result = a.var(correction=1, where=where)
+
+        assert result.unit == u.m**2
+        assert_allclose(result.value, 1.0)
+
+    def test_round(self):
+        a = Quantity([1.234, 5.678], u.m)
+
+        result = a.round(1)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.2, 5.7])
+
+        result = a.round(decimals=-1)
+
+        assert_allclose(result.value, [0.0, 10.0])
+
+    def test_out(self):
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+        out = Quantity(0.0, u.s)
+
+        result = a.sum(out=out)
+
+        assert result is out
+        assert out.unit is u.m
+        assert_allclose(out.value, 6.0)
+
+        a.max(out=out)
+
+        assert_allclose(out.value, 3.0)
+
+        a.var(out=out)
+
+        assert out.unit == u.m**2
+        assert_allclose(out.value, 2 / 3)
+
+        out = Quantity(np.zeros(3), u.s)
+
+        result = a.round(out=out)
+
+        assert result is out
+        assert out.unit is u.m
+        assert_allclose(out.value, [1.0, 2.0, 3.0])
+
+
 class TestResultClass:
     def test_subclass(self):
         result = np.add(MyQuantity([1.0, 2.0], u.m), Quantity(1.0, u.m))
@@ -3077,3 +3180,10 @@ def test_other_array_libraries():
 
     with pytest.raises(TypeError, match="numpy arrays as values"):
         np.add(np.ones(2), np.ones(2), out=Quantity(array_api_strict.zeros(2), u.one))
+
+    # Arguments of methods that only numpy has need numpy arrays too.
+    with pytest.raises(TypeError, match="numpy arrays as values"):
+        a.sum(where=array_api_strict.asarray([True, False]))
+
+    with pytest.raises(TypeError, match="numpy arrays as values"):
+        a.round(1)
