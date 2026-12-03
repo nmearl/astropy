@@ -1948,6 +1948,87 @@ class TestFunctions:
         assert result.unit is u.m
         assert_allclose(result.value, [2.0, 3.0, 1.0])
 
+    def test_fft(self):
+        a = Quantity([1.0, 2.0, 3.0, 4.0], u.m)
+
+        result = np.fft.fft(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [10.0, -2.0 + 2.0j, -2.0, -2.0 - 2.0j])
+
+        result = np.fft.rfft(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [10.0, -2.0 + 2.0j, -2.0])
+
+        result = np.fft.ihfft(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [2.5, -0.5 - 0.5j, -0.5])
+
+        # The inverse transforms give back the input.
+        assert_allclose(np.fft.ifft(np.fft.fft(a)).value, a.value)
+        assert_allclose(np.fft.irfft(np.fft.rfft(a)).value, a.value)
+        assert_allclose(np.fft.hfft(np.fft.ihfft(a)).value, a.value)
+
+        for result in (np.fft.ifft(a), np.fft.irfft(a), np.fft.hfft(a)):
+            assert type(result) is Quantity
+            assert result.unit is u.m
+
+        result = np.fft.fft(a, n=2, norm="ortho")
+
+        assert_allclose(result.value, [3.0 / np.sqrt(2.0), -1.0 / np.sqrt(2.0)])
+
+        out = Quantity(np.zeros(4, dtype=complex), u.s)
+
+        assert np.fft.fft(a, out=out) is out
+        assert out.unit is u.m
+        assert_allclose(out.value, [10.0, -2.0 + 2.0j, -2.0, -2.0 - 2.0j])
+
+    def test_fft_nd(self):
+        a = Quantity([[0.0, 1.0], [2.0, 3.0]], u.m)
+
+        result = np.fft.fft2(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [[6.0, -2.0], [-4.0, 0.0]])
+
+        assert_allclose(np.fft.fftn(a).value, [[6.0, -2.0], [-4.0, 0.0]])
+        assert_allclose(np.fft.rfft2(a).value, [[6.0, -2.0], [-4.0, 0.0]])
+        assert_allclose(np.fft.rfftn(a).value, [[6.0, -2.0], [-4.0, 0.0]])
+
+        # The inverse transforms give back the input.
+        assert_allclose(np.fft.ifft2(np.fft.fft2(a)).value, a.value)
+        assert_allclose(np.fft.ifftn(np.fft.fftn(a)).value, a.value)
+        assert_allclose(np.fft.irfft2(np.fft.rfft2(a), s=(2, 2)).value, a.value)
+        result = np.fft.irfftn(np.fft.rfftn(a), s=(2, 2), axes=(0, 1))
+
+        assert_allclose(result.value, a.value)
+
+        for result in (np.fft.ifft2(a), np.fft.irfft2(a), np.fft.ifftn(a)):
+            assert type(result) is Quantity
+            assert result.unit is u.m
+
+    def test_fftfreq(self):
+        # These are not dispatched, but work through arithmetic.
+        d = Quantity(0.5, u.s)
+
+        result = np.fft.fftfreq(4, d=d)
+
+        assert type(result) is Quantity
+        assert result.unit == u.s**-1
+        assert_allclose(result.value, [0.0, 0.5, -1.0, -0.5])
+
+        result = np.fft.rfftfreq(4, d=d)
+
+        assert type(result) is Quantity
+        assert result.unit == u.s**-1
+        assert_allclose(result.value, [0.0, 0.5, 1.0])
+
     def test_pad(self):
         a = Quantity([1.0, 2.0], u.m)
 
