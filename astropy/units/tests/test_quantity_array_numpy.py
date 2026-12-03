@@ -1383,6 +1383,56 @@ class TestFunctions:
         with pytest.raises(u.UnitConversionError):
             np.isin(a, Quantity([1.0], u.s))
 
+    def test_isclose_allclose(self):
+        a = Quantity([1.0, 2.0, 0.0], u.m)
+        b = Quantity([100.0, 200.1, 0.0], u.cm)
+
+        result = np.isclose(a, b)
+
+        assert type(result) is np.ndarray
+        assert_array_equal(result, [True, False, True])
+        assert np.allclose(a, b) is False
+
+        # atol is in the unit of the first array, also if given without one.
+        assert_array_equal(np.isclose(a, b, atol=Quantity(2.0, u.mm)), [True] * 3)
+        assert_array_equal(np.isclose(a, b, atol=0.002), [True] * 3)
+        assert np.allclose(a, b, atol=Quantity(2.0, u.mm)) is True
+
+        with pytest.raises(u.UnitConversionError):
+            np.isclose(a, Quantity([1.0, 2.0, 0.0], u.s))
+
+        with pytest.raises(u.UnitConversionError):
+            np.isclose(a, b, atol=Quantity(1.0, u.s))
+
+    def test_array_equal_equiv(self):
+        a = Quantity([1.0, 2.0], u.m)
+
+        assert np.array_equal(a, Quantity([100.0, 200.0], u.cm)) is True
+        assert np.array_equal(a, Quantity([100.0, 300.0], u.cm)) is False
+        assert np.array_equiv(Quantity([1.0, 1.0], u.m), Quantity(100.0, u.cm)) is True
+        assert np.array_equiv(a, Quantity(100.0, u.cm)) is False
+
+        # Arrays with units that cannot be compared are not equal.
+        assert np.array_equal(a, Quantity([1.0, 2.0], u.s)) is False
+        assert np.array_equal(a, [1.0, 2.0]) is False
+        assert np.array_equiv(a, Quantity(1.0, u.s)) is False
+
+        b = Quantity([np.nan, 1.0], u.m)
+
+        assert np.array_equal(b, b) is False
+        assert np.array_equal(b, b, equal_nan=True) is True
+
+    def test_count_nonzero(self):
+        a = Quantity([[1.0, 0.0], [2.0, 3.0]], u.m)
+
+        assert np.count_nonzero(a) == 3
+        assert not isinstance(np.count_nonzero(a), Quantity)
+
+        result = np.count_nonzero(a, axis=0)
+
+        assert type(result) is np.ndarray
+        assert_array_equal(result, [2, 1])
+
     def test_searchsorted(self):
         # The values to insert are converted to the unit of the array.
         a = Quantity([1.0, 2.0, 3.0], u.m)

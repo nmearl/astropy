@@ -24,6 +24,7 @@ from .converters import (
     writes_partially,
 )
 from .function_helpers import (
+    DISPATCHED_FUNCTIONS,
     FUNCTION_HELPERS,
     _as_quantity,
     _data_array,
@@ -359,7 +360,7 @@ def _apply_along_axis(func1d, axis, arr, *args, **kwargs):
 
         return result.to_value(unit)
 
-    return np.apply_along_axis(func, axis, arr._value, *args, **kwargs), unit
+    return np.apply_along_axis(func, axis, arr._value, *args, **kwargs), unit, None
 
 
 def _meshgrid(*xi, **kwargs):
@@ -662,13 +663,24 @@ FUNCTIONS = {
             np.setdiff1d,
             np.setxor1d,
             np.isin,
+            np.isclose,
+            np.allclose,
+            np.count_nonzero,
         )
     },
 }
 
-# Functions with a helper that computes the result, giving the result and its unit.
+# Functions with a helper that computes the result, giving the result, its unit,
+# and an output.
 DISPATCHED = {
     np.apply_along_axis: _apply_along_axis,
+    **{
+        function: DISPATCHED_FUNCTIONS[function]
+        for function in (
+            np.array_equal,
+            np.array_equiv,
+        )
+    },
 }
 
 
@@ -876,7 +888,8 @@ def array_function(source, function, types, args, kwargs):
 
     if function in DISPATCHED:
         try:
-            result, unit = DISPATCHED[function](*args, **kwargs)
+            # Currently, no dispatched functions take `out`.
+            result, unit, _ = DISPATCHED[function](*args, **kwargs)
         except NotImplementedError:
             return NotImplemented
 
