@@ -316,7 +316,7 @@ def unwrap(p, discont=None, axis=-1, *, period=2 * np.pi):
 
 @function_helper
 def argpartition(a, *args, **kwargs):
-    return (a.view(np.ndarray),) + args, kwargs, None, None
+    return (_data_array(a),) + args, kwargs, None, None
 
 
 @function_helper
@@ -525,14 +525,13 @@ else:
 
 
 def _block(arrays, max_depth, result_ndim, depth=0):
-    # Block by concatenation, copied from np._core.shape_base,
-    # but ensuring that we call regular concatenate.
+    # Block by concatenation, copied from np._core.shape_base, but calling
+    # the regular concatenate and expand_dims, which dispatch for quantities.
     if depth < max_depth:
         arrs = [_block(arr, max_depth, result_ndim, depth + 1) for arr in arrays]
-        # The one difference with the numpy code.
         return np.concatenate(arrs, axis=-(max_depth - depth))
     else:
-        return np_core.shape_base._atleast_nd(arrays, result_ndim)
+        return np.expand_dims(arrays, axis=tuple(range(result_ndim - np.ndim(arrays))))
 
 
 UNIT_FROM_LIKE_ARG = object()
@@ -775,18 +774,18 @@ def select(condlist, choicelist, default=0):
 
 @dispatched_function
 def piecewise(x, condlist, funclist, *args, **kw):
-    from astropy.units import Quantity
-
     # Copied implementation from numpy.lib._function_base_impl.piecewise,
     # taking care of units of function outputs.
     n2 = len(funclist)
     # undocumented: single condition is promoted to a list of one condition
     if np.isscalar(condlist) or (
-        not isinstance(condlist[0], (list, np.ndarray)) and x.ndim != 0
+        not isinstance(condlist[0], (list, np.ndarray))
+        and not _is_quantity(condlist[0])
+        and x.ndim != 0
     ):
         condlist = [condlist]
 
-    if any(isinstance(c, Quantity) for c in condlist):
+    if any(_is_quantity(c) for c in condlist):
         raise NotImplementedError
 
     condlist = np.array(condlist, dtype=bool)
@@ -1218,10 +1217,8 @@ def geomspace(start, stop, *args, **kwargs):
 
 @function_helper
 def interp(x, xp, fp, *args, **kwargs):
-    from astropy.units import Quantity
-
     (x, xp), _ = _quantities2arrays(x, xp)
-    if isinstance(fp, Quantity):
+    if _is_quantity(fp):
         unit = fp.unit
         fp = fp.value
     else:
