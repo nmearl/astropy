@@ -43,6 +43,11 @@ def _as_unit(unit):
     return unit
 
 
+def _given(**kwargs):
+    """The keyword arguments that are not None."""
+    return {name: value for name, value in kwargs.items() if value is not None}
+
+
 def _to_unit(value, unit):
     """The value of ``value`` in ``unit``, for storing in a quantity with that unit."""
     value, value_unit = _namespace.split(value)
@@ -659,39 +664,135 @@ class Quantity:
 
         return self._new_like(value, propagate_info=True)
 
-    def sum(self, axis=None, *, dtype=None, keepdims=False):
+    def sum(
+        self,
+        axis=None,
+        *,
+        dtype=None,
+        keepdims=False,
+        out=None,
+        initial=None,
+        where=None,
+    ):
         """The sum of the elements, with the same unit.
 
-        Arguments are those of `sum` in the Array API standard.
+        Arguments are those of `sum` in the Array API standard. ``out``,
+        ``initial`` and ``where`` are as for `numpy.sum`, and need a quantity
+        with a numpy array as value.
         """
+        if numpy_only := _given(out=out, initial=initial, where=where):
+            return np.sum(self, axis=axis, dtype=dtype, keepdims=keepdims, **numpy_only)
+
         return self.__array_namespace__().sum(
             self, axis=axis, dtype=dtype, keepdims=keepdims
         )
 
-    def std(self, axis=None, *, correction=0, keepdims=False):
-        """The standard deviation of the elements, with the same unit."""
+    def std(
+        self,
+        axis=None,
+        *,
+        correction=0,
+        keepdims=False,
+        ddof=None,
+        out=None,
+        where=None,
+    ):
+        """The standard deviation of the elements, with the same unit.
+
+        ``ddof`` is numpy's name for ``correction``, and works for any array
+        library. ``out`` and ``where`` are as for `numpy.std`, and need a
+        quantity with a numpy array as value.
+        """
+        if ddof is not None:
+            if correction:
+                raise ValueError("ddof and correction cannot both be given")
+
+            correction = ddof
+
+        if numpy_only := _given(out=out, where=where):
+            return np.std(
+                self, axis=axis, correction=correction, keepdims=keepdims, **numpy_only
+            )
+
         return self.__array_namespace__().std(
             self, axis=axis, correction=correction, keepdims=keepdims
         )
 
-    def var(self, axis=None, *, correction=0, keepdims=False):
-        """The variance of the elements, with the unit squared."""
+    def var(
+        self,
+        axis=None,
+        *,
+        correction=0,
+        keepdims=False,
+        ddof=None,
+        out=None,
+        where=None,
+    ):
+        """The variance of the elements, with the unit squared.
+
+        ``ddof`` is numpy's name for ``correction``, and works for any array
+        library. ``out`` and ``where`` are as for `numpy.var`, and need a
+        quantity with a numpy array as value.
+        """
+        if ddof is not None:
+            if correction:
+                raise ValueError("ddof and correction cannot both be given")
+
+            correction = ddof
+
+        if numpy_only := _given(out=out, where=where):
+            return np.var(
+                self, axis=axis, correction=correction, keepdims=keepdims, **numpy_only
+            )
+
         return self.__array_namespace__().var(
             self, axis=axis, correction=correction, keepdims=keepdims
         )
 
-    def prod(self, axis=None, *, dtype=None, keepdims=False):
-        """The product of the elements, with the unit to the power of their number."""
+    def prod(
+        self,
+        axis=None,
+        *,
+        dtype=None,
+        keepdims=False,
+        out=None,
+        initial=None,
+        where=None,
+    ):
+        """The product of the elements, with the unit to the power of their number.
+
+        ``out``, ``initial`` and ``where`` are as for `numpy.prod`, and need a quantity with a
+        numpy array as value.
+        """
+        if numpy_only := _given(out=out, initial=initial, where=where):
+            return np.prod(
+                self, axis=axis, dtype=dtype, keepdims=keepdims, **numpy_only
+            )
+
         return self.__array_namespace__().prod(
             self, axis=axis, dtype=dtype, keepdims=keepdims
         )
 
-    def max(self, axis=None, *, keepdims=False):
-        """The maximum of the elements, with the same unit."""
+    def max(self, axis=None, *, keepdims=False, out=None, initial=None, where=None):
+        """The maximum of the elements, with the same unit.
+
+        ``out``, ``initial`` and ``where`` are as for `numpy.max`, and need a quantity with a
+        numpy array as value.
+        """
+        if numpy_only := _given(out=out, initial=initial, where=where):
+            return np.max(self, axis=axis, keepdims=keepdims, **numpy_only)
+
         return self.__array_namespace__().max(self, axis=axis, keepdims=keepdims)
 
-    def min(self, axis=None, *, keepdims=False):
-        """The minimum of the elements, with the same unit."""
+    def min(self, axis=None, *, keepdims=False, out=None, initial=None, where=None):
+        """The minimum of the elements, with the same unit.
+
+        ``out``, ``initial`` and ``where`` are as for `numpy.min`, and need a quantity with a
+        numpy array as value.
+        """
+        if numpy_only := _given(out=out, initial=initial, where=where):
+            return np.min(self, axis=axis, keepdims=keepdims, **numpy_only)
+
         return self.__array_namespace__().min(self, axis=axis, keepdims=keepdims)
 
     def argmax(self, axis=None, *, keepdims=False):
@@ -702,8 +803,15 @@ class Quantity:
         """The index of the smallest element, as a plain array."""
         return self.__array_namespace__().argmin(self, axis=axis, keepdims=keepdims)
 
-    def mean(self, axis=None, *, keepdims=False):
-        """The mean of the elements, with the same unit."""
+    def mean(self, axis=None, *, keepdims=False, out=None, where=None):
+        """The mean of the elements, with the same unit.
+
+        ``out`` and ``where`` are as for `numpy.mean`, and need a quantity with a
+        numpy array as value.
+        """
+        if numpy_only := _given(out=out, where=where):
+            return np.mean(self, axis=axis, keepdims=keepdims, **numpy_only)
+
         return self.__array_namespace__().mean(self, axis=axis, keepdims=keepdims)
 
     def clip(self, min=None, max=None):
@@ -713,8 +821,15 @@ class Quantity:
         """
         return self.__array_namespace__().clip(self, min, max)
 
-    def round(self):
-        """The quantity with values rounded to the nearest integer, with the same unit."""
+    def round(self, decimals=0, *, out=None):
+        """The quantity rounded to ``decimals`` decimals, with the same unit.
+
+        ``decimals`` other than 0 and ``out`` are as for `numpy.round`, and need
+        a quantity with a numpy array as value.
+        """
+        if decimals != 0 or out is not None:
+            return np.round(self, decimals, out=out)
+
         return self.__array_namespace__().round(self)
 
     def cumsum(self, axis=None, *, dtype=None):

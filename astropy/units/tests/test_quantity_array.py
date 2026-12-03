@@ -813,6 +813,13 @@ class TestMethods:
         assert_quantity(a.var(), 2 / 3, u.m**2, xp)
         assert_quantity(a.var(correction=1), 1.0, u.m**2, xp)
 
+        # ddof is numpy's name for correction.
+        assert_quantity(a.std(ddof=1), 1.0, u.m, xp)
+        assert_quantity(a.var(ddof=1), 1.0, u.m**2, xp)
+
+        with pytest.raises(ValueError, match="ddof and correction"):
+            a.std(ddof=1, correction=1)
+
     def test_prod(self, xp):
         a = q(xp, [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], u.m)
 
