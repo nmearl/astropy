@@ -683,7 +683,7 @@ def array_impl(object, *, dtype, copy, order, subok, ndmin, ndmax=0):
     if out_unit is not UNIT_FROM_LIKE_ARG:
         object = _as_quantity(object).value
     kwargs = {"copy": copy, "order": order, "subok": subok, "ndmin": ndmin}
-    if not NUMPY_LT_2_4:
+    if not NUMPY_LT_2_4 and ndmax:
         kwargs |= {"ndmax": ndmax}
     return (object, dtype), kwargs, out_unit, None
 

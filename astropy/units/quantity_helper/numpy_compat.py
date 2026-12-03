@@ -26,8 +26,10 @@ from .converters import (
 from .function_helpers import (
     DISPATCHED_FUNCTIONS,
     FUNCTION_HELPERS,
+    UNIT_FROM_LIKE_ARG,
     _as_quantity,
     _data_array,
+    _is_quantity,
     _quantities2arrays,
 )
 from .namespace import _is_quantity_unit, _prod_plan, _wrap, apply_converter, split
@@ -394,6 +396,19 @@ def _einsum(subscripts, *operands, out=None, **kwargs):
     return (subscripts, *values), kwargs, unit, out
 
 
+def _fromfunction(function, shape, **kwargs):
+    """Helper for numpy.fromfunction.
+
+    The result has the unit of the result of the function, or else that of like.
+    """
+    result = np.fromfunction(function, shape, **kwargs)
+
+    if _is_quantity(result):
+        return _data_array(result), result.unit, None
+
+    return result, UNIT_FROM_LIKE_ARG, None
+
+
 ATLEAST = frozenset([np.atleast_1d, np.atleast_2d, np.atleast_3d])
 
 # Functions of a single array with results without a unit.
@@ -672,6 +687,26 @@ FUNCTIONS = {
             np.diag,
             np.argpartition,
             np.geomspace,
+            np.arange,
+            np.empty,
+            np.ones,
+            np.zeros,
+            np.full,
+            np.array,
+            np.asarray,
+            np.asanyarray,
+            np.ascontiguousarray,
+            np.asfortranarray,
+            np.require,
+            np.frombuffer,
+            np.fromfile,
+            np.fromiter,
+            np.fromstring,
+            np.identity,
+            np.eye,
+            np.tri,
+            np.genfromtxt,
+            np.loadtxt,
         )
     },
 }
@@ -691,6 +726,7 @@ DISPATCHED = {
             np.apply_over_axes,
         )
     },
+    np.fromfunction: _fromfunction,
 }
 
 
@@ -938,6 +974,9 @@ def _function_result(source, result, unit, propagate_info=False):
     """
     if unit is None or result is None:
         return result
+
+    if unit is UNIT_FROM_LIKE_ARG:
+        unit = source.unit
 
     if isinstance(result, (tuple, list)):
         make = getattr(result, "_make", type(result))
