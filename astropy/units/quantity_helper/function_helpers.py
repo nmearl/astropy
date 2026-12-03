@@ -210,17 +210,17 @@ dispatched_function = FunctionAssigner(DISPATCHED_FUNCTIONS)
     }
 )  # fmt: skip
 def invariant_a_helper(a, *args, **kwargs):
-    return (a.view(np.ndarray),) + args, kwargs, a.unit, None
+    return (_data_array(a),) + args, kwargs, a.unit, None
 
 
 @function_helper(helps={np.tril, np.triu})
 def invariant_m_helper(m, *args, **kwargs):
-    return (m.view(np.ndarray),) + args, kwargs, m.unit, None
+    return (_data_array(m),) + args, kwargs, m.unit, None
 
 
 @function_helper(helps={np.fft.fftshift, np.fft.ifftshift})
 def invariant_x_helper(x, *args, **kwargs):
-    return (x.view(np.ndarray),) + args, kwargs, x.unit, None
+    return (_data_array(x),) + args, kwargs, x.unit, None
 
 
 # Note that ones_like does *not* work by default since if one creates an empty

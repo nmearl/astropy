@@ -1633,6 +1633,147 @@ class TestFunctions:
         with pytest.raises(u.UnitsError):
             np.nancumprod(Quantity([2.0, np.nan], u.m))
 
+    def test_append_insert(self):
+        a = Quantity([1.0, 2.0], u.m)
+
+        result = np.append(a, Quantity([300.0], u.cm))
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 2.0, 3.0])
+
+        result = np.insert(a, 1, Quantity(50.0, u.cm))
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 0.5, 2.0])
+
+        # As for concatenate, 0, inf and nan can have any unit.
+        assert_allclose(np.append(a, 0.0).value, [1.0, 2.0, 0.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.append(a, Quantity([3.0], u.s))
+
+        with pytest.raises(u.UnitConversionError):
+            np.insert(a, 1, 5.0)
+
+    def test_where(self):
+        a = Quantity([1.0, 2.0], u.m)
+
+        result = np.where([True, False], a, Quantity([1.0, 1.0], u.km))
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 1000.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.where([True, False], a, Quantity([1.0, 1.0], u.s))
+
+        # With only a condition, the result is a tuple of indices.
+        result = np.where(a > Quantity(1.5, u.m))
+
+        assert type(result) is tuple
+        assert type(result[0]) is np.ndarray
+        assert_array_equal(result[0], [1])
+
+    def test_diff(self):
+        a = Quantity([1.0, 3.0, 6.0], u.m)
+
+        result = np.diff(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [2.0, 3.0])
+
+        result = np.diff(a, prepend=Quantity(50.0, u.cm))
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.5, 2.0, 3.0])
+
+    def test_choose_select(self):
+        a = Quantity([1.0, 2.0], u.m)
+        b = Quantity([1.0, 1.0], u.km)
+
+        result = np.choose([0, 1], [a, b])
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 1000.0])
+
+        result = np.select([np.array([True, False])], [a], default=b[0])
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 1000.0])
+
+        # The default of 0 can have any unit.
+        assert_allclose(np.select([np.array([True, False])], [a]).value, [1.0, 0.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.choose([0, 1], [a, Quantity([1.0, 1.0], u.s)])
+
+    def test_copy(self):
+        a = Quantity([1.0, 2.0], u.m)
+
+        result = np.copy(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 2.0])
+        assert not np.shares_memory(result.value, a.value)
+
+    def test_complex_functions(self):
+        result = np.real_if_close(Quantity([1.0 + 1e-20j, 2.0], u.m))
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert result.dtype.kind == "f"
+        assert_allclose(result.value, [1.0, 2.0])
+
+        result = np.sort_complex(Quantity([2.0, 1.0], u.m))
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert result.dtype.kind == "c"
+        assert_allclose(result.value, [1.0, 2.0])
+
+    def test_resize(self):
+        result = np.resize(Quantity([1.0, 2.0], u.m), 3)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 2.0, 1.0])
+
+    def test_tril_triu(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+
+        result = np.tril(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [[1.0, 0.0], [3.0, 4.0]])
+
+        result = np.triu(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [[1.0, 2.0], [0.0, 4.0]])
+
+    def test_fftshift(self):
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+
+        result = np.fft.fftshift(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [3.0, 1.0, 2.0])
+
+        result = np.fft.ifftshift(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [2.0, 3.0, 1.0])
+
     def test_unsupported(self):
         a = Quantity([1.0, 2.0], u.m)
 

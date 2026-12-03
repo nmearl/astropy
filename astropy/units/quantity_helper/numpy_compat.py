@@ -471,9 +471,6 @@ KEEP_INFO = (
 
 
 FUNCTIONS = {
-    np.concatenate: FUNCTION_HELPERS[np.concatenate],
-    np.putmask: FUNCTION_HELPERS[np.putmask],
-    np.linalg.svd: FUNCTION_HELPERS[np.linalg.svd],
     **{
         function: _single_array(function)
         for function in (
@@ -590,6 +587,28 @@ FUNCTIONS = {
     np.lexsort: _lexsort,
     np.average: _average,
     np.trapezoid: _trapezoid,
+    **{
+        function: FUNCTION_HELPERS[function]
+        for function in (
+            np.concatenate,
+            np.putmask,
+            np.linalg.svd,
+            np.append,
+            np.insert,
+            np.where,
+            np.diff,
+            np.choose,
+            np.select,
+            np.copy,
+            np.real_if_close,
+            np.sort_complex,
+            np.resize,
+            np.tril,
+            np.triu,
+            np.fft.fftshift,
+            np.fft.ifftshift,
+        )
+    },
 }
 
 # Functions with a helper that computes the result, giving the result and its unit.
