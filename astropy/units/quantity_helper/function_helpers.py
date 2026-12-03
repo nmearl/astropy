@@ -295,11 +295,11 @@ def sinc(x):
 def unwrap(p, discont=None, axis=-1, *, period=2 * np.pi):
     from astropy.units.si import radian
 
-    if discont is None:
-        discont = np.pi << radian
-
     if period == 2 * np.pi:
         period <<= radian
+
+    if discont is None:
+        discont = period / 2
 
     p, discont, period = _as_quantities(p, discont, period)
     result = np.unwrap.__wrapped__(
@@ -1214,15 +1214,23 @@ def geomspace(start, stop, *args, **kwargs):
 
 
 @function_helper
-def interp(x, xp, fp, *args, **kwargs):
-    (x, xp), _ = _quantities2arrays(x, xp)
+def interp(x, xp, fp, left=None, right=None, period=None):
+    (x, xp), x_unit = _quantities2arrays(x, xp)
+
+    if _is_quantity(period):
+        period = period.to_value(x_unit)
+
     if _is_quantity(fp):
+        left, right = (
+            val.to_value(fp.unit) if _is_quantity(val) else val for val in (left, right)
+        )
+
         unit = fp.unit
         fp = fp.value
     else:
         unit = None
 
-    return (x, xp, fp) + args, kwargs, unit, None
+    return (x, xp, fp, left, right, period), {}, unit, None
 
 
 @function_helper

@@ -2179,6 +2179,44 @@ class TestFunctions:
         assert result.unit is u.s
         assert_allclose(result.value, [5.0])
 
+    def test_interp_left_right(self):
+        # left and right are converted to the unit of fp.
+        x = Quantity([0.5, 5.0], u.m)
+        xp = Quantity([1.0, 2.0], u.m)
+        fp = Quantity([10.0, 20.0], u.s)
+
+        result = np.interp(
+            x, xp, fp, left=Quantity(1.0, u.min), right=Quantity(2.0, u.min)
+        )
+
+        assert result.unit is u.s
+        assert_allclose(result.value, [60.0, 120.0])
+
+        # Plain numbers are taken to be in the unit of fp.
+        result = np.interp(x, xp, fp, left=3.0, right=np.nan)
+
+        assert_allclose(result.value, [3.0, np.nan])
+
+        with pytest.raises(u.UnitsError):
+            np.interp(x, xp, fp, left=Quantity(1.0, u.m))
+
+    def test_interp_period(self):
+        # period is converted to the unit of x.
+        x = Quantity([370.0], u.deg)
+        xp = Quantity([0.0, 90.0], u.deg)
+
+        result = np.interp(x, xp, [0.0, 1.0], period=Quantity(2 * np.pi, u.rad))
+
+        assert_allclose(result, [1 / 9])
+
+        # A plain number is taken to be in the unit of x.
+        result = np.interp(x, xp, [0.0, 1.0], period=360.0)
+
+        assert_allclose(result, [1 / 9])
+
+        with pytest.raises(u.UnitsError):
+            np.interp(x, xp, [0.0, 1.0], period=Quantity(1.0, u.s))
+
         with pytest.raises(u.UnitConversionError):
             np.interp(x, Quantity([0.0, 1.0], u.s), [0.0, 1.0])
 
@@ -2244,6 +2282,15 @@ class TestFunctions:
 
         with pytest.raises(u.UnitsError):
             np.unwrap(Quantity([0.0, 1.0], u.m))
+
+    def test_unwrap_period(self):
+        # Without discont, jumps larger than half the period are unwrapped.
+        result = np.unwrap(
+            Quantity([0.0, 170.0, 10.0], u.deg), period=Quantity(180.0, u.deg)
+        )
+
+        assert result.unit is u.deg
+        assert_allclose(result.value, [0.0, -10.0, 10.0])
 
     def test_diag(self):
         a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)

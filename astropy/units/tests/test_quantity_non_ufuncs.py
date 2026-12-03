@@ -962,6 +962,12 @@ class TestUfuncLike(InvariantUnitTestSetup):
         with pytest.raises(u.UnitsError):
             np.unwrap(q, discont=1.0 * u.m)
 
+    def test_unwrap_period(self):
+        # Without discont, jumps larger than half the period are unwrapped.
+        out = np.unwrap([0.0, 170.0, 10.0] * u.deg, period=180.0 * u.deg)
+        assert out.unit == u.deg
+        assert_allclose(out.value, [0.0, -10.0, 10.0])
+
     def test_nan_to_num(self):
         q = np.array([-np.inf, +np.inf, np.nan, 3.0, 4.0]) * u.m
         out = np.nan_to_num(q)
@@ -1484,6 +1490,36 @@ class TestInterpolationFunctions:
         out = np.interp(x, xp, yp.value)
         assert type(out) is np.ndarray
         assert np.all(out == expected.value)
+
+    def test_interp_left_right(self):
+        # left and right are converted to the unit of fp.
+        x = [0.5, 5.0] * u.m
+        xp = [1.0, 2.0] * u.m
+        fp = [10.0, 20.0] * u.s
+        out = np.interp(x, xp, fp, left=1.0 * u.min, right=2.0 * u.min)
+        assert out.unit == u.s
+        assert_allclose(out.value, [60.0, 120.0])
+
+        # Plain numbers are taken to be in the unit of fp.
+        out = np.interp(x, xp, fp, left=3.0, right=np.nan)
+        assert_allclose(out.value, [3.0, np.nan])
+
+        with pytest.raises(u.UnitsError):
+            np.interp(x, xp, fp, left=1.0 * u.m)
+
+    def test_interp_period(self):
+        # period is converted to the unit of x.
+        x = [370.0] * u.deg
+        xp = [0.0, 90.0] * u.deg
+        out = np.interp(x, xp, [0.0, 1.0], period=2 * np.pi * u.rad)
+        assert_allclose(out, [1 / 9])
+
+        # A plain number is taken to be in the unit of x.
+        out = np.interp(x, xp, [0.0, 1.0], period=360.0)
+        assert_allclose(out, [1 / 9])
+
+        with pytest.raises(u.UnitsError):
+            np.interp(x, xp, [0.0, 1.0], period=1.0 * u.s)
 
     def test_piecewise(self):
         x = np.linspace(-2.5, 2.5, 6) * u.m
