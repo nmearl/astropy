@@ -332,13 +332,19 @@ def _data_array(q):
     return q._value if isinstance(q, ArrayAPIQuantity) else q.view(np.ndarray)
 
 
-def putmask_impl(a, /, mask, values):
+def _is_quantity(x):
+    """Whether x is a quantity."""
     from astropy.units import Quantity
     from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
 
-    if isinstance(a, (Quantity, ArrayAPIQuantity)):
+    return isinstance(x, (Quantity, ArrayAPIQuantity))
+
+
+def putmask_impl(a, /, mask, values):
+
+    if _is_quantity(a):
         return (_data_array(a), mask, a._to_own_unit(values)), {}, a.unit, None
-    elif isinstance(values, (Quantity, ArrayAPIQuantity)):
+    elif _is_quantity(values):
         return (a, mask, values.to_value(dimensionless_unscaled)), {}, None, None
     else:
         raise NotImplementedError
@@ -359,12 +365,9 @@ else:
 
 @function_helper
 def place(arr, mask, vals):
-    from astropy.units import Quantity
-    from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
-
-    if isinstance(arr, (Quantity, ArrayAPIQuantity)):
+    if _is_quantity(arr):
         return (_data_array(arr), mask, arr._to_own_unit(vals)), {}, arr.unit, None
-    elif isinstance(vals, (Quantity, ArrayAPIQuantity)):
+    elif _is_quantity(vals):
         return (arr, mask, vals.to_value(dimensionless_unscaled)), {}, None, None
     else:
         raise NotImplementedError
@@ -372,12 +375,9 @@ def place(arr, mask, vals):
 
 @function_helper
 def copyto(dst, src, *args, **kwargs):
-    from astropy.units import Quantity
-    from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
-
-    if isinstance(dst, (Quantity, ArrayAPIQuantity)):
+    if _is_quantity(dst):
         return (_data_array(dst), dst._to_own_unit(src)) + args, kwargs, None, None
-    elif isinstance(src, (Quantity, ArrayAPIQuantity)):
+    elif _is_quantity(src):
         return (dst, src.to_value(dimensionless_unscaled)) + args, kwargs, None, None
     else:
         raise NotImplementedError
@@ -997,9 +997,7 @@ def einsum(*operands, out=None, **kwargs):
 
 @function_helper
 def bincount(x, /, weights=None, minlength=0):
-    from astropy.units import Quantity
-
-    if isinstance(x, Quantity):
+    if _is_quantity(x):
         raise NotImplementedError
     return (x, weights.value, minlength), {}, weights.unit, None
 
@@ -1011,12 +1009,10 @@ def digitize(x, bins, *args, **kwargs):
 
 
 def _check_bins(bins, unit):
-    from astropy.units import Quantity
-
     check = _as_quantity(bins)
     if check.ndim > 0:
         return check.to_value(unit)
-    elif isinstance(bins, Quantity):
+    elif _is_quantity(bins):
         # bins should be an integer (or at least definitely not a Quantity).
         raise NotImplementedError
     else:
@@ -1024,9 +1020,9 @@ def _check_bins(bins, unit):
 
 
 def _check_range(range, unit):
-    range = _as_quantity(range)
-    range = range.to_value(unit)
-    return range
+    range = _as_quantities(*range)
+
+    return tuple(r.to_value(unit) for r in range)
 
 
 @function_helper
@@ -1059,7 +1055,7 @@ def histogram(a, bins=10, range=None, density=None, weights=None):
         range = _check_range(range, a.unit)
 
     if density:
-        unit = (unit or 1) / a.unit
+        unit = (unit or dimensionless_unscaled) / a.unit
 
     return (
         (a.value, bins, range),
@@ -1071,8 +1067,6 @@ def histogram(a, bins=10, range=None, density=None, weights=None):
 
 @function_helper
 def histogram2d(x, y, bins=10, range=None, density=None, weights=None):
-    from astropy.units import Quantity
-
     if weights is not None:
         weights = _as_quantity(weights)
         unit = weights.unit
@@ -1085,13 +1079,13 @@ def histogram2d(x, y, bins=10, range=None, density=None, weights=None):
         n = len(bins)
     except TypeError:
         # bins should be an integer (or at least definitely not a Quantity).
-        if isinstance(bins, Quantity):
+        if _is_quantity(bins):
             raise NotImplementedError
 
     else:
         if n == 1:
             raise NotImplementedError
-        elif n == 2 and not isinstance(bins, Quantity):
+        elif n == 2 and not _is_quantity(bins):
             bins = [_check_bins(b, unit) for (b, unit) in zip(bins, (x.unit, y.unit))]
         else:
             bins = _check_bins(bins, x.unit)
@@ -1103,7 +1097,7 @@ def histogram2d(x, y, bins=10, range=None, density=None, weights=None):
         )
 
     if density:
-        unit = (unit or 1) / x.unit / y.unit
+        unit = (unit or dimensionless_unscaled) / x.unit / y.unit
 
     return (
         (x.value, y.value, bins, range),
@@ -1134,14 +1128,13 @@ def histogramdd(sample, bins=10, range=None, density=None, weights=None):
     else:
         sample = _as_quantity(sample)
         sample_units = [sample.unit] * D
+        sample = sample.value
 
     try:
         M = len(bins)
     except TypeError:
         # bins should be an integer
-        from astropy.units import Quantity
-
-        if isinstance(bins, Quantity):
+        if _is_quantity(bins):
             raise NotImplementedError
     else:
         if M != D:
@@ -1154,7 +1147,9 @@ def histogramdd(sample, bins=10, range=None, density=None, weights=None):
         range = tuple(_check_range(r, unit) for (r, unit) in zip(range, sample_units))
 
     if density:
-        unit = functools.reduce(operator.truediv, sample_units, (unit or 1))
+        unit = functools.reduce(
+            operator.truediv, sample_units, (unit or dimensionless_unscaled)
+        )
 
     return (
         (sample, bins, range),
