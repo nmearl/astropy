@@ -240,10 +240,8 @@ def like_helper(a, *args, **kwargs):
 
 
 def _quantity_out_as_array(out):
-    from astropy.units import Quantity
-
-    if isinstance(out, Quantity):
-        return out.view(np.ndarray)
+    if _is_quantity(out):
+        return _data_array(out)
     else:
         # TODO: for an ndarray output, one could in principle
         # try converting the input to dimensionless.

@@ -2808,6 +2808,53 @@ class TestFunctionOutput:
         assert out.unit is u.m
         assert_allclose(out.value, [1.0, 2.0, 3.0])
 
+    def test_positional_out(self):
+        a = Quantity([1.0, 2.0], u.m)
+        b = Quantity([300.0], u.cm)
+        out = Quantity(np.zeros(3), u.s)
+
+        result = np.concatenate([a, b], 0, out)
+
+        assert result is out
+        assert out.unit is u.m
+        assert_allclose(out.value, [1.0, 2.0, 3.0])
+
+        out = Quantity(np.zeros(2), u.s)
+
+        result = np.choose([0, 1], [a, Quantity([0.3, 0.4], u.km)], out)
+
+        assert result is out
+        assert out.unit is u.m
+        assert_allclose(out.value, [1.0, 400.0])
+
+        out = Quantity(np.zeros((2, 2)), u.s)
+
+        result = np.stack([a, a], 0, out)
+
+        assert result is out
+        assert out.unit is u.m
+        assert_allclose(out.value, [[1.0, 2.0], [1.0, 2.0]])
+
+    def test_positional_out_checked_before_writing(self):
+        a = Quantity([1.0, 2.0], u.s)
+
+        # A class that cannot hold the unit of the result.
+        out = Length(np.zeros(4), u.m)
+
+        with pytest.raises(u.UnitTypeError):
+            np.concatenate([a, a], 0, out)
+
+        assert out.unit is u.m
+        assert_allclose(out.value, 0.0)
+
+        # Plain arrays cannot hold a result with a unit.
+        out = np.zeros(4)
+
+        with pytest.raises(TypeError):
+            np.concatenate([a, a], 0, out)
+
+        assert_allclose(out, 0.0)
+
     def test_out_unit_changes(self):
         out = Quantity(np.zeros(2), u.m)
 
