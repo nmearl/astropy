@@ -1,6 +1,8 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 """Tests of numpy functions on the Array API quantity with numpy arrays as values."""
 
+import io
+
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose, assert_array_equal
@@ -2338,6 +2340,136 @@ class TestFunctions:
 
         assert result.unit is u.m
         assert_allclose(result.value, [[1.0], [4.0]])
+
+    def test_creation_like(self):
+        # Without a unit from the arguments, the result has the unit of like.
+        like = Quantity([], u.m)
+
+        for result in (np.zeros(2, like=like), np.ones(2, like=like)):
+            assert type(result) is Quantity
+            assert result.unit is u.m
+
+        assert_allclose(np.zeros(2, like=like).value, [0.0, 0.0])
+        assert_allclose(np.ones(2, like=like).value, [1.0, 1.0])
+        assert np.empty((2, 3), like=like).shape == (2, 3)
+        assert np.empty((2, 3), like=like).unit is u.m
+
+        result = np.full(2, 3.0, like=like)
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [3.0, 3.0])
+
+        result = np.full(2, Quantity(3.0, u.s), like=like)
+
+        assert type(result) is Quantity
+        assert result.unit is u.s
+        assert_allclose(result.value, [3.0, 3.0])
+
+        for result in (
+            np.identity(2, like=like),
+            np.eye(2, like=like),
+            np.tri(2, like=like),
+        ):
+            assert type(result) is Quantity
+            assert result.unit is u.m
+
+        assert_allclose(np.tri(2, like=like).value, [[1.0, 0.0], [1.0, 1.0]])
+
+    def test_arange_like(self):
+        like = Quantity([], u.s)
+
+        result = np.arange(3, like=like)
+
+        assert type(result) is Quantity
+        assert result.unit is u.s
+        assert_allclose(result.value, [0.0, 1.0, 2.0])
+
+        # A unit from the arguments takes precedence, with that of stop.
+        result = np.arange(
+            Quantity(0.0, u.cm),
+            Quantity(3.0, u.m),
+            Quantity(100.0, u.cm),
+            like=like,
+        )
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.0, 1.0, 2.0])
+
+        with pytest.raises(TypeError, match="stop without a unit"):
+            np.arange(Quantity(1.0, u.m), 3, like=like)
+
+    def test_array_functions_like(self):
+        like = Quantity([], u.m)
+
+        results = (
+            np.array([1.0, 2.0], like=like),
+            np.asarray([1.0, 2.0], like=like),
+            np.asanyarray([1.0, 2.0], like=like),
+            np.ascontiguousarray([1.0, 2.0], like=like),
+            np.asfortranarray([1.0, 2.0], like=like),
+            np.require([1.0, 2.0], like=like),
+        )
+
+        for result in results:
+            assert type(result) is Quantity
+            assert result.unit is u.m
+            assert_allclose(result.value, [1.0, 2.0])
+
+        # The unit of the data takes precedence.
+        data = Quantity([1.0, 2.0], u.s)
+
+        results = (
+            np.array(data, like=like),
+            np.asarray(data, like=like),
+            np.asfortranarray(data, like=like),
+            np.require(data, like=like),
+        )
+
+        for result in results:
+            assert type(result) is Quantity
+            assert result.unit is u.s
+            assert_allclose(result.value, [1.0, 2.0])
+
+    def test_reading_functions_like(self, tmp_path):
+        like = Quantity([], u.m)
+        path = tmp_path / "data.bin"
+        np.array([1.0, 2.0]).tofile(path)
+
+        results = (
+            np.frombuffer(np.array([1.0, 2.0]).tobytes(), like=like),
+            np.fromfile(path, like=like),
+            np.fromiter([1.0, 2.0], float, like=like),
+            np.fromstring("1 2", sep=" ", like=like),
+            np.loadtxt(io.StringIO("1 2"), like=like),
+            np.genfromtxt(io.StringIO("1 2"), like=like),
+        )
+
+        for result in results:
+            assert type(result) is Quantity
+            assert result.unit is u.m
+            assert_allclose(result.value, [1.0, 2.0])
+
+    def test_fromfunction_like(self):
+        like = Quantity([], u.m)
+
+        result = np.fromfunction(lambda i: i * 2, (3,), like=like)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.0, 2.0, 4.0])
+
+        # A unit from the function takes precedence.
+        result = np.fromfunction(lambda i: Quantity(i, u.s), (3,), like=like)
+
+        assert type(result) is Quantity
+        assert result.unit is u.s
+        assert_allclose(result.value, [0.0, 1.0, 2.0])
+
+        result = np.fromfunction(lambda i: i * u.s, (3,), like=like)
+
+        assert type(result) is Quantity
+        assert result.unit is u.s
+        assert_allclose(result.value, [0.0, 1.0, 2.0])
 
     def test_histogram(self):
         a = Quantity([1.0, 2.0, 2.5, 4.0], u.m)
