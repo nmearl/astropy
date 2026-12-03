@@ -1083,6 +1083,136 @@ class TestFunctions:
             assert result.unit is u.dimensionless_unscaled
             assert_allclose(result.value, 2.0)
 
+    def test_linalg_inverse(self):
+        a = Quantity([[2.0, 0.0], [0.0, 4.0]], u.m)
+
+        results = (
+            np.linalg.inv(a),
+            np.linalg.tensorinv(a, ind=1),
+            np.linalg.pinv(a),
+            np.linalg.pinv(a, rcond=Quantity(10.0, u.cm)),
+            np.linalg.matrix_power(a, -1),
+        )
+
+        for result in results:
+            assert type(result) is Quantity
+            assert isinstance(result.unit, u.UnitBase)
+            assert result.unit == u.m**-1
+            assert_allclose(result.value, [[0.5, 0.0], [0.0, 0.25]])
+
+    def test_linalg_det_matrix_power(self):
+        a = Quantity([[2.0, 0.0], [0.0, 4.0]], u.m)
+
+        result = np.linalg.det(a)
+
+        assert type(result) is Quantity
+        assert result.unit == u.m**2
+        assert_allclose(result.value, 8.0)
+
+        result = np.linalg.matrix_power(a, 2)
+
+        assert type(result) is Quantity
+        assert result.unit == u.m**2
+        assert_allclose(result.value, [[4.0, 0.0], [0.0, 16.0]])
+
+    def test_linalg_solve(self):
+        a = Quantity([[2.0, 0.0], [0.0, 4.0]], u.m)
+        b = Quantity([2.0, 8.0], u.s)
+
+        for result in (np.linalg.solve(a, b), np.linalg.tensorsolve(a, b)):
+            assert type(result) is Quantity
+            assert result.unit == u.s / u.m
+            assert_allclose(result.value, [1.0, 2.0])
+
+        # Plain arrays are taken to be dimensionless.
+        result = np.linalg.solve(a, np.array([2.0, 8.0]))
+
+        assert result.unit == u.m**-1
+        assert_allclose(result.value, [1.0, 2.0])
+
+        result = np.linalg.solve(np.array([[2.0, 0.0], [0.0, 4.0]]), b)
+
+        assert result.unit == u.s
+        assert_allclose(result.value, [1.0, 2.0])
+
+    def test_linalg_lstsq(self):
+        a = Quantity([[1.0], [1.0]], u.m)
+        b = Quantity([1.0, 3.0], u.s)
+
+        x, residuals, rank, s = np.linalg.lstsq(a, b)
+
+        assert type(x) is Quantity
+        assert x.unit == u.s / u.m
+        assert_allclose(x.value, [2.0])
+        assert type(residuals) is Quantity
+        assert residuals.unit == u.s**2
+        assert_allclose(residuals.value, [2.0])
+        assert rank == 1
+        assert not isinstance(rank, Quantity)
+        assert type(s) is Quantity
+        assert s.unit is u.m
+        assert_allclose(s.value, [np.sqrt(2.0)])
+
+        # As for the current Quantity class, rcond is in the unit of the matrix.
+        a = Quantity([[1.0, 0.0], [0.0, 4.0]], u.m)
+        rcond = Quantity(50.0, u.cm)
+
+        x, residuals, rank, s = np.linalg.lstsq(a, [1.0, 8.0], rcond=rcond)
+
+        assert rank == 1
+        assert_allclose(x.value, [0.0, 2.0])
+
+    def test_linalg_matrix_rank(self):
+        a = Quantity([[2.0, 0.0], [0.0, 4.0]], u.m)
+
+        assert np.linalg.matrix_rank(a) == 2
+        assert not isinstance(np.linalg.matrix_rank(a), Quantity)
+
+        # Tolerances are in the unit of the matrix, except rtol.
+        assert np.linalg.matrix_rank(a, tol=Quantity(300.0, u.cm)) == 1
+        assert np.linalg.matrix_rank(a, tol=3.0) == 1
+        assert np.linalg.matrix_rank(a, rtol=Quantity(60.0, u.percent)) == 1
+
+        with pytest.raises(u.UnitConversionError):
+            np.linalg.matrix_rank(a, tol=Quantity(3.0, u.s))
+
+    def test_linalg_decompositions(self):
+        a = Quantity([[4.0, 0.0], [0.0, 9.0]], u.m)
+
+        result = np.linalg.cholesky(a)
+
+        assert type(result) is Quantity
+        assert result.unit == u.m**0.5
+        assert_allclose(result.value, [[2.0, 0.0], [0.0, 3.0]])
+
+        result = np.linalg.qr(a)
+
+        assert type(result) is type(np.linalg.qr(np.eye(2)))
+        assert result.Q.unit is u.dimensionless_unscaled
+        assert result.R.unit is u.m
+        assert_allclose(result.Q.value @ result.R.value, a.value)
+
+        result = np.linalg.qr(a, mode="r")
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+
+    def test_linalg_eigenvalues(self):
+        a = Quantity([[4.0, 0.0], [0.0, 9.0]], u.m)
+
+        for result in (np.linalg.eig(a), np.linalg.eigh(a)):
+            assert type(result.eigenvalues) is Quantity
+            assert result.eigenvalues.unit is u.m
+            assert_allclose(result.eigenvalues.value, [4.0, 9.0])
+            assert type(result.eigenvectors) is Quantity
+            assert result.eigenvectors.unit is u.dimensionless_unscaled
+            assert_allclose(result.eigenvectors.value, np.eye(2))
+
+        for result in (np.linalg.eigvals(a), np.linalg.eigvalsh(a)):
+            assert type(result) is Quantity
+            assert result.unit is u.m
+            assert_allclose(result.value, [4.0, 9.0])
+
     def test_multi_dot(self):
         a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
         b = Quantity([[1.0, 0.0], [0.0, 2.0]], u.s)
@@ -1927,6 +2057,10 @@ class TestFunctions:
 
         with pytest.raises(TypeError, match="no implementation found"):
             np.piecewise(a, [a > 1.5 * u.m], [0.0, 1.0])
+
+        # The sign and log of the determinant cannot be given a unit.
+        with pytest.raises(TypeError, match="no implementation found"):
+            np.linalg.slogdet(Quantity([[2.0, 0.0], [0.0, 4.0]], u.m))
 
 
 class TestFunctionOutput:

@@ -416,10 +416,16 @@ def _as_quantity(a):
 def _as_quantities(*args):
     """Convert arguments to Quantity (or raise NotImplentedError)."""
     from astropy.units import Quantity
+    from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
 
     try:
         # Note: this should keep the dtype the same
-        return tuple(Quantity(a, copy=None, subok=True, dtype=None) for a in args)
+        return tuple(
+            a
+            if isinstance(a, ArrayAPIQuantity)
+            else Quantity(a, copy=None, subok=True, dtype=None)
+            for a in args
+        )
     except Exception:
         # If we cannot convert to Quantity, we should just bail.
         raise NotImplementedError
@@ -1438,6 +1444,10 @@ def svd(a, full_matrices=True, compute_uv=True, hermitian=False):
 
 def _interpret_tol(tol, unit):
     from astropy.units import Quantity
+    from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
+
+    if isinstance(tol, ArrayAPIQuantity):
+        return tol.to_value(unit)
 
     return Quantity(tol, unit).value
 
@@ -1454,12 +1464,12 @@ def matrix_rank(A, tol=None, *args, **kwargs):
         # Handle relative tolerance (should be dimensionless)
         kwargs["rtol"] = _interpret_tol(rtol, dimensionless_unscaled)
 
-    return (A.view(np.ndarray), tol) + args, kwargs, None, None
+    return (_data_array(A), tol) + args, kwargs, None, None
 
 
 @function_helper(helps={np.linalg.inv, np.linalg.tensorinv})
 def inv(a, *args, **kwargs):
-    return (a.view(np.ndarray),) + args, kwargs, 1 / a.unit, None
+    return (_data_array(a),) + args, kwargs, a.unit**-1, None
 
 
 @function_helper(module=np.linalg)
@@ -1470,16 +1480,16 @@ def pinv(a, rcond=None, hermitian=False, *, rtol=np._NoValue):
         rtol = _interpret_tol(rtol, a.unit)
 
     return (
-        (a.view(np.ndarray),),
+        (_data_array(a),),
         dict(rcond=rcond, hermitian=hermitian, rtol=rtol),
-        1 / a.unit,
+        a.unit**-1,
         None,
     )
 
 
 @function_helper(module=np.linalg)
 def det(a):
-    return (a.view(np.ndarray),), {}, a.unit ** a.shape[-1], None
+    return (_data_array(a),), {}, a.unit ** a.shape[-1], None
 
 
 @function_helper(helps={np.linalg.solve, np.linalg.tensorsolve})
@@ -1487,7 +1497,7 @@ def solve(a, b, *args, **kwargs):
     a, b = _as_quantities(a, b)
 
     return (
-        (a.view(np.ndarray), b.view(np.ndarray)) + args,
+        (_data_array(a), _data_array(b)) + args,
         kwargs,
         b.unit / a.unit,
         None,
@@ -1502,7 +1512,7 @@ def lstsq(a, b, rcond=None):
         rcond = _interpret_tol(rcond, a.unit)
 
     return (
-        (a.view(np.ndarray), b.view(np.ndarray), rcond),
+        (_data_array(a), _data_array(b), rcond),
         {},
         (b.unit / a.unit, b.unit**2, None, a.unit),
         None,
