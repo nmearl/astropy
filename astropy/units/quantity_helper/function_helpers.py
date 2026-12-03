@@ -911,11 +911,9 @@ def count_nonzero(a, *args, **kwargs):
 
 @function_helper(helps={np.isclose, np.allclose})
 def close(a, b, rtol=1e-05, atol=1e-08, *args, **kwargs):
-    from astropy.units import Quantity
-
     (a, b), unit = _quantities2arrays(a, b, unit_from_first=True)
     # Allow number without a unit as having the unit.
-    atol = Quantity(atol, unit).value
+    atol = _interpret_tol(atol, unit)
 
     return (a, b, rtol, atol) + args, kwargs, None, None
 
