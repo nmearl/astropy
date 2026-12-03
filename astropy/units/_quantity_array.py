@@ -120,6 +120,10 @@ class Quantity:
     Whether the value can be changed in place (e.g. ``q[0] = 1 * u.m``)
     depends on the array library. Augmented assignments like ``q *= u.s`` give
     a new quantity.
+
+    Numpy functions work on quantities only when numpy finds them among the
+    arguments. For `numpy.lexsort`, numpy looks inside a tuple of keys but
+    not a list, so the keys should be given as a tuple.
     """
 
     # A __dict__ for info and attributes of subclasses, and __weakref__ for info.
