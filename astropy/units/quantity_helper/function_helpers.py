@@ -1359,7 +1359,7 @@ def array_repr(arr, *args, **kwargs):
     cls_name = arr.__class__.__name__
     fake_name = "_" * len(cls_name)
     fake_cls = type(fake_name, (np.ndarray,), {})
-    no_unit = np.array_repr(arr.view(fake_cls), *args, **kwargs).replace(
+    no_unit = np.array_repr(_data_array(arr).view(fake_cls), *args, **kwargs).replace(
         fake_name, cls_name
     )
     unit_part = f"unit='{arr.unit}'"

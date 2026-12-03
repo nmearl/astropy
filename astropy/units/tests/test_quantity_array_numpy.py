@@ -2471,6 +2471,49 @@ class TestFunctions:
         assert result.unit is u.s
         assert_allclose(result.value, [0.0, 1.0, 2.0])
 
+    def test_array2string(self):
+        a = Quantity([0.0, 1.0, 2.0], u.Jy)
+
+        # The default formatters cannot show units, so the values are shown.
+        assert np.array2string(a) == "[0. 1. 2.]"
+        assert np.array2string(a, separator=", ") == "[0., 1., 2.]"
+
+        # A formatter gets quantities.
+        result = np.array2string(a, separator=", ", formatter={"all": str})
+
+        assert result == "[0.0 Jy, 1.0 Jy, 2.0 Jy]"
+
+        # Each type keeps its own formatter, and ones for other types are not used.
+        formatter = {"float": str, "int": lambda value: "int"}
+
+        assert np.array2string(a, formatter=formatter) == "[0.0 Jy 1.0 Jy 2.0 Jy]"
+        assert np.array2string(a, formatter={"int": str}) == "[0. 1. 2.]"
+
+    def test_array_repr(self):
+        a = Quantity([0.0, 1.0, 2.0], u.Jy)
+
+        assert np.array_repr(a) == "Quantity([0., 1., 2.], unit='Jy')"
+        assert (
+            np.array_repr(Quantity([0.0, 1.0, 2.0], u.Jy, dtype=np.float32))
+            == "Quantity([0., 1., 2.], unit='Jy', dtype=float32)"
+        )
+        assert np.array_repr(a, precision=0) == "Quantity([0., 1., 2.], unit='Jy')"
+
+        # Further lines are lined up with the class name.
+        result = np.array_repr(Quantity([[0.0, 1.0], [2.0, 3.0]], u.m))
+
+        assert result == "Quantity([[0., 1.],\n          [2., 3.]], unit='m')"
+
+    def test_array_str(self):
+        a = Quantity([0.0, 1.5, 2.0], u.Jy)
+
+        assert np.array_str(a) == str(a)
+        assert np.array_str(a) == "[0.  1.5 2. ] Jy"
+        assert np.array_str(a, precision=0) == "[0. 2. 2.] Jy"
+
+        # Dimensionless quantities have no unit string.
+        assert np.array_str(Quantity([1.0, 2.0], u.one)) == "[1. 2.]"
+
     def test_histogram(self):
         a = Quantity([1.0, 2.0, 2.5, 4.0], u.m)
 

@@ -409,6 +409,27 @@ def _fromfunction(function, shape, **kwargs):
     return result, UNIT_FROM_LIKE_ARG, None
 
 
+_ARRAY2STRING_SIGNATURE = inspect.signature(np.array2string)
+
+
+def _array2string(*args, **kwargs):
+    """Helper for numpy.array2string, with formatters that get quantities."""
+    bound = _ARRAY2STRING_SIGNATURE.bind(*args, **kwargs)
+    arguments = bound.arguments
+
+    a = arguments["a"]
+
+    if (formatter := arguments.get("formatter")) is not None:
+        arguments["formatter"] = {
+            key: lambda value, function=function: function(a._new_like(value))
+            for key, function in formatter.items()
+        }
+
+    arguments["a"] = a._value
+
+    return np.array2string(*bound.args, **bound.kwargs), None, None
+
+
 ATLEAST = frozenset([np.atleast_1d, np.atleast_2d, np.atleast_3d])
 
 # Functions of a single array with results without a unit.
@@ -724,9 +745,12 @@ DISPATCHED = {
             np.block,
             np.piecewise,
             np.apply_over_axes,
+            np.array_repr,
+            np.array_str,
         )
     },
     np.fromfunction: _fromfunction,
+    np.array2string: _array2string,
 }
 
 

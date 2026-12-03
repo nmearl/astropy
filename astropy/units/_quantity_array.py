@@ -733,10 +733,14 @@ class Quantity:
 
         return self.__array_namespace__().cumulative_prod(x, axis=axis, dtype=dtype)
 
-    def __str__(self):
+    @property
+    def _unitstr(self):
         unit = self._unit.to_string()
 
-        return f"{self._value}{' ' + unit if unit else ''}"
+        return " " + unit if unit else ""
+
+    def __str__(self):
+        return f"{self._value}{self._unitstr}"
 
     def __repr__(self):
         return f"<{type(self).__name__} {self}>"
