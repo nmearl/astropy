@@ -887,6 +887,94 @@ class TestMethods:
         with pytest.raises(u.UnitsError):
             q(xp, [1.0, 2.0], u.m).cumprod()
 
+    def test_astype(self, xp):
+        a = q(xp, [1.0, 2.0], u.m)
+        a.info.name = "x"
+
+        result = a.astype(xp.float32)
+
+        assert_quantity(result, [1.0, 2.0], u.m, xp)
+        assert result.dtype == xp.float32
+        assert result.info.name == "x"
+
+    def test_real_imag_conj(self, xp):
+        a = Quantity(xp.asarray([1.0 + 2.0j, 3.0 - 4.0j]), u.m)
+        a.info.name = "x"
+
+        for result, value in [
+            (a.real, [1.0, 3.0]),
+            (a.imag, [2.0, -4.0]),
+            (a.conj(), [1.0 - 2.0j, 3.0 + 4.0j]),
+            (a.conjugate(), [1.0 - 2.0j, 3.0 + 4.0j]),
+        ]:
+            assert_quantity(result, value, u.m, xp)
+            assert result.info.name == "x"
+
+        # As for numpy arrays, real values have a zero imaginary part.
+        b = q(xp, [1.0, 2.0], u.m)
+
+        assert_quantity(b.real, [1.0, 2.0], u.m, xp)
+        assert_quantity(b.imag, [0.0, 0.0], u.m, xp)
+        assert_quantity(b.conj(), [1.0, 2.0], u.m, xp)
+
+    def test_take(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+        a.info.name = "x"
+
+        # As for numpy arrays, the quantity is flattened if no axis is given.
+        result = a.take([0, 3])
+
+        assert_quantity(result, [1.0, 4.0], u.m, xp)
+        assert result.info.name == "x"
+        assert_quantity(a.take([1], axis=0), [[3.0, 4.0]], u.m, xp)
+        assert_quantity(a.take([1], axis=1), [[2.0], [4.0]], u.m, xp)
+
+    def test_repeat(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+        a.info.name = "x"
+
+        # As for numpy arrays, the result is flattened if no axis is given.
+        result = a.repeat(2)
+
+        assert_quantity(result, [1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0], u.m, xp)
+        assert result.info.name == "x"
+        assert_quantity(
+            a.repeat(2, axis=0),
+            [[1.0, 2.0], [1.0, 2.0], [3.0, 4.0], [3.0, 4.0]],
+            u.m,
+            xp,
+        )
+
+    def test_argsort(self, xp):
+        a = q(xp, [[3.0, 1.0], [2.0, 4.0]], u.m)
+
+        # Indices have no unit.
+        assert_array_equal(to_numpy(a.argsort()), [[1, 0], [0, 1]])
+        assert_array_equal(to_numpy(a.argsort(axis=0)), [[1, 0], [0, 1]])
+        assert_array_equal(to_numpy(a.argsort(descending=True)), [[0, 1], [1, 0]])
+
+    def test_nonzero(self, xp):
+        a = q(xp, [[0.0, 1.0], [2.0, 0.0]], u.m)
+
+        rows, columns = a.nonzero()
+
+        assert_array_equal(to_numpy(rows), [0, 1])
+        assert_array_equal(to_numpy(columns), [1, 0])
+
+    def test_searchsorted(self, xp):
+        a = q(xp, [1.0, 2.0, 3.0], u.m)
+
+        # The values are converted to the unit of the quantity.
+        assert_array_equal(
+            to_numpy(a.searchsorted(q(xp, [150.0, 200.0], u.cm))), [1, 1]
+        )
+        assert_array_equal(
+            to_numpy(a.searchsorted(q(xp, [150.0, 200.0], u.cm), side="right")), [1, 2]
+        )
+
+        with pytest.raises(u.UnitConversionError):
+            a.searchsorted(q(xp, [1.0], u.s))
+
     def test_reshape(self, xp):
         a = q(xp, [1.0, 2.0, 3.0, 4.0], u.m)
         a.info.name = "x"

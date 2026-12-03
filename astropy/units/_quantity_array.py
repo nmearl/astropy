@@ -321,6 +321,25 @@ class Quantity:
     def mT(self):
         return self.__array_namespace__().matrix_transpose(self)
 
+    @property
+    def real(self):
+        """The real part, with the same unit."""
+        value = array_namespace(self._value).real(self._value)
+
+        return self._new_like(value, propagate_info=True)
+
+    @property
+    def imag(self):
+        """The imaginary part, with the same unit; zero for real values."""
+        xp = array_namespace(self._value)
+
+        if xp.isdtype(self.dtype, "complex floating"):
+            value = xp.imag(self._value)
+        else:
+            value = xp.zeros_like(self._value)
+
+        return self._new_like(value, propagate_info=True)
+
     def __getitem__(self, key):
         return self._new_like(self._value[key], propagate_info=True)
 
@@ -503,6 +522,12 @@ class Quantity:
     def copy(self):
         """A copy of the quantity."""
         value = array_namespace(self._value).asarray(self._value, copy=True)
+
+        return self._new_like(value, propagate_info=True)
+
+    def astype(self, dtype, *, copy=True):
+        """A copy of the quantity with values of type ``dtype``, with the same unit."""
+        value = array_namespace(self._value).astype(self._value, dtype, copy=copy)
 
         return self._new_like(value, propagate_info=True)
 
@@ -803,6 +828,26 @@ class Quantity:
         """The index of the smallest element, as a plain array."""
         return self.__array_namespace__().argmin(self, axis=axis, keepdims=keepdims)
 
+    def argsort(self, axis=-1, *, descending=False, stable=True):
+        """The indices that would sort the quantity along ``axis``, as a plain array."""
+        return self.__array_namespace__().argsort(
+            self, axis=axis, descending=descending, stable=stable
+        )
+
+    def nonzero(self):
+        """The indices of the elements that are not zero, as a tuple of plain arrays."""
+        return self.__array_namespace__().nonzero(self)
+
+    def searchsorted(self, v, side="left", sorter=None):
+        """The indices where ``v`` would be inserted to keep the order.
+
+        ``v`` is converted to the unit of the quantity. The indices are a
+        plain array.
+        """
+        return self.__array_namespace__().searchsorted(
+            self, v, side=side, sorter=sorter
+        )
+
     def mean(self, axis=None, *, keepdims=False, out=None, where=None):
         """The mean of the elements, with the same unit.
 
@@ -851,6 +896,40 @@ class Quantity:
         axis = 0 if axis is None else axis
 
         return self.__array_namespace__().cumulative_prod(x, axis=axis, dtype=dtype)
+
+    def take(self, indices, axis=None):
+        """The elements at ``indices`` along ``axis``, with the same unit.
+
+        If ``axis`` is not given, the elements are taken from the flattened
+        quantity.
+        """
+        xp = array_namespace(self._value)
+        value = self._value
+
+        if axis is None:
+            value = xp.reshape(value, (-1,))
+            axis = 0
+
+        value = xp.take(value, xp.asarray(indices), axis=axis)
+
+        return self._new_like(value, propagate_info=True)
+
+    def repeat(self, repeats, axis=None):
+        """The quantity with each element repeated ``repeats`` times.
+
+        If ``axis`` is not given, the result is flattened.
+        """
+        value = array_namespace(self._value).repeat(self._value, repeats, axis=axis)
+
+        return self._new_like(value, propagate_info=True)
+
+    def conj(self):
+        """The complex conjugate, with the same unit."""
+        value = array_namespace(self._value).conj(self._value)
+
+        return self._new_like(value, propagate_info=True)
+
+    conjugate = conj
 
     @property
     def _unitstr(self):
