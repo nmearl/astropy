@@ -1307,6 +1307,82 @@ class TestFunctions:
         assert result.values.unit is u.m
         assert_array_equal(result.inverse_indices, [2, 0, 2, 1])
 
+    def test_unique(self):
+        a = Quantity([3.0, 1.0, 2.0, 1.0], u.m)
+
+        result = np.unique(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 2.0, 3.0])
+
+        # Indices and counts have no unit.
+        values, index, inverse, counts = np.unique(
+            a, return_index=True, return_inverse=True, return_counts=True
+        )
+
+        assert type(values) is Quantity
+        assert values.unit is u.m
+        assert_allclose(values.value, [1.0, 2.0, 3.0])
+        assert type(index) is np.ndarray
+        assert_array_equal(index, [1, 2, 0])
+        assert type(inverse) is np.ndarray
+        assert_array_equal(inverse, [2, 0, 1, 0])
+        assert type(counts) is np.ndarray
+        assert_array_equal(counts, [2, 1, 1])
+
+    def test_set_operations(self):
+        # The second array is converted to the unit of the first.
+        a = Quantity([3.0, 1.0, 2.0], u.m)
+        b = Quantity([100.0, 400.0], u.cm)
+
+        results = (
+            np.intersect1d(a, b),
+            np.union1d(a, b),
+            np.setdiff1d(a, b),
+            np.setxor1d(a, b),
+        )
+
+        for result in results:
+            assert type(result) is Quantity
+            assert result.unit is u.m
+
+        assert_allclose(np.intersect1d(a, b).value, [1.0])
+        assert_allclose(np.union1d(a, b).value, [1.0, 2.0, 3.0, 4.0])
+        assert_allclose(np.setdiff1d(a, b).value, [2.0, 3.0])
+        assert_allclose(np.setxor1d(a, b).value, [2.0, 3.0, 4.0])
+
+        values, index_a, index_b = np.intersect1d(a, b, return_indices=True)
+
+        assert values.unit is u.m
+        assert_allclose(values.value, [1.0])
+        assert type(index_a) is np.ndarray
+        assert_array_equal(index_a, [1])
+        assert type(index_b) is np.ndarray
+        assert_array_equal(index_b, [0])
+
+        # As for concatenate, 0, inf and nan can have any unit.
+        assert_allclose(np.union1d(a, [0.0]).value, [0.0, 1.0, 2.0, 3.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.union1d(a, Quantity([1.0], u.s))
+
+        with pytest.raises(u.UnitConversionError):
+            np.setdiff1d(a, [1.0])
+
+    def test_isin(self):
+        a = Quantity([3.0, 1.0, 2.0, 1.0], u.m)
+        b = Quantity([100.0, 400.0], u.cm)
+
+        result = np.isin(a, b)
+
+        assert type(result) is np.ndarray
+        assert_array_equal(result, [False, True, False, True])
+        assert_array_equal(np.isin(a, b, invert=True), [True, False, True, False])
+
+        with pytest.raises(u.UnitConversionError):
+            np.isin(a, Quantity([1.0], u.s))
+
     def test_searchsorted(self):
         # The values to insert are converted to the unit of the array.
         a = Quantity([1.0, 2.0, 3.0], u.m)

@@ -656,6 +656,12 @@ FUNCTIONS = {
             np.histogram_bin_edges,
             np.bincount,
             np.digitize,
+            np.unique,
+            np.intersect1d,
+            np.union1d,
+            np.setdiff1d,
+            np.setxor1d,
+            np.isin,
         )
     },
 }
