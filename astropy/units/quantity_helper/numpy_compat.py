@@ -243,8 +243,11 @@ def _prod(*args, **kwargs):
     return (apply_converter(_data_array(a), conv),), arguments, unit, out
 
 
-def _subok(function):
-    """Helper for a numpy function of a single array, a quantity only for ``subok=True``."""
+def _subok(function, *, to_own_unit=()):
+    """Helper for a numpy function of a single array, a quantity only for ``subok=True``.
+
+    The arguments named in to_own_unit are converted to the unit of the array.
+    """
     signature = inspect.signature(function)
     arr_name = next(iter(signature.parameters))
     subok_default = signature.parameters["subok"].default
@@ -253,8 +256,12 @@ def _subok(function):
         bound = signature.bind(*args, **kwargs)
         arguments = bound.arguments
         array = _as_quantity(arguments[arr_name])
-        arguments[arr_name] = _data_array(array)
 
+        for name in to_own_unit:
+            if name in arguments:
+                arguments[name] = array._to_own_unit(arguments[name])
+
+        arguments[arr_name] = _data_array(array)
         unit = array.unit if arguments.get("subok", subok_default) else None
 
         return bound.args, bound.kwargs, unit, None
@@ -527,6 +534,9 @@ FUNCTIONS = {
     **dict.fromkeys(ATLEAST, _atleast),
     np.broadcast_to: _subok(np.broadcast_to),
     np.empty_like: _subok(np.empty_like),
+    np.zeros_like: _subok(np.zeros_like),
+    np.ones_like: _subok(np.ones_like),
+    np.full_like: _subok(np.full_like, to_own_unit=("fill_value",)),
     np.broadcast_arrays: _broadcast_arrays,
     **{
         function: _sequence(function)
@@ -607,6 +617,10 @@ FUNCTIONS = {
             np.triu,
             np.fft.fftshift,
             np.fft.ifftshift,
+            np.pad,
+            np.nan_to_num,
+            np.place,
+            np.copyto,
         )
     },
 }

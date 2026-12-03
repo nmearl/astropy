@@ -360,10 +360,11 @@ else:
 @function_helper
 def place(arr, mask, vals):
     from astropy.units import Quantity
+    from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
 
-    if isinstance(arr, Quantity):
-        return (arr.view(np.ndarray), mask, arr._to_own_unit(vals)), {}, arr.unit, None
-    elif isinstance(vals, Quantity):
+    if isinstance(arr, (Quantity, ArrayAPIQuantity)):
+        return (_data_array(arr), mask, arr._to_own_unit(vals)), {}, arr.unit, None
+    elif isinstance(vals, (Quantity, ArrayAPIQuantity)):
         return (arr, mask, vals.to_value(dimensionless_unscaled)), {}, None, None
     else:
         raise NotImplementedError
@@ -372,10 +373,11 @@ def place(arr, mask, vals):
 @function_helper
 def copyto(dst, src, *args, **kwargs):
     from astropy.units import Quantity
+    from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
 
-    if isinstance(dst, Quantity):
-        return (dst.view(np.ndarray), dst._to_own_unit(src)) + args, kwargs, None, None
-    elif isinstance(src, Quantity):
+    if isinstance(dst, (Quantity, ArrayAPIQuantity)):
+        return (_data_array(dst), dst._to_own_unit(src)) + args, kwargs, None, None
+    elif isinstance(src, (Quantity, ArrayAPIQuantity)):
         return (dst, src.to_value(dimensionless_unscaled)) + args, kwargs, None, None
     else:
         raise NotImplementedError
@@ -389,7 +391,7 @@ def nan_to_num(x, copy=True, nan=0.0, posinf=None, neginf=None):
     if neginf is not None:
         neginf = x._to_own_unit(neginf)
     return (
-        (x.view(np.ndarray),),
+        (_data_array(x),),
         dict(copy=True, nan=nan, posinf=posinf, neginf=neginf),
         x.unit,
         None,
@@ -850,7 +852,7 @@ def pad(array, pad_width, mode="constant", **kwargs):
             )
         kwargs[key] = new_value
 
-    return (array.view(np.ndarray), pad_width, mode), kwargs, array.unit, None
+    return (_data_array(array), pad_width, mode), kwargs, array.unit, None
 
 
 @function_helper

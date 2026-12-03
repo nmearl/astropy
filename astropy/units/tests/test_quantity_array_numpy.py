@@ -1413,6 +1413,50 @@ class TestFunctions:
         # As for numpy subclasses, subok=False gives a plain array.
         assert type(np.empty_like(a, subok=False)) is np.ndarray
 
+    def test_zeros_ones_like(self):
+        a = Quantity([1.0, 2.0], u.m)
+
+        result = np.zeros_like(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.0, 0.0])
+
+        # The result is 1 in the unit of the array.
+        result = np.ones_like(a, dtype=int, shape=(2, 2))
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert result.dtype == int
+        assert_array_equal(result.value, [[1, 1], [1, 1]])
+
+        assert type(np.zeros_like(a, subok=False)) is np.ndarray
+        assert type(np.ones_like(a, None, "K", False)) is np.ndarray
+
+    def test_full_like(self):
+        a = Quantity([1.0, 2.0], u.m)
+
+        result = np.full_like(a, Quantity(3.0, u.cm))
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.03, 0.03])
+
+        # A fill value of 0 can have any unit.
+        assert_allclose(np.full_like(a, 0.0).value, [0.0, 0.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.full_like(a, Quantity(3.0, u.s))
+
+        with pytest.raises(u.UnitConversionError):
+            np.full_like(a, 5.0)
+
+        # The current Quantity class ignores subok given by position.
+        result = np.full_like(a, Quantity(3.0, u.cm), None, "K", False)
+
+        assert type(result) is np.ndarray
+        assert_allclose(result, [0.03, 0.03])
+
     def test_apply_along_axis(self):
         a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
 
@@ -1773,6 +1817,110 @@ class TestFunctions:
         assert type(result) is Quantity
         assert result.unit is u.m
         assert_allclose(result.value, [2.0, 3.0, 1.0])
+
+    def test_pad(self):
+        a = Quantity([1.0, 2.0], u.m)
+
+        result = np.pad(a, 1)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.0, 1.0, 2.0, 0.0])
+
+        # Padding values are converted to the unit of the array.
+        result = np.pad(a, 1, constant_values=(Quantity(1.0, u.km), Quantity(3.0, u.m)))
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [1000.0, 1.0, 2.0, 3.0])
+
+        result = np.pad(a, 1, mode="linear_ramp", end_values=Quantity(1.0, u.km))
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [1000.0, 1.0, 2.0, 1000.0])
+
+        assert_allclose(np.pad(a, 1, mode="edge").value, [1.0, 1.0, 2.0, 2.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.pad(a, 1, constant_values=Quantity(1.0, u.s))
+
+        with pytest.raises(u.UnitConversionError):
+            np.pad(a, 1, constant_values=1.0)
+
+    def test_nan_to_num(self):
+        a = Quantity([np.nan, np.inf, -np.inf, 1.0], u.m)
+
+        result = np.nan_to_num(
+            a,
+            nan=Quantity(1.0, u.cm),
+            posinf=Quantity(1.0, u.km),
+            neginf=Quantity(-1.0, u.km),
+        )
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.01, 1000.0, -1000.0, 1.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.nan_to_num(a, nan=Quantity(1.0, u.s))
+
+        # As for the current Quantity class, the input is never changed.
+        result = np.nan_to_num(a, copy=False)
+
+        assert result is not a
+        assert_allclose(result.value[0], 0.0)
+        assert np.isnan(a.value[0])
+
+    def test_place(self):
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+
+        result = np.place(a, [True, False, True], Quantity([10.0, 20.0], u.cm))
+
+        assert result is None
+        assert a.unit is u.m
+        assert_allclose(a.value, [0.1, 2.0, 0.2])
+
+        with pytest.raises(u.UnitConversionError):
+            np.place(a, [True, False, True], Quantity(1.0, u.s))
+
+        assert_allclose(a.value, [0.1, 2.0, 0.2])
+
+        # Plain arrays can only take dimensionless values.
+        b = np.zeros(2)
+
+        np.place(b, [True, False], Quantity(300.0, u.percent))
+
+        assert_allclose(b, [3.0, 0.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.place(b, [True, False], Quantity(3.0, u.m))
+
+    def test_copyto(self):
+        a = Quantity([1.0, 2.0], u.m)
+
+        result = np.copyto(a, Quantity([1.0, 2.0], u.km))
+
+        assert result is None
+        assert a.unit is u.m
+        assert_allclose(a.value, [1000.0, 2000.0])
+
+        np.copyto(a, Quantity(5.0, u.cm), where=[True, False])
+
+        assert_allclose(a.value, [0.05, 2000.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.copyto(a, Quantity(1.0, u.s))
+
+        assert_allclose(a.value, [0.05, 2000.0])
+
+        # Plain arrays can only take dimensionless values.
+        b = np.zeros(2)
+
+        np.copyto(b, Quantity([1.0, 2.0], u.percent))
+
+        assert_allclose(b, [0.01, 0.02])
+
+        with pytest.raises(u.UnitConversionError):
+            np.copyto(b, Quantity(1.0, u.m))
 
     def test_unsupported(self):
         a = Quantity([1.0, 2.0], u.m)
