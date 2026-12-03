@@ -2155,6 +2155,190 @@ class TestFunctions:
         assert result.unit == u.s**-1
         assert_allclose(result.value, [0.0, 0.5, 1.0])
 
+    def test_interp(self):
+        # x is converted to the unit of xp, and the result has the unit of fp.
+        x = Quantity([0.5, 1.5], u.m)
+        xp = Quantity([0.0, 100.0, 200.0], u.cm)
+
+        result = np.interp(x, xp, Quantity([0.0, 10.0, 20.0], u.s))
+
+        assert type(result) is Quantity
+        assert result.unit is u.s
+        assert_allclose(result.value, [5.0, 15.0])
+
+        result = np.interp(x, xp, [0.0, 10.0, 20.0])
+
+        assert type(result) is np.ndarray
+        assert_allclose(result, [5.0, 15.0])
+
+        result = np.interp([0.5], [0.0, 1.0], Quantity([0.0, 10.0], u.s))
+
+        assert type(result) is Quantity
+        assert result.unit is u.s
+        assert_allclose(result.value, [5.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.interp(x, Quantity([0.0, 1.0], u.s), [0.0, 1.0])
+
+    def test_gradient(self):
+        f = Quantity([1.0, 4.0, 9.0, 16.0], u.m)
+
+        result = np.gradient(f)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [3.0, 4.0, 6.0, 7.0])
+
+        result = np.gradient(f, Quantity(2.0, u.s))
+
+        assert result.unit == u.m / u.s
+        assert_allclose(result.value, [1.5, 2.0, 3.0, 3.5])
+
+        result = np.gradient(f, Quantity([0.0, 1.0, 2.0, 3.0], u.s))
+
+        assert result.unit == u.m / u.s
+        assert_allclose(result.value, [3.0, 4.0, 6.0, 7.0])
+
+    def test_gradient_several_axes(self):
+        f = Quantity([[1.0, 2.0, 4.0], [2.0, 4.0, 8.0]], u.m)
+
+        result = np.gradient(f, Quantity(1.0, u.s), Quantity(2.0, u.kg))
+
+        assert type(result) is tuple
+        assert len(result) == 2
+        assert result[0].unit == u.m / u.s
+        assert_allclose(result[0].value, [[1.0, 2.0, 4.0], [1.0, 2.0, 4.0]])
+        assert result[1].unit == u.m / u.kg
+        assert_allclose(result[1].value, [[0.5, 0.75, 1.0], [1.0, 1.5, 2.0]])
+
+        result = np.gradient(f, Quantity(1.0, u.s), axis=1)
+
+        assert type(result) is Quantity
+        assert result.unit == u.m / u.s
+        assert_allclose(result.value, [[1.0, 1.5, 2.0], [2.0, 3.0, 4.0]])
+
+    def test_sinc(self):
+        result = np.sinc(Quantity([0.0, 90.0], u.deg))
+
+        assert type(result) is Quantity
+        assert result.unit is u.dimensionless_unscaled
+        assert_allclose(result.value, np.sinc([0.0, np.pi / 2]))
+
+        with pytest.raises(u.UnitTypeError):
+            np.sinc(Quantity([1.0], u.m))
+
+    def test_unwrap(self):
+        result = np.unwrap(Quantity([0.0, 350.0, 10.0], u.deg))
+
+        assert type(result) is Quantity
+        assert result.unit is u.deg
+        assert_allclose(result.value, [0.0, -10.0, 10.0])
+
+        result = np.unwrap(
+            Quantity([0.0, 350.0, 10.0], u.deg), discont=Quantity(7.0, u.rad)
+        )
+
+        assert_allclose(result.value, [0.0, 350.0, 10.0])
+
+        with pytest.raises(u.UnitsError):
+            np.unwrap(Quantity([0.0, 1.0], u.m))
+
+    def test_diag(self):
+        a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
+
+        result = np.diag(a)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 4.0])
+
+        result = np.diag(Quantity([1.0, 2.0], u.m), k=1)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(
+            result.value, [[0.0, 1.0, 0.0], [0.0, 0.0, 2.0], [0.0, 0.0, 0.0]]
+        )
+
+    def test_argpartition(self):
+        result = np.argpartition(Quantity([3.0, 1.0, 2.0], u.m), 1)
+
+        assert type(result) is np.ndarray
+        assert result[1] == 2
+
+    def test_geomspace(self):
+        # As for linspace, the result has the unit of stop.
+        result = np.geomspace(Quantity(1.0, u.m), Quantity(1000.0, u.cm), 2)
+
+        assert type(result) is Quantity
+        assert result.unit is u.cm
+        assert_allclose(result.value, [100.0, 1000.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.geomspace(Quantity(1.0, u.m), Quantity(10.0, u.s), 2)
+
+    def test_block(self):
+        a = Quantity([[1.0, 2.0]], u.m)
+        b = Quantity([[300.0, 400.0]], u.cm)
+
+        result = np.block([[a], [b]])
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [[1.0, 2.0], [3.0, 4.0]])
+
+        assert_allclose(np.block([a, b]).value, [[1.0, 2.0, 3.0, 4.0]])
+        assert_allclose(np.block(a).value, [[1.0, 2.0]])
+
+        # Scalars and arrays with fewer dimensions get dimensions added.
+        result = np.block([Quantity([1.0], u.m), Quantity(200.0, u.cm)])
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 2.0])
+
+        # As for concatenate, 0, inf and nan can have any unit.
+        assert_allclose(np.block([a, np.zeros((1, 1))]).value, [[1.0, 2.0, 0.0]])
+
+        with pytest.raises(u.UnitConversionError):
+            np.block([a, Quantity([[1.0]], u.s)])
+
+    def test_piecewise(self):
+        x = Quantity([-1.0, 0.5, 2.0], u.m)
+        condlist = [x < Quantity(0.0, u.m), x >= Quantity(0.0, u.m)]
+
+        # Results are converted to the unit of the first.
+        result = np.piecewise(x, condlist, [lambda v: -v, lambda v: v.to(u.cm)])
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 0.5, 2.0])
+
+        result = np.piecewise(x, condlist[:1], [Quantity(0.0, u.m), lambda v: v])
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.0, 0.5, 2.0])
+
+        with pytest.raises(u.UnitConversionError):
+            np.piecewise(x, condlist, [lambda v: v.to(u.s), lambda v: v])
+
+        # Conditions cannot have a unit.
+        with pytest.raises(TypeError, match="no implementation found"):
+            np.piecewise(x, [Quantity([1.0, 0.0, 1.0], u.m)], [lambda v: v])
+
+    def test_apply_over_axes(self):
+        a = Quantity([[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]], u.m)
+
+        result = np.apply_over_axes(np.sum, a, [0, 1])
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+        assert_allclose(result.value, [[15.0]])
+
+        result = np.apply_over_axes(np.mean, a, 1)
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [[1.0], [4.0]])
+
     def test_histogram(self):
         a = Quantity([1.0, 2.0, 2.5, 4.0], u.m)
 
@@ -2417,7 +2601,7 @@ class TestFunctions:
         a = Quantity([1.0, 2.0], u.m)
 
         with pytest.raises(TypeError, match="no implementation found"):
-            np.piecewise(a, [a > 1.5 * u.m], [0.0, 1.0])
+            np.cov(a)
 
         # The sign and log of the determinant cannot be given a unit.
         with pytest.raises(TypeError, match="no implementation found"):

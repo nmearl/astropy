@@ -666,6 +666,12 @@ FUNCTIONS = {
             np.isclose,
             np.allclose,
             np.count_nonzero,
+            np.interp,
+            np.gradient,
+            np.sinc,
+            np.diag,
+            np.argpartition,
+            np.geomspace,
         )
     },
 }
@@ -679,6 +685,10 @@ DISPATCHED = {
         for function in (
             np.array_equal,
             np.array_equiv,
+            np.unwrap,
+            np.block,
+            np.piecewise,
+            np.apply_over_axes,
         )
     },
 }
