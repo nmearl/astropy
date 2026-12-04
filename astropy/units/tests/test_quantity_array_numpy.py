@@ -3134,6 +3134,19 @@ class TestMethodArguments:
         assert out.unit is u.m
         assert_allclose(out.value, [1.0, 2.0, 3.0])
 
+    def test_table_insert_row(self):
+        from astropy.table import QTable
+
+        t = QTable({"a": Quantity([1.0, 2.0], u.m), "b": [1, 2]})
+
+        t.insert_row(1, [Quantity(50.0, u.cm), 5])
+
+        assert type(t["a"]) is Quantity
+        assert t["a"].unit is u.m
+        assert_allclose(t["a"].value, [1.0, 0.5, 2.0])
+        assert t["a"].info.name == "a"
+        assert list(t["b"]) == [1, 5, 2]
+
     def test_take_mode(self):
         a = Quantity([1.0, 2.0, 3.0], u.m)
         a.info.name = "x"
