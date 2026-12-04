@@ -887,6 +887,54 @@ class TestMethods:
         assert result.info.name == "x"
         assert_quantity(q(xp, [1.0, 2.0], u.m).real, [1.0, 2.0], u.m, xp)
 
+    def test_insert(self, xp):
+        a = q(xp, [[0.0, 1.0], [2.0, 3.0]], u.m)
+        a.info.name = "x"
+
+        # The values are converted to the unit of the quantity.
+        result = a.insert(1, q(xp, [10.0, 20.0], u.cm), axis=0)
+
+        assert_quantity(result, [[0.0, 1.0], [0.1, 0.2], [2.0, 3.0]], u.m, xp)
+        assert result.info.name == "x"
+        assert_quantity(
+            a.insert(1, q(xp, [10.0, 20.0], u.m), axis=1),
+            [[0.0, 10.0, 1.0], [2.0, 20.0, 3.0]],
+            u.m,
+            xp,
+        )
+        assert_quantity(
+            a.insert(2, q(xp, [7.0, 8.0], u.m), axis=0),
+            [[0.0, 1.0], [2.0, 3.0], [7.0, 8.0]],
+            u.m,
+            xp,
+        )
+
+        # As for numpy arrays, a single value is broadcast.
+        assert_quantity(
+            a.insert(1, q(xp, 5.0, u.m), axis=-1),
+            [[0.0, 5.0, 1.0], [2.0, 5.0, 3.0]],
+            u.m,
+            xp,
+        )
+
+        # As for numpy arrays, the quantity is flattened if no axis is given.
+        assert_quantity(
+            a.insert(-1, q(xp, 9.0, u.m)), [0.0, 1.0, 2.0, 9.0, 3.0], u.m, xp
+        )
+
+        with pytest.raises(IndexError, match="out of bounds"):
+            a.insert(3, q(xp, 1.0, u.m), axis=0)
+
+        with pytest.raises(IndexError, match="out of bounds"):
+            a.insert(-3, q(xp, 1.0, u.m), axis=0)
+
+        with pytest.raises(u.UnitConversionError):
+            a.insert(0, q(xp, 1.0, u.s))
+
+        # The index is a single integer. numpy.insert takes slices and lists.
+        with pytest.raises(TypeError):
+            a.insert([0, 1], q(xp, 1.0, u.m))
+
     def test_take(self, xp):
         a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
         a.info.name = "x"

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import numbers
+import operator
 
 from astropy.utils.compat.array_api import array_namespace
 
@@ -227,5 +228,47 @@ class ArrayMethodsMixin:
             axis = 0
 
         value = xp.take(value, xp.asarray(indices), axis=axis)
+
+        return self._new_like(value, propagate_info=True)
+
+    def insert(self, obj, values, axis=None):
+        """A copy of the quantity with ``values`` inserted before index ``obj`` along ``axis``.
+
+        ``values`` is converted to the unit of the quantity. If ``axis`` is not given,
+        the quantity is flattened first, as for numpy arrays. ``obj`` is a single index.
+        """
+        xp = array_namespace(self._value)
+        value = self._value
+
+        if axis is None:
+            value = xp.reshape(value, (-1,))
+            axis = 0
+        elif axis < 0:
+            axis += value.ndim
+
+        index = operator.index(obj)
+        size = value.shape[axis]
+
+        if index < 0:
+            index += size
+
+        if not 0 <= index <= size:
+            raise IndexError(
+                f"index {obj} is out of bounds for axis {axis} with size {size}"
+            )
+
+        new = xp.asarray(
+            self._to_own_unit(values), dtype=value.dtype, device=self.device
+        )
+        new = xp.reshape(new, (1,) * (value.ndim - new.ndim) + new.shape)
+        new = xp.moveaxis(new, 0, axis)
+
+        shape = value.shape[:axis] + (new.shape[axis],) + value.shape[axis + 1 :]
+
+        new = xp.broadcast_to(new, shape)
+
+        before = (slice(None),) * axis + (slice(None, index), ...)
+        after = (slice(None),) * axis + (slice(index, None), ...)
+        value = xp.concat([value[before], new, value[after]], axis=axis)
 
         return self._new_like(value, propagate_info=True)
