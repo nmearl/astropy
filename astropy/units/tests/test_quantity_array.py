@@ -231,8 +231,10 @@ def test_class_defines_only_the_standard_and_units():
     assert defined - standard == {
         "__jax_array__",
         "__quantity_subclass__",
+        "cgs",
         "decompose",
         "info",
+        "si",
         "to",
         "to_value",
         "unit",
@@ -492,6 +494,18 @@ class TestConversion:
         result = a.decompose()
 
         assert_quantity(result, [1e6, 2e6], u.m / u.s, xp)
+
+    def test_si_cgs(self, xp):
+        a = q(xp, [3.0, 6.0], u.km / u.h)
+        a.info.name = "x"
+
+        result = a.si
+
+        assert_quantity(result, [3.0 / 3.6, 6.0 / 3.6], u.m / u.s, xp)
+        assert result.info.name == "x"
+        assert_quantity(a.cgs, [300.0 / 3.6, 600.0 / 3.6], u.cm / u.s, xp)
+        assert_quantity(q(xp, 5.0, u.km).cgs, 500000.0, u.cm, xp)
+        assert_quantity(q(xp, 2.0, u.J).cgs, 2e7, u.erg, xp)
 
     def test_python_scalars(self):
         assert float(Quantity(3.0, u.m / u.cm)) == 300.0

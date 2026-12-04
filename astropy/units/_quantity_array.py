@@ -534,15 +534,8 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
         return self.to(unit, copy=False)
 
-    def decompose(self, bases=()):
-        """Return a quantity in terms of irreducible units.
-
-        Parameters
-        ----------
-        bases : sequence of `~astropy.units.UnitBase`, optional
-            The bases to decompose into; by default, the irreducible units.
-        """
-        unit = self._unit.decompose(bases=bases)
+    def _scale_to_value(self, unit):
+        """This quantity in ``unit``, with the scale of ``unit`` moved into the value."""
         value = self._value
 
         if unit.scale != 1.0:
@@ -551,6 +544,26 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         unit = CompositeUnit(1, unit.bases, unit.powers, _error_check=False)
 
         return self._new_like(value, unit, propagate_info=True)
+
+    def decompose(self, bases=()):
+        """Return a quantity in terms of irreducible units.
+
+        Parameters
+        ----------
+        bases : sequence of `~astropy.units.UnitBase`, optional
+            The bases to decompose into; by default, the irreducible units.
+        """
+        return self._scale_to_value(self._unit.decompose(bases=bases))
+
+    @property
+    def si(self):
+        """The quantity in SI units, with the scale of the unit in the value."""
+        return self._scale_to_value(self._unit.si)
+
+    @property
+    def cgs(self):
+        """The quantity in CGS units, with the scale of the unit in the value."""
+        return self._scale_to_value(self._unit.cgs)
 
     @property
     def _unitstr(self):
