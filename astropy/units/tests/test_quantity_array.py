@@ -127,6 +127,26 @@ class TestConstruction:
         assert type(result.value) is np.ndarray
         assert_array_equal(result.value, [1000.0, 2000.0])
 
+    def test_list_of_legacy_quantities(self):
+        # The elements are converted to the unit of the first one.
+        result = Quantity([1.0 * u.m, 2.0 * u.cm])
+
+        assert result.unit is u.m
+        assert_array_equal(result.value, [1.0, 0.02])
+
+        result = Quantity((1.0 * u.m, 2.0 * u.cm), u.km)
+
+        assert result.unit is u.km
+        assert_allclose(result.value, [0.001, 0.00002])
+
+        result = Quantity([[1.0, 2.0] * u.m, [3.0, 4.0] * u.cm])
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [[1.0, 2.0], [0.03, 0.04]])
+
+        with pytest.raises(u.UnitConversionError):
+            Quantity([1.0 * u.m, 2.0 * u.s])
+
     def test_copy(self):
         value = np.array([1.0, 2.0])
 
@@ -145,6 +165,15 @@ class TestConstruction:
 
         with pytest.raises(NotImplementedError):
             Quantity(u.Dex(1.0, u.dex(u.cm / u.s**2)))
+
+    def test_list_of_quantities(self, xp):
+        result = Quantity([q(xp, 1.0, u.m), q(xp, 2.0, u.cm)])
+
+        assert_quantity(result, [1.0, 0.02], u.m, xp)
+
+        result = Quantity([q(xp, [1.0, 2.0], u.m), q(xp, [3.0, 4.0], u.cm)], u.cm)
+
+        assert_quantity(result, [[100.0, 200.0], [3.0, 4.0]], u.cm, xp)
 
     def test_array_backends(self, xp):
         value = xp.asarray([1, 2])
@@ -333,6 +362,16 @@ class TestSetitem:
             a[0] = q(xp, 500.0, u.m)
 
             assert_quantity(a, [0.5, 2.0], u.km, xp)
+
+    def test_list_of_quantities(self, xp):
+        if xp.__name__ == "jax.numpy":
+            pytest.skip("JAX arrays are immutable.")
+
+        a = q(xp, [5.0, 6.0, 7.0], u.m)
+
+        a[0:2] = [q(xp, 1.0, u.m), q(xp, 2.0, u.cm)]
+
+        assert_quantity(a, [1.0, 0.02, 7.0], u.m, xp)
 
     def test_augmented_assignment_rebinds(self):
         a = Quantity([1.0, 2.0], u.km)
@@ -944,6 +983,13 @@ class TestMethods:
 
         with pytest.raises(u.UnitConversionError):
             a.insert(0, q(xp, 1.0, u.s))
+
+        assert_quantity(
+            a.insert(1, [q(xp, 5.0, u.m), q(xp, 6.0, u.m)], axis=1),
+            [[0.0, 5.0, 1.0], [2.0, 6.0, 3.0]],
+            u.m,
+            xp,
+        )
 
         # The index is a single integer. numpy.insert takes slices and lists.
         with pytest.raises(TypeError):

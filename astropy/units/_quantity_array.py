@@ -46,6 +46,9 @@ def _as_unit(unit):
 
 def _to_unit(value, unit):
     """The value of ``value`` in ``unit``, for storing in a quantity with that unit."""
+    if _is_quantity_list(value):
+        value = Quantity(value)
+
     value, value_unit = _namespace.split(value)
 
     try:
@@ -68,6 +71,15 @@ def _to_unit(value, unit):
         conv = None
 
     return _namespace.apply_converter(value, conv)
+
+
+def _is_quantity_list(value):
+    """Whether ``value`` is a non-empty list or tuple of quantities."""
+    return (
+        isinstance(value, (list, tuple))
+        and len(value) > 0
+        and all(isinstance(v, (Quantity, _LegacyQuantity)) for v in value)
+    )
 
 
 def _is_operand(x):
@@ -132,6 +144,11 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
     __hash__ = None
 
     def __init__(self, value, unit=None, dtype=np._NoValue, copy=True, *, device=None):
+        if _is_quantity_list(value):
+            elements = [Quantity(v, dtype=None, copy=None) for v in value]
+            value = elements[0].__array_namespace__().stack(elements)
+            copy = None
+
         if isinstance(value, Quantity):
             if unit is not None:
                 value = value.to(unit, copy=False)
