@@ -3173,6 +3173,12 @@ class TestMethodArguments:
         assert out.unit == u.dimensionless_unscaled
         assert_allclose(out.value, [0.02, 0.0006])
 
+        out = Quantity(np.zeros(()), u.s)
+
+        assert a.trace(out=out) is out
+        assert out.unit is u.m
+        assert_allclose(out.value, 3.0)
+
     def test_dtype(self):
         a = Quantity([1, 2, 3, 4], u.m, dtype=int)
 
