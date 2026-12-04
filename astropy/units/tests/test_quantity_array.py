@@ -975,6 +975,107 @@ class TestMethods:
         with pytest.raises(u.UnitConversionError):
             a.searchsorted(q(xp, [1.0], u.s))
 
+    def test_diagonal(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+        a.info.name = "x"
+
+        result = a.diagonal()
+
+        assert_quantity(result, [1.0, 4.0], u.m, xp)
+        assert result.info.name == "x"
+        assert_quantity(a.diagonal(offset=1), [2.0], u.m, xp)
+
+        # As for numpy arrays, the diagonal is over the first two axes by default.
+        b = q(xp, [[[1.0, 2.0], [3.0, 4.0]], [[5.0, 6.0], [7.0, 8.0]]], u.m)
+
+        assert_quantity(b.diagonal(), [[1.0, 7.0], [2.0, 8.0]], u.m, xp)
+        assert_quantity(b.diagonal(axis1=1, axis2=2), [[1.0, 4.0], [5.0, 8.0]], u.m, xp)
+
+    def test_trace(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+        a.info.name = "x"
+
+        result = a.trace()
+
+        assert_quantity(result, 5.0, u.m, xp)
+        assert result.info.name is None
+        assert_quantity(a.trace(offset=1), 2.0, u.m, xp)
+
+        b = q(xp, [[[1.0, 2.0], [3.0, 4.0]], [[5.0, 6.0], [7.0, 8.0]]], u.m)
+
+        assert_quantity(b.trace(), [8.0, 10.0], u.m, xp)
+        assert_quantity(b.trace(axis1=1, axis2=2), [5.0, 13.0], u.m, xp)
+
+    def test_diff(self, xp):
+        a = q(xp, [[1.0, 2.0, 4.0], [7.0, 11.0, 16.0]], u.m)
+
+        assert_quantity(a.diff(), [[1.0, 2.0], [4.0, 5.0]], u.m, xp)
+        assert_quantity(a.diff(2), [[1.0], [1.0]], u.m, xp)
+        assert_quantity(a.diff(axis=0), [[6.0, 9.0, 12.0]], u.m, xp)
+
+    def test_sort(self, xp):
+        a = q(xp, [[3.0, 1.0], [2.0, 4.0]], u.m)
+        a.info.name = "x"
+
+        if xp.__name__ == "jax.numpy":
+            # Sorting is in place, and JAX arrays are immutable.
+            with pytest.raises(TypeError):
+                a.sort()
+
+            return
+
+        # As for numpy arrays, the quantity is sorted in place.
+        assert a.sort() is None
+        assert_quantity(a, [[1.0, 3.0], [2.0, 4.0]], u.m, xp)
+        assert a.info.name == "x"
+
+        a.sort(axis=0, descending=True)
+
+        assert_quantity(a, [[2.0, 4.0], [1.0, 3.0]], u.m, xp)
+
+        # A view is sorted in its base.
+        b = q(xp, [3.0, 1.0, 2.0], u.m)
+        b[:2].sort()
+
+        assert_quantity(b, [1.0, 3.0, 2.0], u.m, xp)
+
+    def test_fill(self, xp):
+        a = q(xp, [1.0, 2.0], u.m)
+
+        if xp.__name__ == "jax.numpy":
+            # Filling is in place, and JAX arrays are immutable.
+            with pytest.raises(TypeError):
+                a.fill(q(xp, 5.0, u.cm))
+
+            return
+
+        # The value is converted to the unit of the quantity.
+        assert a.fill(q(xp, 5.0, u.cm)) is None
+        assert_quantity(a, [0.05, 0.05], u.m, xp)
+
+        with pytest.raises(u.UnitConversionError):
+            a.fill(q(xp, 5.0, u.s))
+
+    def test_item(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+        a.info.name = "x"
+
+        # A flat index, one index per axis, or a tuple of indices.
+        result = a.item(2)
+
+        assert_quantity(result, 3.0, u.m, xp)
+        assert result.info.name is None
+        assert_quantity(a.item(1, 0), 3.0, u.m, xp)
+        assert_quantity(a.item((1, 0)), 3.0, u.m, xp)
+        assert_quantity(a.item(-1), 4.0, u.m, xp)
+
+        # Without arguments, the quantity must have one element.
+        assert_quantity(q(xp, [[5.0]], u.m).item(), 5.0, u.m, xp)
+
+        # The error depends on the array library.
+        with pytest.raises((ValueError, TypeError)):
+            a.item()
+
     def test_reshape(self, xp):
         a = q(xp, [1.0, 2.0, 3.0, 4.0], u.m)
         a.info.name = "x"

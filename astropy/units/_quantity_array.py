@@ -343,8 +343,47 @@ class Quantity:
     def __getitem__(self, key):
         return self._new_like(self._value[key], propagate_info=True)
 
+    def item(self, *args):
+        """One element of the quantity, as a scalar quantity.
+
+        The element can be given as a flat index, as one index per axis, or as
+        a tuple of indices. Without arguments, the quantity must have exactly
+        one element.
+        """
+        if len(args) == 1 and isinstance(args[0], tuple):
+            (args,) = args
+
+        xp = array_namespace(self._value)
+
+        if len(args) == 0:
+            value = xp.reshape(self._value, ())
+        elif len(args) == 1:
+            value = xp.reshape(self._value, (-1,))[args[0]]
+        else:
+            value = self._value[args]
+
+        return self._new_like(value)
+
     def __setitem__(self, key, value):
         self._value[key] = self._to_own_unit(value)
+
+    def sort(self, axis=-1, *, descending=False, stable=True):
+        """Sort the quantity along ``axis``, in place.
+
+        Like item assignment, this needs an array library whose arrays can be
+        changed.
+        """
+        self[...] = self.__array_namespace__().sort(
+            self, axis=axis, descending=descending, stable=stable
+        )
+
+    def fill(self, value):
+        """Set every element to ``value``, in place.
+
+        ``value`` is converted to the unit of the quantity. Like item assignment,
+        this needs an array library whose arrays can be changed.
+        """
+        self[...] = value
 
     def _to_own_unit(self, value, check_precision=True, *, unit=None):
         """Convert ``value`` to the unit of the quantity (or ``unit``), for storing.
@@ -677,6 +716,28 @@ class Quantity:
 
         return self._new_like(value, propagate_info=True)
 
+    def diagonal(self, offset=0, axis1=0, axis2=1):
+        """The diagonal over ``axis1`` and ``axis2``, with the same unit."""
+        xp = array_namespace(self._value)
+        value = xp.moveaxis(self._value, (axis1, axis2), (-2, -1))
+        value = xp.linalg.diagonal(value, offset=offset)
+
+        return self._new_like(value, propagate_info=True)
+
+    def trace(self, offset=0, axis1=0, axis2=1, dtype=None, out=None):
+        """The sum along the diagonal over ``axis1`` and ``axis2``, with the same unit.
+
+        ``out`` is passed on to `numpy.trace`, so it needs a numpy array.
+        """
+        if numpy_only := _given(out=out):
+            return np.trace(self, offset, axis1, axis2, dtype=dtype, **numpy_only)
+
+        xp = array_namespace(self._value)
+        value = xp.moveaxis(self._value, (axis1, axis2), (-2, -1))
+        value = xp.linalg.trace(value, offset=offset, dtype=dtype)
+
+        return self._new_like(value)
+
     def squeeze(self, axis=None):
         """A quantity with axes of length one removed.
 
@@ -790,7 +851,7 @@ class Quantity:
     ):
         """The product of the elements, with the unit to the power of their number.
 
-        ``out``, ``initial`` and ``where`` are as for `numpy.prod`, and need a quantity with a
+        ``out``, ``initial``, and ``where`` are as for `numpy.prod`, and need a quantity with a
         numpy array as value.
         """
         if numpy_only := _given(out=out, initial=initial, where=where):
@@ -805,7 +866,7 @@ class Quantity:
     def max(self, axis=None, *, keepdims=False, out=None, initial=None, where=None):
         """The maximum of the elements, with the same unit.
 
-        ``out``, ``initial`` and ``where`` are as for `numpy.max`, and need a quantity with a
+        ``out``, ``initial``, and ``where`` are as for `numpy.max`, and need a quantity with a
         numpy array as value.
         """
         if numpy_only := _given(out=out, initial=initial, where=where):
@@ -816,7 +877,7 @@ class Quantity:
     def min(self, axis=None, *, keepdims=False, out=None, initial=None, where=None):
         """The minimum of the elements, with the same unit.
 
-        ``out``, ``initial`` and ``where`` are as for `numpy.min`, and need a quantity with a
+        ``out``, ``initial``, and ``where`` are as for `numpy.min`, and need a quantity with a
         numpy array as value.
         """
         if numpy_only := _given(out=out, initial=initial, where=where):
@@ -898,6 +959,10 @@ class Quantity:
             return np.round(self, decimals, out=out)
 
         return self.__array_namespace__().round(self)
+
+    def diff(self, n=1, axis=-1):
+        """The ``n``-th differences along ``axis``, with the same unit."""
+        return self.__array_namespace__().diff(self, n=n, axis=axis)
 
     def cumsum(self, axis=None, *, dtype=None, out=None):
         """The cumulative sum of the elements, with the same unit.
