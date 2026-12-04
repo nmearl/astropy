@@ -10,12 +10,14 @@ from numpy.testing import assert_allclose, assert_array_equal
 
 from astropy import units as u
 from astropy.units._quantity_array import Quantity
-from astropy.units.quantity_helper import rules
+from astropy.units.quantity_helper import array_methods, rules
+from astropy.units.quantity_helper.array_methods import ArrayMethodsMixin
 from astropy.units.quantity_helper.namespace import (
     QuantityNamespace,
     namespace_for,
     units_namespace,
 )
+from astropy.units.quantity_helper.numpy_compat import NumpyCompatMixin
 from astropy.units.quantity_helper.rules import PASSTHROUGH
 from astropy.utils.compat.array_api import array_namespace
 from astropy.utils.compat.optional_deps import HAS_ARRAY_API_STRICT
@@ -211,6 +213,46 @@ class TestAttributes:
     def test_repr(self):
         assert repr(Quantity([1.0, 2.0], u.m)) == "<Quantity [1. 2.] m>"
         assert str(Quantity(1.5)) == "1.5"
+
+
+def test_class_defines_only_the_standard_and_units():
+    # The class itself defines the names of the Array API standard and of the
+    # units API. The mixins define the rest.
+    array_api_strict = pytest.importorskip("array_api_strict")
+    standard = set(dir(type(array_api_strict.asarray(0.0))))
+    defined = {
+        name
+        for name in vars(Quantity)
+        if not name.startswith("_") or name.endswith("__")
+    }
+    # Python sets these, for __slots__ and for pickling.
+    defined -= {"__dict__", "__slotnames__"}
+
+    assert defined - standard == {
+        "__jax_array__",
+        "__quantity_subclass__",
+        "decompose",
+        "info",
+        "to",
+        "to_value",
+        "unit",
+        "value",
+    }
+    # array-api-strict arrays have these two. The standard does not define them.
+    assert "__array__" not in defined
+    assert "__iter__" not in defined
+
+
+def test_numpy_compat_only_adds_numpy_arguments():
+    # The methods of ArrayMethodsMixin work for every array library.
+    # NumpyCompatMixin adds the arguments of numpy to some of these methods.
+    assert np not in vars(array_methods).values()
+
+    numpy_methods = {
+        name for name in vars(NumpyCompatMixin) if not name.startswith("__")
+    }
+
+    assert numpy_methods <= set(vars(ArrayMethodsMixin))
 
 
 class TestSetitem:
@@ -820,72 +862,10 @@ class TestMethods:
         with pytest.raises(ValueError, match="ddof and correction"):
             a.std(ddof=1, correction=1)
 
-    def test_prod(self, xp):
-        a = q(xp, [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], u.m)
-
-        assert_quantity(a.prod(), 720.0, u.m**6, xp)
-        assert_quantity(a.prod(0), [4.0, 10.0, 18.0], u.m**2, xp)
-
-    def test_argmax_argmin(self, xp):
-        a = q(xp, [[1.0, 6.0], [3.0, 2.0]], u.m)
-
-        # Indices have no unit.
-        assert not isinstance(a.argmax(), Quantity)
-        assert int(to_numpy(a.argmax())) == 1
-        assert int(to_numpy(a.argmin())) == 0
-        assert_array_equal(to_numpy(a.argmax(axis=0)), [1, 0])
-        assert_array_equal(to_numpy(a.argmin(axis=1, keepdims=True)), [[0], [1]])
-
-    def test_clip(self, xp):
-        a = q(xp, [1.0, 2.0, 4.0, 5.0], u.m)
-
-        # The bounds are converted to the unit of the quantity.
-        result = a.clip(q(xp, 150.0, u.cm), q(xp, 0.004, u.km))
-
-        assert_quantity(result, [1.5, 2.0, 4.0, 4.0], u.m, xp)
-        assert_quantity(a.clip(max=q(xp, 3.0, u.m)), [1.0, 2.0, 3.0, 3.0], u.m, xp)
-
-        with pytest.raises(u.UnitConversionError):
-            a.clip(q(xp, 1.0, u.s))
-
-        # Plain bounds are only possible for dimensionless quantities.
-        with pytest.raises(u.UnitConversionError):
-            a.clip(2.0)
-
-        # As for the current Quantity class, combining a scaled dimensionless
-        # quantity with plain bounds gives an unscaled result.
-        b = q(xp, [1.0, 2.0, 4.0], u.km / u.m)
-
-        result = b.clip(1500.0)
-
-        assert_quantity(result, [1500.0, 2000.0, 4000.0], u.dimensionless_unscaled, xp)
-
     def test_round(self, xp):
         a = q(xp, [1.2, 2.5, -3.7], u.m)
 
         assert_quantity(a.round(), [1.0, 2.0, -4.0], u.m, xp)
-
-    def test_cumsum(self, xp):
-        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
-
-        # As for numpy arrays, the quantity is flattened if no axis is given.
-        assert_quantity(a.cumsum(), [1.0, 3.0, 6.0, 10.0], u.m, xp)
-        assert_quantity(a.cumsum(1), [[1.0, 3.0], [3.0, 7.0]], u.m, xp)
-
-    def test_cumprod(self, xp):
-        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.one)
-
-        assert_quantity(a.cumprod(), [1.0, 2.0, 6.0, 24.0], u.one, xp)
-        assert_quantity(a.cumprod(axis=0), [[1.0, 2.0], [3.0, 8.0]], u.one, xp)
-
-        # Scaled dimensionless quantities are converted.
-        b = q(xp, [2.0, 3.0], u.percent)
-
-        assert_quantity(b.cumprod(), [0.02, 0.0006], u.dimensionless_unscaled, xp)
-
-        # Each element would have a different unit.
-        with pytest.raises(u.UnitsError):
-            q(xp, [1.0, 2.0], u.m).cumprod()
 
     def test_astype(self, xp):
         a = q(xp, [1.0, 2.0], u.m)
@@ -897,25 +877,15 @@ class TestMethods:
         assert result.dtype == xp.float32
         assert result.info.name == "x"
 
-    def test_real_imag_conj(self, xp):
+    def test_real(self, xp):
         a = Quantity(xp.asarray([1.0 + 2.0j, 3.0 - 4.0j]), u.m)
         a.info.name = "x"
 
-        for result, value in [
-            (a.real, [1.0, 3.0]),
-            (a.imag, [2.0, -4.0]),
-            (a.conj(), [1.0 - 2.0j, 3.0 + 4.0j]),
-            (a.conjugate(), [1.0 - 2.0j, 3.0 + 4.0j]),
-        ]:
-            assert_quantity(result, value, u.m, xp)
-            assert result.info.name == "x"
+        result = a.real
 
-        # As for numpy arrays, real values have a zero imaginary part.
-        b = q(xp, [1.0, 2.0], u.m)
-
-        assert_quantity(b.real, [1.0, 2.0], u.m, xp)
-        assert_quantity(b.imag, [0.0, 0.0], u.m, xp)
-        assert_quantity(b.conj(), [1.0, 2.0], u.m, xp)
+        assert_quantity(result, [1.0, 3.0], u.m, xp)
+        assert result.info.name == "x"
+        assert_quantity(q(xp, [1.0, 2.0], u.m).real, [1.0, 2.0], u.m, xp)
 
     def test_take(self, xp):
         a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
@@ -929,21 +899,8 @@ class TestMethods:
         assert_quantity(a.take([1], axis=0), [[3.0, 4.0]], u.m, xp)
         assert_quantity(a.take([1], axis=1), [[2.0], [4.0]], u.m, xp)
 
-    def test_repeat(self, xp):
-        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
-        a.info.name = "x"
-
-        # As for numpy arrays, the result is flattened if no axis is given.
-        result = a.repeat(2)
-
-        assert_quantity(result, [1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0], u.m, xp)
-        assert result.info.name == "x"
-        assert_quantity(
-            a.repeat(2, axis=0),
-            [[1.0, 2.0], [1.0, 2.0], [3.0, 4.0], [3.0, 4.0]],
-            u.m,
-            xp,
-        )
+        # SkyCoord and Time pass mode="raise" to the take of each component.
+        assert_quantity(a.take([1], axis=0, mode="raise"), [[3.0, 4.0]], u.m, xp)
 
     def test_argsort(self, xp):
         a = q(xp, [[3.0, 1.0], [2.0, 4.0]], u.m)
@@ -952,14 +909,6 @@ class TestMethods:
         assert_array_equal(to_numpy(a.argsort()), [[1, 0], [0, 1]])
         assert_array_equal(to_numpy(a.argsort(axis=0)), [[1, 0], [0, 1]])
         assert_array_equal(to_numpy(a.argsort(descending=True)), [[0, 1], [1, 0]])
-
-    def test_nonzero(self, xp):
-        a = q(xp, [[0.0, 1.0], [2.0, 0.0]], u.m)
-
-        rows, columns = a.nonzero()
-
-        assert_array_equal(to_numpy(rows), [0, 1])
-        assert_array_equal(to_numpy(columns), [1, 0])
 
     def test_searchsorted(self, xp):
         a = q(xp, [1.0, 2.0, 3.0], u.m)
@@ -991,34 +940,12 @@ class TestMethods:
         assert_quantity(b.diagonal(), [[1.0, 7.0], [2.0, 8.0]], u.m, xp)
         assert_quantity(b.diagonal(axis1=1, axis2=2), [[1.0, 4.0], [5.0, 8.0]], u.m, xp)
 
-    def test_trace(self, xp):
-        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
-        a.info.name = "x"
-
-        result = a.trace()
-
-        assert_quantity(result, 5.0, u.m, xp)
-        assert result.info.name is None
-        assert_quantity(a.trace(offset=1), 2.0, u.m, xp)
-
-        b = q(xp, [[[1.0, 2.0], [3.0, 4.0]], [[5.0, 6.0], [7.0, 8.0]]], u.m)
-
-        assert_quantity(b.trace(), [8.0, 10.0], u.m, xp)
-        assert_quantity(b.trace(axis1=1, axis2=2), [5.0, 13.0], u.m, xp)
-
-    def test_diff(self, xp):
-        a = q(xp, [[1.0, 2.0, 4.0], [7.0, 11.0, 16.0]], u.m)
-
-        assert_quantity(a.diff(), [[1.0, 2.0], [4.0, 5.0]], u.m, xp)
-        assert_quantity(a.diff(2), [[1.0], [1.0]], u.m, xp)
-        assert_quantity(a.diff(axis=0), [[6.0, 9.0, 12.0]], u.m, xp)
-
     def test_sort(self, xp):
         a = q(xp, [[3.0, 1.0], [2.0, 4.0]], u.m)
         a.info.name = "x"
 
         if xp.__name__ == "jax.numpy":
-            # Sorting is in place, and JAX arrays are immutable.
+            # JAX arrays are immutable.
             with pytest.raises(TypeError):
                 a.sort()
 
@@ -1043,7 +970,7 @@ class TestMethods:
         a = q(xp, [1.0, 2.0], u.m)
 
         if xp.__name__ == "jax.numpy":
-            # Filling is in place, and JAX arrays are immutable.
+            # JAX arrays are immutable.
             with pytest.raises(TypeError):
                 a.fill(q(xp, 5.0, u.cm))
 

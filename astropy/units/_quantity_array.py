@@ -17,6 +17,7 @@ from astropy.units.core import (
 from astropy.units.errors import UnitConversionError, UnitsError
 from astropy.units.quantity import Quantity as _LegacyQuantity
 from astropy.units.quantity import QuantityInfo, _upcast_int_to_float
+from astropy.units.quantity_helper import array_methods as _array_methods
 from astropy.units.quantity_helper import namespace as _namespace
 from astropy.units.quantity_helper import numpy_compat as _numpy_compat
 from astropy.units.quantity_helper.converters import can_have_arbitrary_unit
@@ -41,11 +42,6 @@ def _as_unit(unit):
         )
 
     return unit
-
-
-def _given(**kwargs):
-    """The keyword arguments that are not None."""
-    return {name: value for name, value in kwargs.items() if value is not None}
 
 
 def _to_unit(value, unit):
@@ -98,7 +94,7 @@ def _binary_op(op_name, name, reflected=False):
     return op
 
 
-class Quantity:
+class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin):
     """An array with a unit, for any array that follows the Array API standard.
 
     Parameters
@@ -125,10 +121,6 @@ class Quantity:
     Whether the value can be changed in place (e.g. ``q[0] = 1 * u.m``)
     depends on the array library. Augmented assignments like ``q *= u.s`` give
     a new quantity.
-
-    Numpy functions work on quantities only when numpy finds them among the
-    arguments. For `numpy.lexsort`, numpy looks inside a tuple of keys but
-    not a list, so the keys should be given as a tuple.
     """
 
     # A __dict__ for info and attributes of subclasses, and __weakref__ for info.
@@ -268,12 +260,6 @@ class Quantity:
     def __array_namespace__(self, *, api_version=None):
         return _namespace.namespace_for(self._value, api_version)
 
-    def __array_ufunc__(self, function, method, *inputs, **kwargs):
-        return _numpy_compat.array_ufunc(function, method, *inputs, **kwargs)
-
-    def __array_function__(self, function, types, args, kwargs):
-        return _numpy_compat.array_function(self, function, types, args, kwargs)
-
     def __jax_array__(self):
         # Quantities cannot be converted to JAX arrays, see open issue.
         # Returns the quantity itself to make JAX operators defer to it;
@@ -321,69 +307,11 @@ class Quantity:
     def mT(self):
         return self.__array_namespace__().matrix_transpose(self)
 
-    @property
-    def real(self):
-        """The real part, with the same unit."""
-        value = array_namespace(self._value).real(self._value)
-
-        return self._new_like(value, propagate_info=True)
-
-    @property
-    def imag(self):
-        """The imaginary part, with the same unit; zero for real values."""
-        xp = array_namespace(self._value)
-
-        if xp.isdtype(self.dtype, "complex floating"):
-            value = xp.imag(self._value)
-        else:
-            value = xp.zeros_like(self._value)
-
-        return self._new_like(value, propagate_info=True)
-
     def __getitem__(self, key):
         return self._new_like(self._value[key], propagate_info=True)
 
-    def item(self, *args):
-        """One element of the quantity, as a scalar quantity.
-
-        The element can be given as a flat index, as one index per axis, or as
-        a tuple of indices. Without arguments, the quantity must have exactly
-        one element.
-        """
-        if len(args) == 1 and isinstance(args[0], tuple):
-            (args,) = args
-
-        xp = array_namespace(self._value)
-
-        if len(args) == 0:
-            value = xp.reshape(self._value, ())
-        elif len(args) == 1:
-            value = xp.reshape(self._value, (-1,))[args[0]]
-        else:
-            value = self._value[args]
-
-        return self._new_like(value)
-
     def __setitem__(self, key, value):
         self._value[key] = self._to_own_unit(value)
-
-    def sort(self, axis=-1, *, descending=False, stable=True):
-        """Sort the quantity along ``axis``, in place.
-
-        Like item assignment, this needs an array library whose arrays can be
-        changed.
-        """
-        self[...] = self.__array_namespace__().sort(
-            self, axis=axis, descending=descending, stable=stable
-        )
-
-    def fill(self, value):
-        """Set every element to ``value``, in place.
-
-        ``value`` is converted to the unit of the quantity. Like item assignment,
-        this needs an array library whose arrays can be changed.
-        """
-        self[...] = value
 
     def _to_own_unit(self, value, check_precision=True, *, unit=None):
         """Convert ``value`` to the unit of the quantity (or ``unit``), for storing.
@@ -414,20 +342,6 @@ class Quantity:
                 )
 
         return value
-
-    def __len__(self):
-        if self.ndim == 0:
-            raise TypeError(
-                f"'{type(self).__name__}' object with a scalar value has no len()"
-            )
-        return self.shape[0]
-
-    def __iter__(self):
-        if self.ndim == 0:
-            raise TypeError(
-                f"'{type(self).__name__}' object with a scalar value is not iterable"
-            )
-        return (self[i] for i in range(self.shape[0]))
 
     __add__ = _binary_op("__add__", "add")
     __radd__ = _binary_op("__radd__", "add", reflected=True)
@@ -545,31 +459,6 @@ class Quantity:
             "only integer dimensionless scalar quantities can be converted to an index"
         )
 
-    def __array__(self, dtype=None, copy=None):
-        # Only for units that are dimensionless without any equivalencies.
-        try:
-            value = self._to_value(dimensionless_unscaled, None)
-        except UnitsError:
-            raise TypeError(
-                f"a quantity with unit '{self._unit}' cannot be converted to a "
-                "numpy array, since that would drop the unit; use "
-                "q.to_value(unit) to get the value in a given unit."
-            ) from None
-
-        return np.asarray(value, dtype=dtype, copy=copy)
-
-    def copy(self):
-        """A copy of the quantity."""
-        value = array_namespace(self._value).asarray(self._value, copy=True)
-
-        return self._new_like(value, propagate_info=True)
-
-    def astype(self, dtype, *, copy=True):
-        """A copy of the quantity with values of type ``dtype``, with the same unit."""
-        value = array_namespace(self._value).astype(self._value, dtype, copy=copy)
-
-        return self._new_like(value, propagate_info=True)
-
     def to(self, unit, equivalencies=[], copy=True):
         """Return a new quantity converted to ``unit``.
 
@@ -662,373 +551,6 @@ class Quantity:
         unit = CompositeUnit(1, unit.bases, unit.powers, _error_check=False)
 
         return self._new_like(value, unit, propagate_info=True)
-
-    def reshape(self, *shape, **kwargs):
-        """A quantity with the same data in a new shape.
-
-        The shape can be given as a tuple or as separate integers. Other arguments
-        (e.g. ``copy``, or ``order`` for array libraries that support it) are passed
-        on to the ``reshape`` function of the array library.
-        """
-        if len(shape) == 1 and not isinstance(shape[0], numbers.Integral):
-            (shape,) = shape
-
-        value = array_namespace(self._value).reshape(self._value, shape, **kwargs)
-
-        return self._new_like(value, propagate_info=True)
-
-    def ravel(self):
-        """A one-dimensional quantity with the same data.
-
-        This uses ``reshape``, since ``ravel`` is not part of the Array API standard.
-        """
-        value = array_namespace(self._value).reshape(self._value, (-1,))
-
-        return self._new_like(value, propagate_info=True)
-
-    def flatten(self):
-        """A one-dimensional copy of the quantity."""
-        value = array_namespace(self._value).reshape(self._value, (-1,), copy=True)
-
-        return self._new_like(value, propagate_info=True)
-
-    def transpose(self, *axes):
-        """Reverse or permute the axes of the quantity.
-
-        The axes can be given as a tuple or as separate integers.
-        """
-        if len(axes) == 1 and not isinstance(axes[0], numbers.Integral):
-            (axes,) = axes
-
-        if not axes:
-            axes = tuple(reversed(range(self.ndim)))
-
-        value = array_namespace(self._value).permute_dims(self._value, axes)
-
-        return self._new_like(value, propagate_info=True)
-
-    def swapaxes(self, axis1, axis2):
-        """A quantity with two axes interchanged."""
-        axes = list(range(self.ndim))
-        axes[axis1], axes[axis2] = axes[axis2], axes[axis1]
-
-        value = array_namespace(self._value).permute_dims(self._value, tuple(axes))
-
-        return self._new_like(value, propagate_info=True)
-
-    def diagonal(self, offset=0, axis1=0, axis2=1):
-        """The diagonal over ``axis1`` and ``axis2``, with the same unit."""
-        xp = array_namespace(self._value)
-        value = xp.moveaxis(self._value, (axis1, axis2), (-2, -1))
-        value = xp.linalg.diagonal(value, offset=offset)
-
-        return self._new_like(value, propagate_info=True)
-
-    def trace(self, offset=0, axis1=0, axis2=1, dtype=None, out=None):
-        """The sum along the diagonal over ``axis1`` and ``axis2``, with the same unit.
-
-        ``out`` is passed on to `numpy.trace`, so it needs a numpy array.
-        """
-        if numpy_only := _given(out=out):
-            return np.trace(self, offset, axis1, axis2, dtype=dtype, **numpy_only)
-
-        xp = array_namespace(self._value)
-        value = xp.moveaxis(self._value, (axis1, axis2), (-2, -1))
-        value = xp.linalg.trace(value, offset=offset, dtype=dtype)
-
-        return self._new_like(value)
-
-    def squeeze(self, axis=None):
-        """A quantity with axes of length one removed.
-
-        If ``axis`` is not given, all such axes are removed.
-        """
-        if axis is None:
-            axis = tuple(i for i, n in enumerate(self.shape) if n == 1)
-
-        value = array_namespace(self._value).squeeze(self._value, axis=axis)
-
-        return self._new_like(value, propagate_info=True)
-
-    def sum(
-        self,
-        axis=None,
-        *,
-        dtype=None,
-        keepdims=False,
-        out=None,
-        initial=None,
-        where=None,
-    ):
-        """The sum of the elements, with the same unit.
-
-        Arguments are those of `sum` in the Array API standard. ``out``,
-        ``initial`` and ``where`` are as for `numpy.sum`, and need a quantity
-        with a numpy array as value.
-        """
-        if numpy_only := _given(out=out, initial=initial, where=where):
-            return np.sum(self, axis=axis, dtype=dtype, keepdims=keepdims, **numpy_only)
-
-        return self.__array_namespace__().sum(
-            self, axis=axis, dtype=dtype, keepdims=keepdims
-        )
-
-    def std(
-        self,
-        axis=None,
-        *,
-        correction=0,
-        dtype=None,
-        keepdims=False,
-        ddof=None,
-        out=None,
-        where=None,
-        mean=None,
-    ):
-        """The standard deviation of the elements, with the same unit.
-
-        ``ddof`` is numpy's name for ``correction``, and works for any array
-        library. ``dtype``, ``out``, ``where`` and ``mean`` are as for
-        `numpy.std`, and need a quantity with a numpy array as value.
-        """
-        if ddof is not None:
-            if correction:
-                raise ValueError("ddof and correction cannot both be given")
-
-            correction = ddof
-
-        if numpy_only := _given(dtype=dtype, out=out, where=where, mean=mean):
-            return np.std(
-                self, axis=axis, correction=correction, keepdims=keepdims, **numpy_only
-            )
-
-        return self.__array_namespace__().std(
-            self, axis=axis, correction=correction, keepdims=keepdims
-        )
-
-    def var(
-        self,
-        axis=None,
-        *,
-        correction=0,
-        dtype=None,
-        keepdims=False,
-        ddof=None,
-        out=None,
-        where=None,
-        mean=None,
-    ):
-        """The variance of the elements, with the unit squared.
-
-        ``ddof`` is numpy's name for ``correction``, and works for any array
-        library. ``dtype``, ``out``, ``where`` and ``mean`` are as for
-        `numpy.var`, and need a quantity with a numpy array as value.
-        """
-        if ddof is not None:
-            if correction:
-                raise ValueError("ddof and correction cannot both be given")
-
-            correction = ddof
-
-        if numpy_only := _given(dtype=dtype, out=out, where=where, mean=mean):
-            return np.var(
-                self, axis=axis, correction=correction, keepdims=keepdims, **numpy_only
-            )
-
-        return self.__array_namespace__().var(
-            self, axis=axis, correction=correction, keepdims=keepdims
-        )
-
-    def prod(
-        self,
-        axis=None,
-        *,
-        dtype=None,
-        keepdims=False,
-        out=None,
-        initial=None,
-        where=None,
-    ):
-        """The product of the elements, with the unit to the power of their number.
-
-        ``out``, ``initial``, and ``where`` are as for `numpy.prod`, and need a quantity with a
-        numpy array as value.
-        """
-        if numpy_only := _given(out=out, initial=initial, where=where):
-            return np.prod(
-                self, axis=axis, dtype=dtype, keepdims=keepdims, **numpy_only
-            )
-
-        return self.__array_namespace__().prod(
-            self, axis=axis, dtype=dtype, keepdims=keepdims
-        )
-
-    def max(self, axis=None, *, keepdims=False, out=None, initial=None, where=None):
-        """The maximum of the elements, with the same unit.
-
-        ``out``, ``initial``, and ``where`` are as for `numpy.max`, and need a quantity with a
-        numpy array as value.
-        """
-        if numpy_only := _given(out=out, initial=initial, where=where):
-            return np.max(self, axis=axis, keepdims=keepdims, **numpy_only)
-
-        return self.__array_namespace__().max(self, axis=axis, keepdims=keepdims)
-
-    def min(self, axis=None, *, keepdims=False, out=None, initial=None, where=None):
-        """The minimum of the elements, with the same unit.
-
-        ``out``, ``initial``, and ``where`` are as for `numpy.min`, and need a quantity with a
-        numpy array as value.
-        """
-        if numpy_only := _given(out=out, initial=initial, where=where):
-            return np.min(self, axis=axis, keepdims=keepdims, **numpy_only)
-
-        return self.__array_namespace__().min(self, axis=axis, keepdims=keepdims)
-
-    def argmax(self, axis=None, *, keepdims=False, out=None):
-        """The index of the largest element, as a plain array.
-
-        ``out`` is as for `numpy.argmax`, and needs a quantity with a numpy
-        array as value.
-        """
-        if numpy_only := _given(out=out):
-            return np.argmax(self, axis=axis, keepdims=keepdims, **numpy_only)
-
-        return self.__array_namespace__().argmax(self, axis=axis, keepdims=keepdims)
-
-    def argmin(self, axis=None, *, keepdims=False, out=None):
-        """The index of the smallest element, as a plain array.
-
-        ``out`` is as for `numpy.argmin`, and needs a quantity with a numpy
-        array as value.
-        """
-        if numpy_only := _given(out=out):
-            return np.argmin(self, axis=axis, keepdims=keepdims, **numpy_only)
-
-        return self.__array_namespace__().argmin(self, axis=axis, keepdims=keepdims)
-
-    def argsort(self, axis=-1, *, descending=False, stable=True):
-        """The indices that would sort the quantity along ``axis``, as a plain array."""
-        return self.__array_namespace__().argsort(
-            self, axis=axis, descending=descending, stable=stable
-        )
-
-    def nonzero(self):
-        """The indices of the elements that are not zero, as a tuple of plain arrays."""
-        return self.__array_namespace__().nonzero(self)
-
-    def searchsorted(self, v, side="left", sorter=None):
-        """The indices where ``v`` would be inserted to keep the order.
-
-        ``v`` is converted to the unit of the quantity. The indices are a
-        plain array.
-        """
-        return self.__array_namespace__().searchsorted(
-            self, v, side=side, sorter=sorter
-        )
-
-    def mean(self, axis=None, *, keepdims=False, dtype=None, out=None, where=None):
-        """The mean of the elements, with the same unit.
-
-        ``dtype``, ``out`` and ``where`` are as for `numpy.mean`, and need a
-        quantity with a numpy array as value.
-        """
-        if numpy_only := _given(dtype=dtype, out=out, where=where):
-            return np.mean(self, axis=axis, keepdims=keepdims, **numpy_only)
-
-        return self.__array_namespace__().mean(self, axis=axis, keepdims=keepdims)
-
-    def clip(self, min=None, max=None, *, out=None):
-        """The quantity with values clipped to ``min`` and ``max``.
-
-        The bounds are converted to the unit of the quantity. ``out`` is as for
-        `numpy.clip`, and needs a quantity with a numpy array as value.
-        """
-        if numpy_only := _given(out=out):
-            return np.clip(self, min, max, **numpy_only)
-
-        return self.__array_namespace__().clip(self, min, max)
-
-    def round(self, decimals=0, *, out=None):
-        """The quantity rounded to ``decimals`` decimals, with the same unit.
-
-        ``decimals`` other than 0 and ``out`` are as for `numpy.round`, and need
-        a quantity with a numpy array as value.
-        """
-        if decimals != 0 or out is not None:
-            return np.round(self, decimals, out=out)
-
-        return self.__array_namespace__().round(self)
-
-    def diff(self, n=1, axis=-1):
-        """The ``n``-th differences along ``axis``, with the same unit."""
-        return self.__array_namespace__().diff(self, n=n, axis=axis)
-
-    def cumsum(self, axis=None, *, dtype=None, out=None):
-        """The cumulative sum of the elements, with the same unit.
-
-        The sum is over the flattened quantity if ``axis`` is not given.
-
-        ``out`` is as for `numpy.cumsum`, and needs a quantity with a numpy
-        array as value.
-        """
-        if numpy_only := _given(out=out):
-            return np.cumsum(self, axis=axis, dtype=dtype, **numpy_only)
-
-        x = self.ravel() if axis is None else self
-        axis = 0 if axis is None else axis
-
-        return self.__array_namespace__().cumulative_sum(x, axis=axis, dtype=dtype)
-
-    def cumprod(self, axis=None, *, dtype=None, out=None):
-        """The cumulative product of the elements, which have to be dimensionless.
-
-        The product is over the flattened quantity if ``axis`` is not given.
-
-        ``out`` is as for `numpy.cumprod`, and needs a quantity with a numpy
-        array as value.
-        """
-        if numpy_only := _given(out=out):
-            return np.cumprod(self, axis=axis, dtype=dtype, **numpy_only)
-
-        x = self.ravel() if axis is None else self
-        axis = 0 if axis is None else axis
-
-        return self.__array_namespace__().cumulative_prod(x, axis=axis, dtype=dtype)
-
-    def take(self, indices, axis=None):
-        """The elements at ``indices`` along ``axis``, with the same unit.
-
-        If ``axis`` is not given, the elements are taken from the flattened
-        quantity.
-        """
-        xp = array_namespace(self._value)
-        value = self._value
-
-        if axis is None:
-            value = xp.reshape(value, (-1,))
-            axis = 0
-
-        value = xp.take(value, xp.asarray(indices), axis=axis)
-
-        return self._new_like(value, propagate_info=True)
-
-    def repeat(self, repeats, axis=None):
-        """The quantity with each element repeated ``repeats`` times.
-
-        If ``axis`` is not given, the result is flattened.
-        """
-        value = array_namespace(self._value).repeat(self._value, repeats, axis=axis)
-
-        return self._new_like(value, propagate_info=True)
-
-    def conj(self):
-        """The complex conjugate, with the same unit."""
-        value = array_namespace(self._value).conj(self._value)
-
-        return self._new_like(value, propagate_info=True)
-
-    conjugate = conj
 
     @property
     def _unitstr(self):
