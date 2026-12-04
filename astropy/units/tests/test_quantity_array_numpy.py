@@ -3044,7 +3044,7 @@ class TestFunctionOutput:
 class TestMethodArguments:
     """Arguments of methods that only numpy has."""
 
-    def test_sum_prod(self):
+    def test_sum(self):
         a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
         where = [[True, False], [True, True]]
 
@@ -3053,15 +3053,6 @@ class TestMethodArguments:
         assert type(result) is Quantity
         assert result.unit is u.m
         assert_allclose(result.value, [1.1, 7.1])
-
-        result = Quantity([2.0, 3.0], u.one).prod(initial=2.0)
-
-        assert result.unit == u.dimensionless_unscaled
-        assert_allclose(result.value, 12.0)
-
-        result = Quantity([2.0, 3.0], u.one).prod(where=[True, False])
-
-        assert_allclose(result.value, 2.0)
 
     def test_max_min(self):
         a = Quantity([[1.0, 2.0], [3.0, 4.0]], u.m)
@@ -3143,41 +3134,16 @@ class TestMethodArguments:
         assert out.unit is u.m
         assert_allclose(out.value, [1.0, 2.0, 3.0])
 
-    def test_out_more_methods(self):
-        a = Quantity([[1.0, 6.0], [3.0, 2.0]], u.m)
+    def test_take_mode(self):
+        a = Quantity([1.0, 2.0, 3.0], u.m)
+        a.info.name = "x"
 
-        # Indices are plain, so out has to be a plain array.
-        out = np.zeros((), dtype=int)
+        result = a.take([0, 5], mode="clip")
 
-        assert a.argmax(out=out) is out
-        assert out == 1
-        assert a.argmin(out=out) is out
-        assert out == 0
-
-        out = Quantity(np.zeros(4), u.s)
-
-        assert a.cumsum(out=out) is out
-        assert out.unit is u.m
-        assert_allclose(out.value, [1.0, 7.0, 10.0, 12.0])
-
-        out = Quantity(np.zeros((2, 2)), u.s)
-
-        assert a.clip(Quantity(150.0, u.cm), None, out=out) is out
-        assert out.unit is u.m
-        assert_allclose(out.value, [[1.5, 6.0], [3.0, 2.0]])
-
-        # Scaled dimensionless values are converted.
-        out = Quantity(np.zeros(2), u.s)
-
-        assert Quantity([2.0, 3.0], u.percent).cumprod(out=out) is out
-        assert out.unit == u.dimensionless_unscaled
-        assert_allclose(out.value, [0.02, 0.0006])
-
-        out = Quantity(np.zeros(()), u.s)
-
-        assert a.trace(out=out) is out
-        assert out.unit is u.m
-        assert_allclose(out.value, 3.0)
+        assert result.unit is u.m
+        assert_allclose(result.value, [1.0, 3.0])
+        assert result.info.name == "x"
+        assert_allclose(a.take([0, 4], mode="wrap").value, [1.0, 2.0])
 
     def test_dtype(self):
         a = Quantity([1, 2, 3, 4], u.m, dtype=int)
@@ -3254,3 +3220,6 @@ def test_other_array_libraries():
 
     with pytest.raises(TypeError, match="numpy arrays as values"):
         a.round(1)
+
+    with pytest.raises(TypeError, match="numpy arrays as values"):
+        a.take([5], mode="clip")

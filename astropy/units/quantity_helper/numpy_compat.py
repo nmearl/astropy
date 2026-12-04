@@ -11,7 +11,7 @@ import numpy as np
 
 from astropy.units import _quantity_array
 from astropy.units.core import dimensionless_unscaled
-from astropy.units.errors import UnitConversionError
+from astropy.units.errors import UnitConversionError, UnitsError
 from astropy.units.quantity import Quantity as _LegacyQuantity
 from astropy.units.si import degree, percent, radian
 
@@ -32,7 +32,14 @@ from .function_helpers import (
     _is_quantity,
     _quantities2arrays,
 )
-from .namespace import _is_quantity_unit, _prod_plan, _wrap, apply_converter, split
+from .namespace import (
+    _given,
+    _is_quantity_unit,
+    _prod_plan,
+    _wrap,
+    apply_converter,
+    split,
+)
 from .rules import (
     ARBITRARY,
     BINARY_RULES,
@@ -1020,3 +1027,180 @@ def _function_result(source, result, unit, propagate_info=False):
         )
 
     return source._new_like(result, unit, propagate_info=propagate_info)
+
+
+def _ddof_as_correction(ddof, correction):
+    """``correction`` for ``std`` and ``var``, given numpy's name ``ddof`` for it."""
+    if ddof is None:
+        return correction
+
+    if correction:
+        raise ValueError("ddof and correction cannot both be given")
+
+    return ddof
+
+
+class NumpyCompatMixin:
+    """Behavior of numpy arrays that the Array API standard does not define.
+
+    This gives quantities the numpy protocols (``__array__``, ``__array_ufunc__``
+    and ``__array_function__``), and the arguments that only numpy has for
+    the methods of `~astropy.units.quantity_helper.array_methods.ArrayMethodsMixin`.
+    These arguments go to the numpy function and need a quantity with a numpy
+    array as value. Other arguments go to the method of ``ArrayMethodsMixin``,
+    which follows this mixin among the bases of the class.
+
+    Numpy functions work on quantities only when numpy finds them among the
+    arguments. For `numpy.lexsort`, numpy looks for quantities only inside a
+    tuple of keys. Keys given as a list raise `TypeError`.
+    """
+
+    __slots__ = ()
+
+    def __array__(self, dtype=None, copy=None):
+        # Only for units that are dimensionless without any equivalencies.
+        try:
+            value = self._to_value(dimensionless_unscaled, None)
+        except UnitsError:
+            raise TypeError(
+                f"converting a quantity with unit '{self._unit}' to a numpy "
+                "array would drop the unit; use q.to_value(unit) to get the "
+                "value in a given unit."
+            ) from None
+
+        return np.asarray(value, dtype=dtype, copy=copy)
+
+    def __array_ufunc__(self, function, method, *inputs, **kwargs):
+        return array_ufunc(function, method, *inputs, **kwargs)
+
+    def __array_function__(self, function, types, args, kwargs):
+        return array_function(self, function, types, args, kwargs)
+
+    def sum(
+        self,
+        axis=None,
+        *,
+        dtype=None,
+        keepdims=False,
+        out=None,
+        initial=None,
+        where=None,
+    ):
+        """The sum of the elements, with the same unit.
+
+        ``out``, ``initial`` and ``where`` are as for `numpy.sum`, and need a
+        quantity with a numpy array as value.
+        """
+        if numpy_only := _given(out=out, initial=initial, where=where):
+            return np.sum(self, axis=axis, dtype=dtype, keepdims=keepdims, **numpy_only)
+
+        return super().sum(axis=axis, dtype=dtype, keepdims=keepdims)
+
+    def mean(self, axis=None, *, keepdims=False, dtype=None, out=None, where=None):
+        """The mean of the elements, with the same unit.
+
+        ``dtype``, ``out`` and ``where`` are as for `numpy.mean`, and need a
+        quantity with a numpy array as value.
+        """
+        if numpy_only := _given(dtype=dtype, out=out, where=where):
+            return np.mean(self, axis=axis, keepdims=keepdims, **numpy_only)
+
+        return super().mean(axis=axis, keepdims=keepdims)
+
+    def std(
+        self,
+        axis=None,
+        *,
+        correction=0,
+        keepdims=False,
+        ddof=None,
+        dtype=None,
+        out=None,
+        where=None,
+        mean=None,
+    ):
+        """The standard deviation of the elements, with the same unit.
+
+        ``ddof`` is numpy's name for ``correction``, and works for any array
+        library. ``dtype``, ``out``, ``where`` and ``mean`` are as for
+        `numpy.std`, and need a quantity with a numpy array as value.
+        """
+        correction = _ddof_as_correction(ddof, correction)
+
+        if numpy_only := _given(dtype=dtype, out=out, where=where, mean=mean):
+            return np.std(
+                self, axis=axis, correction=correction, keepdims=keepdims, **numpy_only
+            )
+
+        return super().std(axis=axis, correction=correction, keepdims=keepdims)
+
+    def var(
+        self,
+        axis=None,
+        *,
+        correction=0,
+        keepdims=False,
+        ddof=None,
+        dtype=None,
+        out=None,
+        where=None,
+        mean=None,
+    ):
+        """The variance of the elements, with the unit squared.
+
+        ``ddof`` is numpy's name for ``correction``, and works for any array
+        library. ``dtype``, ``out``, ``where`` and ``mean`` are as for
+        `numpy.var`, and need a quantity with a numpy array as value.
+        """
+        correction = _ddof_as_correction(ddof, correction)
+
+        if numpy_only := _given(dtype=dtype, out=out, where=where, mean=mean):
+            return np.var(
+                self, axis=axis, correction=correction, keepdims=keepdims, **numpy_only
+            )
+
+        return super().var(axis=axis, correction=correction, keepdims=keepdims)
+
+    def max(self, axis=None, *, keepdims=False, out=None, initial=None, where=None):
+        """The maximum of the elements, with the same unit.
+
+        ``out``, ``initial`` and ``where`` are as for `numpy.max`, and need a
+        quantity with a numpy array as value.
+        """
+        if numpy_only := _given(out=out, initial=initial, where=where):
+            return np.max(self, axis=axis, keepdims=keepdims, **numpy_only)
+
+        return super().max(axis=axis, keepdims=keepdims)
+
+    def min(self, axis=None, *, keepdims=False, out=None, initial=None, where=None):
+        """The minimum of the elements, with the same unit.
+
+        ``out``, ``initial`` and ``where`` are as for `numpy.min`, and need a
+        quantity with a numpy array as value.
+        """
+        if numpy_only := _given(out=out, initial=initial, where=where):
+            return np.min(self, axis=axis, keepdims=keepdims, **numpy_only)
+
+        return super().min(axis=axis, keepdims=keepdims)
+
+    def round(self, decimals=0, *, out=None):
+        """The quantity rounded to ``decimals`` decimals, with the same unit.
+
+        ``decimals`` and ``out`` are as for `numpy.round`. A ``decimals`` other
+        than 0 and ``out`` need a quantity with a numpy array as value.
+        """
+        if decimals != 0 or out is not None:
+            return np.round(self, decimals, out=out)
+
+        return super().round()
+
+    def take(self, indices, axis=None, *, mode="raise"):
+        """The elements at ``indices`` along ``axis``, with the same unit.
+
+        ``mode`` is as for `numpy.take`. Modes other than ``"raise"`` need a
+        quantity with a numpy array as value.
+        """
+        if mode != "raise":
+            return np.take(self, indices, axis=axis, mode=mode)
+
+        return super().take(indices, axis=axis)

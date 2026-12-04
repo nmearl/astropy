@@ -94,7 +94,7 @@ class TestBoundary:
     def test_conversion(self, dtype, nested):
         a = q([1.0, 2.0], u.m)
 
-        with pytest.raises(TypeError, match="cannot be converted"):
+        with pytest.raises(TypeError, match="drop the unit"):
             jnp.asarray([a, a] if nested else a, dtype=dtype)
 
     def test_conversion_of_dimensionless(self):
