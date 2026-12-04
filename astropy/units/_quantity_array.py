@@ -717,16 +717,18 @@ class Quantity:
         axis=None,
         *,
         correction=0,
+        dtype=None,
         keepdims=False,
         ddof=None,
         out=None,
         where=None,
+        mean=None,
     ):
         """The standard deviation of the elements, with the same unit.
 
         ``ddof`` is numpy's name for ``correction``, and works for any array
-        library. ``out`` and ``where`` are as for `numpy.std`, and need a
-        quantity with a numpy array as value.
+        library. ``dtype``, ``out``, ``where`` and ``mean`` are as for
+        `numpy.std`, and need a quantity with a numpy array as value.
         """
         if ddof is not None:
             if correction:
@@ -734,7 +736,7 @@ class Quantity:
 
             correction = ddof
 
-        if numpy_only := _given(out=out, where=where):
+        if numpy_only := _given(dtype=dtype, out=out, where=where, mean=mean):
             return np.std(
                 self, axis=axis, correction=correction, keepdims=keepdims, **numpy_only
             )
@@ -748,16 +750,18 @@ class Quantity:
         axis=None,
         *,
         correction=0,
+        dtype=None,
         keepdims=False,
         ddof=None,
         out=None,
         where=None,
+        mean=None,
     ):
         """The variance of the elements, with the unit squared.
 
         ``ddof`` is numpy's name for ``correction``, and works for any array
-        library. ``out`` and ``where`` are as for `numpy.var`, and need a
-        quantity with a numpy array as value.
+        library. ``dtype``, ``out``, ``where`` and ``mean`` are as for
+        `numpy.var`, and need a quantity with a numpy array as value.
         """
         if ddof is not None:
             if correction:
@@ -765,7 +769,7 @@ class Quantity:
 
             correction = ddof
 
-        if numpy_only := _given(out=out, where=where):
+        if numpy_only := _given(dtype=dtype, out=out, where=where, mean=mean):
             return np.var(
                 self, axis=axis, correction=correction, keepdims=keepdims, **numpy_only
             )
@@ -820,12 +824,26 @@ class Quantity:
 
         return self.__array_namespace__().min(self, axis=axis, keepdims=keepdims)
 
-    def argmax(self, axis=None, *, keepdims=False):
-        """The index of the largest element, as a plain array."""
+    def argmax(self, axis=None, *, keepdims=False, out=None):
+        """The index of the largest element, as a plain array.
+
+        ``out`` is as for `numpy.argmax`, and needs a quantity with a numpy
+        array as value.
+        """
+        if numpy_only := _given(out=out):
+            return np.argmax(self, axis=axis, keepdims=keepdims, **numpy_only)
+
         return self.__array_namespace__().argmax(self, axis=axis, keepdims=keepdims)
 
-    def argmin(self, axis=None, *, keepdims=False):
-        """The index of the smallest element, as a plain array."""
+    def argmin(self, axis=None, *, keepdims=False, out=None):
+        """The index of the smallest element, as a plain array.
+
+        ``out`` is as for `numpy.argmin`, and needs a quantity with a numpy
+        array as value.
+        """
+        if numpy_only := _given(out=out):
+            return np.argmin(self, axis=axis, keepdims=keepdims, **numpy_only)
+
         return self.__array_namespace__().argmin(self, axis=axis, keepdims=keepdims)
 
     def argsort(self, axis=-1, *, descending=False, stable=True):
@@ -848,22 +866,26 @@ class Quantity:
             self, v, side=side, sorter=sorter
         )
 
-    def mean(self, axis=None, *, keepdims=False, out=None, where=None):
+    def mean(self, axis=None, *, keepdims=False, dtype=None, out=None, where=None):
         """The mean of the elements, with the same unit.
 
-        ``out`` and ``where`` are as for `numpy.mean`, and need a quantity with a
-        numpy array as value.
+        ``dtype``, ``out`` and ``where`` are as for `numpy.mean`, and need a
+        quantity with a numpy array as value.
         """
-        if numpy_only := _given(out=out, where=where):
+        if numpy_only := _given(dtype=dtype, out=out, where=where):
             return np.mean(self, axis=axis, keepdims=keepdims, **numpy_only)
 
         return self.__array_namespace__().mean(self, axis=axis, keepdims=keepdims)
 
-    def clip(self, min=None, max=None):
+    def clip(self, min=None, max=None, *, out=None):
         """The quantity with values clipped to ``min`` and ``max``.
 
-        The bounds are converted to the unit of the quantity.
+        The bounds are converted to the unit of the quantity. ``out`` is as for
+        `numpy.clip`, and needs a quantity with a numpy array as value.
         """
+        if numpy_only := _given(out=out):
+            return np.clip(self, min, max, **numpy_only)
+
         return self.__array_namespace__().clip(self, min, max)
 
     def round(self, decimals=0, *, out=None):
@@ -877,21 +899,33 @@ class Quantity:
 
         return self.__array_namespace__().round(self)
 
-    def cumsum(self, axis=None, *, dtype=None):
+    def cumsum(self, axis=None, *, dtype=None, out=None):
         """The cumulative sum of the elements, with the same unit.
 
         The sum is over the flattened quantity if ``axis`` is not given.
+
+        ``out`` is as for `numpy.cumsum`, and needs a quantity with a numpy
+        array as value.
         """
+        if numpy_only := _given(out=out):
+            return np.cumsum(self, axis=axis, dtype=dtype, **numpy_only)
+
         x = self.ravel() if axis is None else self
         axis = 0 if axis is None else axis
 
         return self.__array_namespace__().cumulative_sum(x, axis=axis, dtype=dtype)
 
-    def cumprod(self, axis=None, *, dtype=None):
+    def cumprod(self, axis=None, *, dtype=None, out=None):
         """The cumulative product of the elements, which have to be dimensionless.
 
         The product is over the flattened quantity if ``axis`` is not given.
+
+        ``out`` is as for `numpy.cumprod`, and needs a quantity with a numpy
+        array as value.
         """
+        if numpy_only := _given(out=out):
+            return np.cumprod(self, axis=axis, dtype=dtype, **numpy_only)
+
         x = self.ravel() if axis is None else self
         axis = 0 if axis is None else axis
 

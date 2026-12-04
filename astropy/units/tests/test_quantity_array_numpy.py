@@ -3143,6 +3143,67 @@ class TestMethodArguments:
         assert out.unit is u.m
         assert_allclose(out.value, [1.0, 2.0, 3.0])
 
+    def test_out_more_methods(self):
+        a = Quantity([[1.0, 6.0], [3.0, 2.0]], u.m)
+
+        # Indices are plain, so out has to be a plain array.
+        out = np.zeros((), dtype=int)
+
+        assert a.argmax(out=out) is out
+        assert out == 1
+        assert a.argmin(out=out) is out
+        assert out == 0
+
+        out = Quantity(np.zeros(4), u.s)
+
+        assert a.cumsum(out=out) is out
+        assert out.unit is u.m
+        assert_allclose(out.value, [1.0, 7.0, 10.0, 12.0])
+
+        out = Quantity(np.zeros((2, 2)), u.s)
+
+        assert a.clip(Quantity(150.0, u.cm), None, out=out) is out
+        assert out.unit is u.m
+        assert_allclose(out.value, [[1.5, 6.0], [3.0, 2.0]])
+
+        # Scaled dimensionless values are converted.
+        out = Quantity(np.zeros(2), u.s)
+
+        assert Quantity([2.0, 3.0], u.percent).cumprod(out=out) is out
+        assert out.unit == u.dimensionless_unscaled
+        assert_allclose(out.value, [0.02, 0.0006])
+
+    def test_dtype(self):
+        a = Quantity([1, 2, 3, 4], u.m, dtype=int)
+
+        result = a.mean(dtype=np.float32)
+
+        assert result.unit is u.m
+        assert result.dtype == np.float32
+        assert_allclose(result.value, 2.5)
+
+        assert a.std(dtype=np.float32).dtype == np.float32
+        assert a.var(dtype=np.float32).dtype == np.float32
+
+    def test_std_var_mean(self):
+        a = Quantity([[1.0, 2.0], [3.0, 6.0]], u.m)
+
+        # A precomputed mean is converted to the unit of the quantity.
+        mean = Quantity([[150.0], [450.0]], u.cm)
+
+        result = a.std(axis=1, keepdims=True, mean=mean)
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [[0.5], [1.5]])
+
+        result = a.var(axis=1, keepdims=True, mean=mean, ddof=1)
+
+        assert result.unit == u.m**2
+        assert_allclose(result.value, [[0.5], [4.5]])
+
+        with pytest.raises(u.UnitsError):
+            a.var(axis=1, keepdims=True, mean=Quantity([[1.5], [4.5]], u.s))
+
 
 class TestResultClass:
     def test_subclass(self):
