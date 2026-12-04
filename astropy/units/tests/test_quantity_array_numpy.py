@@ -871,6 +871,14 @@ class TestFunctions:
         assert out.unit is u.m
         assert_allclose(out.value, [3.0, 1.5, 2.0])
 
+    def test_insert_list(self):
+        a = Quantity([5.0, 6.0], u.m)
+
+        result = np.insert(a, 1, [5.0 * u.cm])
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [5.0, 0.05, 6.0])
+
     def test_astype(self):
         a = Quantity([1.0, 2.0], u.m)
         a.info.name = "x"
