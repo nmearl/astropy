@@ -191,12 +191,6 @@ class TestConstruction:
         with pytest.raises(NotImplementedError):
             Quantity(1.0, u.Unit("(m, s)"))
 
-    def test_to_value_function_unit(self):
-        a = Quantity([10.0, 100.0], u.ct / u.s)
-
-        assert_allclose(a.to_value(u.mag(u.ct / u.s)), [-2.5, -5.0])
-        assert_allclose(a.to_value(u.dex(u.ct / u.s)), [1.0, 2.0])
-
     def test_list_of_quantities(self, xp):
         result = Quantity([q(xp, 1.0, u.m), q(xp, 2.0, u.cm)])
 

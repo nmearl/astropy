@@ -89,6 +89,16 @@ def _is_operand(x):
     ) or array_api_compat.is_array_api_obj(x)
 
 
+def _quantity_class(unit):
+    """The class of quantities that can hold ``unit``."""
+    if isinstance(unit, UnitBase):
+        return Quantity
+
+    from astropy.units.function import _quantity_array as _function
+
+    return _function.quantity_class(unit)
+
+
 def _binary_op(op_name, name, reflected=False):
     """The operator ``op_name``, calling the binary namespace function ``name``."""
 
@@ -264,10 +274,13 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         elif unit is self._unit and type(self) is Quantity:
             cls = Quantity
         else:
-            cls, subok = self.__quantity_subclass__(unit)
+            cls = _quantity_class(unit)
 
-            if subok:
-                cls = type(self)
+            if isinstance(self, cls):
+                cls, subok = self.__quantity_subclass__(unit)
+
+                if subok:
+                    cls = type(self)
 
         result = cls._new(value, unit)
         result._copy_metadata(self)

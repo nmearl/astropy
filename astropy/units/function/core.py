@@ -670,10 +670,14 @@ class FunctionQuantity(Quantity):
 
     def _set_unit(self, unit):
         if not isinstance(unit, self._unit_class):
-            # Have to take care of, e.g., (10*u.mag).view(u.Magnitude)
+            # Have to take care of, e.g., (10*u.mag).view(u.Magnitude),
+            # and keep the physical unit of, e.g., dex(ct) for a magnitude.
             try:
                 # "or 'nonsense'" ensures `None` breaks, just in case.
-                unit = self._unit_class(function_unit=unit or "nonsense")
+                unit = self._unit_class(
+                    getattr(unit, "physical_unit", None),
+                    function_unit=unit or "nonsense",
+                )
             except Exception:
                 raise UnitTypeError(
                     f"{type(self).__name__} instances require"

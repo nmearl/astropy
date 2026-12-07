@@ -1,0 +1,3 @@
+Function quantities such as ``Magnitude`` that are given a function unit of
+another class (e.g., ``u.Magnitude(1.0, u.dex(u.ct))``) now keep the physical
+unit of that function unit. Previously, the physical unit was dropped.
