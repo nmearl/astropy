@@ -3198,6 +3198,56 @@ class TestMethodArguments:
             a.var(axis=1, keepdims=True, mean=Quantity([[1.5], [4.5]], u.s))
 
 
+class TestCloseFunctions:
+    """The tolerance functions of astropy accept the Array API quantity."""
+
+    def test_isclose(self):
+        a = Quantity([1.0, 2.0], u.m)
+        b = Quantity([100.0, 250.0], u.cm)
+
+        assert_array_equal(u.isclose(a, b), [True, False])
+        assert_array_equal(u.isclose(a, b, atol=Quantity(60.0, u.cm)), [True, True])
+
+    def test_allclose(self):
+        a = Quantity([1.0, 2.0], u.m)
+
+        assert u.allclose(a, Quantity([100.0, 200.0], u.cm))
+        assert not u.allclose(a, Quantity([100.0, 250.0], u.cm))
+        assert u.allclose(a, Quantity([100.0, 250.0], u.cm), rtol=0.5)
+        assert u.allclose(Quantity([1.0, 2.0], u.one), [1.0, 2.0])
+
+    def test_current_quantity_class(self):
+        a = Quantity([1.0, 2.0], u.m)
+        b = u.Quantity([100.0, 200.0], u.cm)
+
+        assert u.allclose(a, b)
+        assert u.allclose(b, a)
+        assert u.allclose(b, b, atol=Quantity(1.0, u.mm))
+
+    def test_assert_quantity_allclose(self):
+        from astropy.tests.helper import assert_quantity_allclose
+
+        a = Quantity([1.0, 2.0], u.m)
+
+        assert_quantity_allclose(a, Quantity([100.0, 200.0], u.cm))
+        assert_quantity_allclose(a, Quantity([100.0, 210.0], u.cm), atol=0.1 * u.m)
+
+        with pytest.raises(AssertionError):
+            assert_quantity_allclose(a, Quantity([100.0, 210.0], u.cm))
+
+    def test_incompatible_units(self):
+        a = Quantity([1.0, 2.0], u.m)
+
+        with pytest.raises(u.UnitsError, match="'actual'"):
+            u.allclose(a, Quantity([1.0, 2.0], u.s))
+
+        with pytest.raises(u.UnitsError, match="'atol'"):
+            u.allclose(a, a, atol=Quantity(1.0, u.s))
+
+        with pytest.raises(u.UnitsError, match="'rtol'"):
+            u.allclose(a, a, rtol=Quantity(1.0, u.m))
+
+
 class TestResultClass:
     def test_subclass(self):
         result = np.add(MyQuantity([1.0, 2.0], u.m), Quantity(1.0, u.m))
