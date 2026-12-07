@@ -7,6 +7,7 @@ but will deal with unit conversions internally.
 
 import builtins
 import contextlib
+import functools
 import numbers
 import operator
 import re
@@ -2336,9 +2337,16 @@ def allclose(a, b, rtol=1.0e-5, atol=None, equal_nan=False) -> bool:
 
 
 def _unquantify_allclose_arguments(actual, desired, rtol, atol):
-    actual = Quantity(actual, subok=True, copy=None)
+    from ._quantity_array import Quantity as ArrayAPIQuantity
 
-    desired = Quantity(desired, subok=True, copy=None)
+    if any(isinstance(arg, ArrayAPIQuantity) for arg in (actual, desired, rtol, atol)):
+        make = functools.partial(ArrayAPIQuantity, copy=None)
+    else:
+        make = functools.partial(Quantity, subok=True, copy=None)
+
+    actual = make(actual)
+
+    desired = make(desired)
     try:
         desired = desired.to(actual.unit)
     except UnitsError:
@@ -2352,9 +2360,9 @@ def _unquantify_allclose_arguments(actual, desired, rtol, atol):
         # appropriate units.  The default value of None for atol is
         # needed because the units of atol must be consistent with the
         # units for a and b.
-        atol = Quantity(0)
+        atol = make(0)
     else:
-        atol = Quantity(atol, subok=True, copy=None)
+        atol = make(atol)
         try:
             atol = atol.to(actual.unit)
         except UnitsError:
@@ -2363,7 +2371,7 @@ def _unquantify_allclose_arguments(actual, desired, rtol, atol):
                 f"({actual.unit}) are not convertible"
             )
 
-    rtol = Quantity(rtol, subok=True, copy=None)
+    rtol = make(rtol)
     try:
         rtol = rtol.to(dimensionless_unscaled)
     except Exception:
