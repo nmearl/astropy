@@ -156,15 +156,46 @@ class TestConstruction:
 
         assert np.shares_memory(result.value, value)
 
-    def test_function_and_structured_units_are_not_supported(self):
-        with pytest.raises(NotImplementedError):
-            Quantity(1.0, u.dex(u.cm / u.s**2))
+    def test_function_units(self, xp):
+        # Function units with a dimensionless physical unit become the
+        # function unit, as for the current Quantity class.
+        result = Quantity(xp.asarray([1.0, 2.0]), u.MagUnit())
 
+        assert type(result) is Quantity
+        assert result.unit is u.mag
+        assert_quantity(result, [1.0, 2.0], u.mag, xp)
+
+        result = Quantity(u.Magnitude(1.0))
+
+        assert type(result) is Quantity
+        assert result.unit is u.mag
+
+        result = Quantity(xp.asarray(1.0), u.dex)
+
+        assert result.unit is u.dex
+
+    def test_function_units_with_physical_unit(self, xp):
+        with pytest.raises(u.UnitTypeError, match="require normal units"):
+            Quantity(xp.asarray(1.0), u.dex(u.cm / u.s**2))
+
+        with pytest.raises(u.UnitTypeError, match="require normal units"):
+            Quantity(xp.asarray(1.0), "mag(ct)")
+
+        with pytest.raises(u.UnitTypeError, match="require normal units"):
+            Quantity(u.Dex(1.0, u.dex(u.cm / u.s**2)))
+
+    def test_structured_units_are_not_supported(self):
         with pytest.raises(NotImplementedError):
             Quantity(u.Quantity((1.0, 2.0), u.Unit("(m, s)")))
 
         with pytest.raises(NotImplementedError):
-            Quantity(u.Dex(1.0, u.dex(u.cm / u.s**2)))
+            Quantity(1.0, u.Unit("(m, s)"))
+
+    def test_to_value_function_unit(self):
+        a = Quantity([10.0, 100.0], u.ct / u.s)
+
+        assert_allclose(a.to_value(u.mag(u.ct / u.s)), [-2.5, -5.0])
+        assert_allclose(a.to_value(u.dex(u.ct / u.s)), [1.0, 2.0])
 
     def test_list_of_quantities(self, xp):
         result = Quantity([q(xp, 1.0, u.m), q(xp, 2.0, u.cm)])

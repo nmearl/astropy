@@ -14,7 +14,7 @@ from astropy.units.core import (
     UnitBase,
     dimensionless_unscaled,
 )
-from astropy.units.errors import UnitConversionError, UnitsError
+from astropy.units.errors import UnitConversionError, UnitsError, UnitTypeError
 from astropy.units.quantity import Quantity as _LegacyQuantity
 from astropy.units.quantity import QuantityInfo, _upcast_int_to_float
 from astropy.units.quantity_helper import array_methods as _array_methods
@@ -22,6 +22,7 @@ from astropy.units.quantity_helper import namespace as _namespace
 from astropy.units.quantity_helper import numpy_compat as _numpy_compat
 from astropy.units.quantity_helper.converters import can_have_arbitrary_unit
 from astropy.units.quantity_helper.rules import converter
+from astropy.units.structured import StructuredUnit
 from astropy.utils.compat.array_api import array_namespace, default_floating_dtype
 
 __all__ = ["Quantity"]
@@ -30,13 +31,12 @@ __all__ = ["Quantity"]
 def _as_unit(unit):
     """Convert ``unit`` to a unit.
 
-    Function units and structured units are not yet supported.
+    Structured units are not yet supported.
     """
     unit = Unit(unit)
 
-    # TODO: this is only here because the unit refactor does not yet support function
-    #  or structured units.
-    if not isinstance(unit, UnitBase):
+    # TODO: support structured units.
+    if isinstance(unit, StructuredUnit):
         raise NotImplementedError(
             f"quantities with {type(unit).__name__} units are not yet supported."
         )
@@ -215,8 +215,21 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         """Set the unit.
 
         Used when a quantity is created and when the unit of an output is set.
-        Subclasses can override it to check the unit (e.g. that it is an angle).
+        Subclasses can override it to check the unit. Function units with a
+        dimensionless physical unit become their function unit; other function units
+        raise `UnitTypeError`.
         """
+        if not isinstance(unit, UnitBase):
+            # Function units with a dimensionless physical unit become the
+            # function unit itself.
+            unit = Unit(str(unit), parse_strict="silent")
+
+            if not isinstance(unit, UnitBase):
+                raise UnitTypeError(
+                    f"{type(self).__name__} instances require normal units, "
+                    f"not {type(unit)} instances."
+                )
+
         self._unit = unit
 
     def _copy_metadata(self, source):
