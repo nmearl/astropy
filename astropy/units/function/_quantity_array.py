@@ -1,6 +1,7 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 """Function quantities for any array that follows the Array API standard."""
 
+import numbers
 from collections.abc import Collection
 from typing import Self
 
@@ -157,6 +158,34 @@ class LogQuantity(FunctionQuantity):
 
     # only override of FunctionQuantity
     _unit_class = LogUnit
+
+    def _scaled(self, factor):
+        """The quantity times a number.
+
+        The number goes into the exponent of the physical unit (e.g. two times
+        mag(Jy) is mag(Jy2)).
+        """
+        unit = self._unit._copy(self._unit.physical_unit**factor)
+
+        return self._new_like(self._value * factor, unit)
+
+    def __mul__(self, other):
+        if isinstance(other, numbers.Real):
+            return self._scaled(other)
+
+        return super().__mul__(other)
+
+    def __rmul__(self, other):
+        if isinstance(other, numbers.Real):
+            return self._scaled(other)
+
+        return super().__rmul__(other)
+
+    def __truediv__(self, other):
+        if isinstance(other, numbers.Real):
+            return self._scaled(1 / other)
+
+        return super().__truediv__(other)
 
 
 class Dex(LogQuantity):

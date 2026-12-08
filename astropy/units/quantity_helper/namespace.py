@@ -58,6 +58,18 @@ def _is_quantity_unit(unit):
     return unit is not None and unit is not ARBITRARY
 
 
+def _rule_for(name, units, rule):
+    """``rule``, or the rule for function units if any of ``units`` is one."""
+    # Function units need astropy.units to be fully imported.
+    from astropy.units.function.core import FunctionUnitBase
+    from astropy.units.function.rules import function_rule
+
+    if any(isinstance(unit, FunctionUnitBase) for unit in units):
+        return function_rule(name)
+
+    return rule
+
+
 def _source(args):
     """The quantity among ``args`` that results are created from.
 
@@ -136,12 +148,7 @@ def _converted(name, args, rule=same_unit):
     if not any(_is_quantity_unit(unit) for unit in units):
         return list(args), None
 
-    # Function units need astropy.units to be fully imported.
-    from astropy.units.function.core import FunctionUnitBase
-    from astropy.units.function.rules import function_rule
-
-    if any(isinstance(unit, FunctionUnitBase) for unit in units):
-        rule = function_rule(name)
+    rule = _rule_for(name, units, rule)
 
     converters, unit = plan(rule, units, (("name", name),))
 

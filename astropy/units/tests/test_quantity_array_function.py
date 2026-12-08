@@ -276,3 +276,108 @@ class TestUnaryFunctions:
 
         with pytest.raises(u.UnitTypeError, match="Cannot use 'sqrt'"):
             ns.sqrt(m)
+
+
+class TestMultiplicationDivision:
+    def test_numbers(self, xp):
+        # The number goes into the exponent of the physical unit.
+        m = Magnitude(xp.asarray([1.0, 2.0]), u.mag(u.Jy))
+
+        assert_quantity(2 * m, Magnitude, [2.0, 4.0], u.mag(u.Jy**2), xp)
+        assert_quantity(m * 2, Magnitude, [2.0, 4.0], u.mag(u.Jy**2), xp)
+        assert_quantity(m / 2, Magnitude, [0.5, 1.0], u.mag(u.Jy**0.5), xp)
+
+    def test_physical_unit(self, xp):
+        m = Magnitude(xp.asarray([1.0, 2.0]), u.mag(u.Jy))
+        a = xp.asarray([2.0, 3.0])
+
+        with pytest.raises(u.UnitTypeError, match="dimensionless physical unit"):
+            m * a
+
+        if xp.__name__ != "array_api_strict":
+            # array-api-strict arrays raise.
+            with pytest.raises(u.UnitTypeError, match="dimensionless physical unit"):
+                a * m
+
+        with pytest.raises(u.UnitTypeError, match="dimensionless physical unit"):
+            Quantity(a, u.m) * m
+
+        with pytest.raises(u.UnitTypeError, match="dimensionless physical unit"):
+            m / Quantity(a, u.m)
+
+        with pytest.raises(u.UnitTypeError, match="dimensionless physical unit"):
+            2 / m
+
+    def test_dimensionless_physical_unit(self, xp):
+        # Results in the function unit are function quantities.
+        m = Magnitude(xp.asarray([1.0, 2.0]))
+        a = xp.asarray([2.0, 3.0])
+
+        assert_quantity(m * a, Magnitude, [2.0, 6.0], u.mag(), xp)
+        assert_quantity(m / a, Magnitude, [0.5, 2.0 / 3.0], u.mag(), xp)
+        assert_quantity(m * Quantity(a, u.m), Quantity, [2.0, 6.0], u.mag * u.m, xp)
+        assert_quantity(m * m, Quantity, [1.0, 4.0], u.mag**2, xp)
+
+        result = m / Magnitude(xp.asarray(2.0))
+
+        assert_quantity(result, Quantity, [0.5, 1.0], u.one, xp)
+
+        if xp.__name__ != "array_api_strict":
+            # array-api-strict arrays raise.
+            assert_quantity(a * m, Magnitude, [2.0, 6.0], u.mag(), xp)
+            assert_quantity(a / m, Quantity, [2.0, 1.5], 1 / u.mag, xp)
+
+    def test_scaled_dimensionless_physical_unit(self, xp):
+        # The values are converted to the function unit first.
+        m = Magnitude(xp.asarray([1.0, 2.0]), u.mag(u.m / u.cm))
+
+        result = m * xp.asarray([2.0, 3.0])
+
+        assert_quantity(result, Magnitude, [-8.0, -9.0], u.mag(), xp)
+
+
+class TestPower:
+    def test_physical_unit(self, xp):
+        m = Magnitude(xp.asarray([1.0, 2.0]), u.mag(u.Jy))
+
+        assert_quantity(m**1, Magnitude, [1.0, 2.0], u.mag(u.Jy), xp)
+        assert_quantity(m**0, Quantity, [1.0, 1.0], u.one, xp)
+
+        with pytest.raises(u.UnitsError, match="any power but 0 or 1"):
+            m**2
+
+    def test_dimensionless_physical_unit(self, xp):
+        m = Magnitude(xp.asarray([1.0, 2.0]))
+
+        assert_quantity(m**2, Quantity, [1.0, 4.0], u.mag**2, xp)
+
+    def test_array_exponent(self, xp):
+        m = Magnitude(xp.asarray([1.0, 2.0]))
+
+        with pytest.raises(u.UnitTypeError, match="Cannot use 'pow'"):
+            m ** xp.asarray([1.0, 2.0])
+
+        with pytest.raises(u.UnitTypeError, match="Cannot use 'pow'"):
+            2.0**m
+
+        if xp.__name__ != "array_api_strict":
+            # array-api-strict arrays raise.
+            with pytest.raises(u.UnitTypeError, match="Cannot use 'pow'"):
+                xp.asarray([2.0, 3.0]) ** m
+
+
+def test_numpy_ufuncs():
+    m = Magnitude(np.asarray([1.0, 2.0]))
+    a = np.asarray([0.0, 1.0])
+
+    assert_quantity(np.add(m, m), Magnitude, [2.0, 4.0], u.mag(), np)
+    assert_quantity(np.floor(m), Magnitude, [1.0, 2.0], u.mag(), np)
+    # numpy arrays defer to the ufunc override of the quantity. The numbers
+    # are compared with the physical values, [0.398, 0.158].
+    assert_array_equal(a < m, [True, False])
+
+    with pytest.raises(u.UnitsError):
+        a + m
+
+    with pytest.raises(u.UnitTypeError, match="Cannot use 'negative'"):
+        np.negative(m)

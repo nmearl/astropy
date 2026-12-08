@@ -36,6 +36,7 @@ from .namespace import (
     _given,
     _is_quantity_unit,
     _prod_plan,
+    _rule_for,
     _wrap,
     apply_converter,
     split,
@@ -813,6 +814,8 @@ def _converters_and_unit(function, method, inputs):
         rule = array_power
     else:
         rule = UNARY_RULES[name] if function.nin == 1 else BINARY_RULES[name]
+
+    rule = _rule_for(name, units, rule)
 
     # Messages should give the name of the ufunc.
     static = (("name", function.__name__),)

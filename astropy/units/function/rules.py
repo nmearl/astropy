@@ -10,7 +10,9 @@ from astropy.units.quantity_helper.rules import (
     ARBITRARY,
     _unit_or_dimensionless,
     converter,
+    division,
     invariant,
+    multiplication,
     to_plain,
 )
 
@@ -77,6 +79,50 @@ def log_subtract(unit1, unit2, name=""):
     return _log_operation(operator.sub, unit1, unit2, name)
 
 
+def _plain(unit, name):
+    """The converter to the plain function unit of ``unit`` (e.g. mag), and that unit.
+
+    Only function units with a dimensionless physical unit have one. Other
+    units are already plain.
+    """
+    if not isinstance(unit, FunctionUnitBase):
+        return None, unit
+
+    if not unit.physical_unit.is_equivalent(dimensionless_unscaled):
+        raise UnitTypeError(
+            f"Can only apply '{name}' to function quantities with a dimensionless "
+            f"physical unit (got '{unit}')."
+        )
+
+    return _converter(unit, unit.function_unit), unit.function_unit
+
+
+def _function_product(rule, unit1, unit2, name):
+    (conv1, plain1), (conv2, plain2) = _plain(unit1, name), _plain(unit2, name)
+    _, unit = rule(plain1, plain2)
+
+    # A result in the function unit of an argument is a function quantity again
+    # (e.g. mag() times a dimensionless array).
+    for function_unit in (unit1, unit2):
+        if (
+            isinstance(function_unit, FunctionUnitBase)
+            and unit == function_unit.function_unit
+        ):
+            return (conv1, conv2), function_unit._copy(dimensionless_unscaled)
+
+    return (conv1, conv2), unit
+
+
+def function_multiplication(unit1, unit2, name=""):
+    """Multiply function units with a dimensionless physical unit as plain units."""
+    return _function_product(multiplication, unit1, unit2, name)
+
+
+def function_division(unit1, unit2, name=""):
+    """Divide function units with a dimensionless physical unit as plain units."""
+    return _function_product(division, unit1, unit2, name)
+
+
 FUNCTION_RULES = MappingProxyType(
     {
         **dict.fromkeys(["isfinite", "isinf", "isnan", "sign", "signbit"], to_plain),
@@ -87,6 +133,8 @@ FUNCTION_RULES = MappingProxyType(
         ),
         "add": log_add,
         "subtract": log_subtract,
+        "multiply": function_multiplication,
+        "divide": function_division,
     }
 )
 
