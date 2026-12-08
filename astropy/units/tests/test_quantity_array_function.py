@@ -4,7 +4,7 @@
 import array_api_compat
 import numpy as np
 import pytest
-from numpy.testing import assert_allclose
+from numpy.testing import assert_allclose, assert_array_equal
 
 from astropy import units as u
 from astropy.units._quantity_array import Quantity
@@ -150,3 +150,129 @@ class TestConversion:
         decomposed = Dex(xp.asarray([1.0]), u.dex(u.km / u.s**2)).decompose()
 
         assert_quantity(decomposed, Dex, [4.0], u.dex(u.m / u.s**2), xp)
+
+
+class TestComparison:
+    def test_function_quantities(self, xp):
+        m = Magnitude(Quantity(xp.asarray([1.0, 2.0, 3.0]), u.Jy))
+        d = Dex(Quantity(xp.asarray(2.0), u.Jy))
+
+        assert_array_equal(np.from_dlpack(m == d), [False, True, False])
+        assert_array_equal(np.from_dlpack(m > d), [True, False, False])
+
+    def test_physical_quantities(self, xp):
+        # The comparison is in magnitudes, whichever argument comes first.
+        m = Magnitude(Quantity(xp.asarray([1.0, 2.0, 3.0]), u.Jy))
+        flux = Quantity(xp.asarray(1.5), u.Jy)
+        ns = m.__array_namespace__()
+
+        assert_array_equal(np.from_dlpack(m > flux), [True, False, False])
+        assert_array_equal(np.from_dlpack(flux < m), [True, False, False])
+        assert_array_equal(np.from_dlpack(ns.less(flux, m)), [True, False, False])
+
+    def test_incompatible_units(self, xp):
+        m = Magnitude(Quantity(xp.asarray([1.0, 2.0]), u.Jy))
+
+        with pytest.raises(u.UnitsError):
+            m < Quantity(xp.asarray(1.0), u.m)  # noqa: B015
+
+        with pytest.raises(u.UnitsError):
+            m < Magnitude(Quantity(xp.asarray(1.0), u.m))  # noqa: B015
+
+        with pytest.raises(u.UnitsError):
+            m <= Quantity(xp.asarray([1.0, 2.0]), u.mag)  # noqa: B015
+
+    def test_numbers(self, xp):
+        m = Magnitude(Quantity(xp.asarray([1.0, 2.0]), u.Jy))
+
+        # Zero, inf and nan can be compared with any unit.
+        assert_array_equal(np.from_dlpack(m < 0), [False, True])
+
+        with pytest.raises(u.UnitConversionError, match="dimensionless quantities"):
+            m > 1.0  # noqa: B015
+
+    def test_numbers_with_dimensionless_physical_unit(self, xp):
+        # The numbers are compared with the physical values, [1.0, 0.1].
+        m = Magnitude(xp.asarray([0.0, 2.5]))
+
+        assert_array_equal(np.from_dlpack(m < 0.5), [False, True])
+
+
+class TestAdditionSubtraction:
+    def test_function_quantities(self, xp):
+        # The physical units are multiplied or divided.
+        m1 = Magnitude(xp.asarray([1.0, 2.0]), u.mag(u.Jy))
+        m2 = Magnitude(xp.asarray([0.5]), u.mag(u.m**2))
+
+        assert_quantity(m1 + m2, Magnitude, [1.5, 2.5], u.mag(u.Jy * u.m**2), xp)
+        assert_quantity(m1 - m2, Magnitude, [0.5, 1.5], u.mag(u.Jy / u.m**2), xp)
+
+    def test_other_function_unit(self, xp):
+        # The result is in the function unit of the first argument.
+        m = Magnitude(xp.asarray([1.0]), u.mag(u.Jy))
+        d = Dex(xp.asarray([1.0]), u.dex(u.m))
+
+        assert_quantity(m + d, Magnitude, [-1.5], u.mag(u.Jy * u.m), xp)
+        assert_quantity(d + m, Dex, [0.6], u.dex(u.m * u.Jy), xp)
+
+    def test_plain_function_unit(self, xp):
+        m = Magnitude(xp.asarray([1.0]), u.mag(u.Jy))
+        q = Quantity(xp.asarray([0.5]), u.mag)
+
+        assert_quantity(m - q, Magnitude, [0.5], u.mag(u.Jy), xp)
+        assert_quantity(q - m, Magnitude, [-0.5], u.mag(1 / u.Jy), xp)
+
+    def test_numbers_and_physical_quantities(self, xp):
+        m = Magnitude(xp.asarray([1.0]), u.mag(u.Jy))
+        flux = Quantity(xp.asarray([1.0]), u.Jy)
+
+        with pytest.raises(u.UnitsError):
+            m + 1.0
+
+        with pytest.raises(u.UnitsError):
+            m - flux
+
+        with pytest.raises(u.UnitsError):
+            flux - m
+
+    def test_current_quantity_class(self):
+        m = Magnitude([1.0], u.mag(u.Jy))
+        ns = m.__array_namespace__()
+
+        result = ns.subtract(
+            u.Magnitude([1.0], u.mag(u.Jy)), u.Magnitude([0.5], u.mag(u.Jy))
+        )
+
+        assert type(result) is Magnitude
+        assert result.unit == u.mag()
+        assert_allclose(result.value, [0.5])
+
+
+class TestUnaryFunctions:
+    def test_function_unit_is_kept(self, xp):
+        m = Magnitude(xp.asarray([1.5, -2.5]), u.mag(u.Jy))
+        ns = m.__array_namespace__()
+
+        assert_quantity(ns.floor(m), Magnitude, [1.0, -3.0], u.mag(u.Jy), xp)
+        assert_quantity(ns.ceil(m), Magnitude, [2.0, -2.0], u.mag(u.Jy), xp)
+        assert_quantity(+m, Magnitude, [1.5, -2.5], u.mag(u.Jy), xp)
+
+    def test_plain_results(self, xp):
+        m = Magnitude(xp.asarray([-1.0, float("inf")]), u.mag(u.Jy))
+        ns = m.__array_namespace__()
+
+        assert_array_equal(np.from_dlpack(ns.isfinite(m)), [True, False])
+        assert_array_equal(np.from_dlpack(ns.sign(m)), [-1.0, 1.0])
+
+    def test_unsupported(self, xp):
+        m = Magnitude(xp.asarray([1.0]), u.mag(u.Jy))
+        ns = m.__array_namespace__()
+
+        with pytest.raises(u.UnitTypeError, match="Cannot use 'negative'"):
+            -m
+
+        with pytest.raises(u.UnitTypeError, match="Cannot use 'abs'"):
+            abs(m)
+
+        with pytest.raises(u.UnitTypeError, match="Cannot use 'sqrt'"):
+            ns.sqrt(m)

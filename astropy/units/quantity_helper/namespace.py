@@ -84,7 +84,7 @@ def _wrap(result, unit, args=()):
     source = _source(args)
 
     if source is None:
-        return _quantity_array.Quantity._new(result, unit)
+        return _quantity_array._quantity_class(unit)._new(result, unit)
 
     return source._new_like(result, unit)
 
@@ -135,6 +135,13 @@ def _converted(name, args, rule=same_unit):
 
     if not any(_is_quantity_unit(unit) for unit in units):
         return list(args), None
+
+    # Function units need astropy.units to be fully imported.
+    from astropy.units.function.core import FunctionUnitBase
+    from astropy.units.function.rules import function_rule
+
+    if any(isinstance(unit, FunctionUnitBase) for unit in units):
+        rule = function_rule(name)
 
     converters, unit = plan(rule, units, (("name", name),))
 
