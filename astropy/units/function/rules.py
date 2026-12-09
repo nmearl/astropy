@@ -166,7 +166,7 @@ FUNCTION_RULES = MappingProxyType(
         "divide": function_division,
         **dict.fromkeys(["mean", "max", "min"], invariant),
         **dict.fromkeys(["sum", "cumulative_sum"], function_sum),
-        **dict.fromkeys(["std", "diff"], difference),
+        **dict.fromkeys(["std", "diff", "ptp"], difference),
         **dict.fromkeys(["clip", "where", "concat", "stack"], first_function_unit),
         **dict.fromkeys(["searchsorted", "isin"], first_function_unit_to_plain),
         **dict.fromkeys(["matmul", "tensordot", "vecdot"], function_multiplication),

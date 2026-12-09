@@ -34,6 +34,7 @@ from .function_helpers import (
 )
 from .namespace import (
     _given,
+    _is_function_unit,
     _is_quantity_unit,
     _prod_plan,
     _rule_for,
@@ -70,6 +71,7 @@ def _single_array(
     array_name=None,
     to_own_unit=("initial", "mean"),
     check_precision=True,
+    rule_name=None,
 ):
     """Helper for a numpy function of a single array.
 
@@ -77,7 +79,9 @@ def _single_array(
     unit is given by ``result_unit(a)``. If that unit is None, the result is a
     plain array. The arguments named in to_own_unit are converted to the unit
     of the array. If not check_precision, they may lose precision when
-    converted, as for bounds that are not stored in the array.
+    converted, as for bounds that are not stored in the array. For function units,
+    the rule ``rule_name`` gives the result unit and the conversion of the array,
+    as in the namespace.
     """
     signature = inspect.signature(function)
     arr_name = array_name or next(iter(signature.parameters))
@@ -86,14 +90,20 @@ def _single_array(
         bound = signature.bind(*args, **kwargs)
         arguments = bound.arguments
         a = _as_quantity(arguments[arr_name])
-        unit = result_unit(a)
+
+        if rule_name is not None and _is_function_unit(a.unit):
+            rule = _rule_for(rule_name, (a.unit,), None)
+            (conv,), unit = plan(rule, (a.unit,), (("name", rule_name),))
+        else:
+            conv, unit = None, result_unit(a)
+
         out = arguments.pop("out", None)
 
         for name in to_own_unit:
             if (value := arguments.get(name)) is not None:
                 arguments[name] = a._to_own_unit(value, check_precision=check_precision)
 
-        arguments[arr_name] = _data_array(a)
+        arguments[arr_name] = apply_converter(_data_array(a), conv)
 
         return bound.args, bound.kwargs, unit, out
 
@@ -206,7 +216,8 @@ def _dimensionless(function):
         a = _as_quantity(arguments.pop(arr_name))
         out = arguments.pop("out", None)
 
-        (conv,), unit = plan(dimensionless_to_dimensionless, (a.unit,))
+        rule = _rule_for(function.__name__, (a.unit,), dimensionless_to_dimensionless)
+        (conv,), unit = plan(rule, (a.unit,))
 
         if "initial" in arguments:
             arguments["initial"] = a._to_own_unit(
@@ -525,9 +536,27 @@ KEEP_INFO = (
 )
 
 
+# The rules for function units (e.g. mag(Jy)) of numpy functions of a single
+# array that change the unit or need a conversion.
+FUNCTION_UNIT_RULES = {
+    np.sum: "sum",
+    np.nansum: "sum",
+    np.cumsum: "cumulative_sum",
+    np.cumulative_sum: "cumulative_sum",
+    np.nancumsum: "cumulative_sum",
+    np.std: "std",
+    np.nanstd: "std",
+    np.ptp: "ptp",
+    np.var: "var",
+    np.nanvar: "var",
+    np.diff: "diff",
+    np.ediff1d: "diff",
+}
+
+
 FUNCTIONS = {
     **{
-        function: _single_array(function)
+        function: _single_array(function, rule_name=FUNCTION_UNIT_RULES.get(function))
         for function in (
             np.sum,
             np.max,
@@ -558,7 +587,7 @@ FUNCTIONS = {
         )
     },
     **{function: _single_array(function, lambda a: None) for function in PLAIN_RESULTS},
-    np.var: _single_array(np.var, lambda a: a.unit**2),
+    np.var: _single_array(np.var, lambda a: a.unit**2, rule_name="var"),
     np.prod: _prod,
     **{
         function: _dimensionless(function)
@@ -570,7 +599,7 @@ FUNCTIONS = {
             np.i0,
         )
     },
-    np.nanvar: _single_array(np.nanvar, lambda a: a.unit**2),
+    np.nanvar: _single_array(np.nanvar, lambda a: a.unit**2, rule_name="var"),
     **{
         function: _quantile(function, dimensionless_unscaled)
         for function in (np.quantile, np.nanquantile)
@@ -631,7 +660,12 @@ FUNCTIONS = {
     },
     np.unique_all: _single_array(np.unique_all, lambda a: (a.unit, None, None, None)),
     np.searchsorted: _single_array(np.searchsorted, lambda a: None, to_own_unit=("v",)),
-    np.ediff1d: _single_array(np.ediff1d, to_own_unit=("to_end", "to_begin")),
+    np.diff: _single_array(
+        np.diff, to_own_unit=("prepend", "append"), rule_name="diff"
+    ),
+    np.ediff1d: _single_array(
+        np.ediff1d, to_own_unit=("to_end", "to_begin"), rule_name="diff"
+    ),
     **dict.fromkeys(
         (
             np.shares_memory,
@@ -658,7 +692,6 @@ FUNCTIONS = {
             np.append,
             np.insert,
             np.where,
-            np.diff,
             np.choose,
             np.select,
             np.copy,

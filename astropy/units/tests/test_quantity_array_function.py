@@ -519,3 +519,77 @@ class TestCommonUnit:
 
         with pytest.raises(u.UnitTypeError, match="dimensionless physical unit"):
             Magnitude(xp.asarray([1.0]), u.mag(u.Jy)) @ m
+
+
+class TestNumpyFunctions:
+    def test_function_unit_is_kept(self):
+        m = Magnitude(np.asarray([1.0, 2.0, 6.0]), u.mag(u.Jy))
+
+        assert_quantity(np.mean(m), Magnitude, 3.0, u.mag(u.Jy), np)
+        assert_quantity(np.median(m), Magnitude, 2.0, u.mag(u.Jy), np)
+        assert_quantity(np.max(m), Magnitude, 6.0, u.mag(u.Jy), np)
+
+    def test_differences(self):
+        m = Magnitude(np.asarray([1.0, 2.0, 6.0]), u.mag(u.Jy))
+
+        assert_quantity(np.std(m), Magnitude, 2.160247, u.mag(), np)
+        assert_quantity(np.nanstd(m), Magnitude, 2.160247, u.mag(), np)
+        assert_quantity(np.ptp(m), Magnitude, 5.0, u.mag(), np)
+        assert_quantity(np.diff(m), Magnitude, [1.0, 4.0], u.mag(), np)
+        assert_quantity(np.ediff1d(m), Magnitude, [1.0, 4.0], u.mag(), np)
+        assert_quantity(np.var(m), Quantity, 4.666667, u.mag**2, np)
+        assert_quantity(np.nanvar(m), Quantity, 4.666667, u.mag**2, np)
+
+    def test_diff_prepend(self):
+        m = Magnitude(np.asarray([1.0, 2.0]), u.mag(u.Jy))
+
+        result = np.diff(m, prepend=Dex(np.asarray([0.0]), u.dex(u.Jy)))
+
+        assert_quantity(result, Magnitude, [1.0, 1.0], u.mag(), np)
+
+    def test_sums(self):
+        m = Magnitude(np.asarray([1.0, 2.0, 6.0]))
+
+        assert_quantity(np.sum(m), Magnitude, 9.0, u.mag(), np)
+        assert_quantity(np.nansum(m), Magnitude, 9.0, u.mag(), np)
+        assert_quantity(np.cumsum(m), Magnitude, [1.0, 3.0, 9.0], u.mag(), np)
+
+        # A scaled dimensionless physical unit is converted to the function unit.
+        m = Magnitude(np.asarray([1.0, 2.0]), u.mag(u.m / u.cm))
+
+        assert_quantity(np.sum(m), Magnitude, -7.0, u.mag(), np)
+
+    def test_sums_require_dimensionless_physical_unit(self):
+        m = Magnitude(np.asarray([1.0, 2.0]), u.mag(u.Jy))
+
+        with pytest.raises(u.UnitTypeError, match="dimensionless physical unit"):
+            np.sum(m)
+
+        with pytest.raises(u.UnitTypeError, match="dimensionless physical unit"):
+            np.cumsum(m)
+
+    def test_products(self):
+        m = Magnitude(np.asarray([1.0, 2.0]))
+
+        with pytest.raises(u.UnitTypeError, match="Cannot use 'prod'"):
+            np.prod(m)
+
+        with pytest.raises(u.UnitTypeError, match="Cannot use 'cumprod'"):
+            np.cumprod(m)
+
+        with pytest.raises(u.UnitTypeError, match="Cannot use 'nanprod'"):
+            np.nanprod(m)
+
+    def test_methods_with_numpy_arguments(self):
+        # Methods with arguments such as where and out use numpy functions.
+        m = Magnitude(np.asarray([1.0, 2.0, 6.0]))
+
+        result = m.sum(where=np.asarray([True, True, False]))
+
+        assert_quantity(result, Magnitude, 3.0, u.mag(), np)
+
+        out = Magnitude(np.asarray(0.0), u.mag(u.Jy))
+        result = Magnitude(np.asarray([1.0, 2.0, 6.0]), u.mag(u.Jy)).std(out=out)
+
+        assert result is out
+        assert_quantity(out, Magnitude, 2.160247, u.mag(), np)

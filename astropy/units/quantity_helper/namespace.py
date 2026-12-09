@@ -59,13 +59,19 @@ def _is_quantity_unit(unit):
     return unit is not None and unit is not ARBITRARY
 
 
-def _rule_for(name, units, rule):
-    """``rule``, or the rule for function units if any of ``units`` is one."""
+def _is_function_unit(unit):
+    """Whether ``unit`` is a function unit."""
     # Function units need astropy.units to be fully imported.
     from astropy.units.function.core import FunctionUnitBase
-    from astropy.units.function.rules import function_rule
 
-    if any(isinstance(unit, FunctionUnitBase) for unit in units):
+    return isinstance(unit, FunctionUnitBase)
+
+
+def _rule_for(name, units, rule):
+    """``rule``, or the rule for function units if any of ``units`` is one."""
+    if any(_is_function_unit(unit) for unit in units):
+        from astropy.units.function.rules import function_rule
+
         return function_rule(name)
 
     return rule
