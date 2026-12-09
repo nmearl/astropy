@@ -81,6 +81,15 @@ def _is_operand(x):
     ) or array_api_compat.is_array_api_obj(x)
 
 
+def _is_integral(value):
+    """Whether ``value`` has an integer data type."""
+    # Faster than isdtype for numpy arrays.
+    if isinstance(value, np.ndarray):
+        return value.dtype.kind in "iu"
+
+    return array_namespace(value).isdtype(value.dtype, "integral")
+
+
 def _quantity_class(unit):
     """The class of quantities that can hold ``unit``."""
     if isinstance(unit, (UnitBase, StructuredUnit)):
@@ -195,11 +204,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
             value = value.astype(np.float64)
 
-        if (
-            upcast
-            and xp.isdtype(value.dtype, "integral")
-            and _upcast_int_to_float(dtype)
-        ):
+        if upcast and _is_integral(value) and _upcast_int_to_float(dtype):
             device = array_api_compat.device(value)
             value = xp.astype(value, default_floating_dtype(xp, device))
 
@@ -412,7 +417,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         value = _to_unit(value, self._unit if unit is None else unit)
         xp = array_namespace(self._value)
 
-        if check_precision and xp.isdtype(self.dtype, "integral"):
+        if check_precision and _is_integral(self._value):
             value = xp.asarray(value)
 
             if not xp.can_cast(value.dtype, self.dtype) and not bool(

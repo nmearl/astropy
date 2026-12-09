@@ -12,6 +12,7 @@ import array_api_compat
 import numpy as np
 
 from astropy.units import _quantity_array
+from astropy.units.core import UnitBase
 from astropy.units.quantity import Quantity as _LegacyQuantity
 from astropy.utils.compat.array_api import default_floating_dtype
 
@@ -60,7 +61,11 @@ def _is_quantity_unit(unit):
 
 
 def _is_function_unit(unit):
-    """Whether ``unit`` is a function unit."""
+    """Whether ``unit`` is a function unit (e.g. mag(Jy))."""
+    # Plain units are the common case, and need no import.
+    if unit is None or unit is ARBITRARY or isinstance(unit, UnitBase):
+        return False
+
     # Function units need astropy.units to be fully imported.
     from astropy.units.function.core import FunctionUnitBase
 
@@ -423,7 +428,8 @@ class QuantityNamespace:
             (_,), unit = plan(static_power, (u1,), (("exponent", x2),))
             exponent = int(x2) if isinstance(x2, numbers.Integral) else float(x2)
 
-            return _wrap(self._xp.pow(v1, exponent), unit, (x1,))
+            # The operator, which numpy computes faster for exponents like 2 and 0.5.
+            return _wrap(v1**exponent, unit, (x1,))
 
         values, unit = _converted("pow", (x1, x2), array_power)
 
