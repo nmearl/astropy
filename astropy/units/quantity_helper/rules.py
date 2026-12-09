@@ -9,7 +9,12 @@ from collections.abc import Callable, Mapping
 from types import MappingProxyType
 from typing import Any
 
-from astropy.units.core import dimensionless_unscaled, get_current_unit_registry
+from astropy.units.core import (
+    UnitBase,
+    dimensionless_unscaled,
+    get_current_unit_registry,
+    unit_scale_converter,
+)
 from astropy.units.errors import UnitConversionError, UnitsError, UnitTypeError
 from astropy.units.si import radian
 
@@ -70,8 +75,16 @@ def _unit_or_dimensionless(unit):
 
 @functools.lru_cache(maxsize=4096)
 def _scale(from_unit, to_unit) -> float:
-    """Scale from ``from_unit`` to ``to_unit``, ignoring equivalencies."""
-    return _unit_or_dimensionless(from_unit)._to(to_unit)
+    """Scale from ``from_unit`` to ``to_unit``, ignoring equivalencies.
+
+    Function units (e.g. mag(Jy)) have no scale; for those, this is None.
+    """
+    from_unit = _unit_or_dimensionless(from_unit)
+
+    if not (isinstance(from_unit, UnitBase) and isinstance(to_unit, UnitBase)):
+        return None
+
+    return from_unit._to(to_unit)
 
 
 def converter(from_unit, to_unit, name: str = "") -> Converter:
@@ -82,24 +95,30 @@ def converter(from_unit, to_unit, name: str = "") -> Converter:
     try:
         scale = _scale(from_unit, to_unit)
     except UnitsError:
-        try:
-            # Enabled equivalencies (e.g. dimensionless_angles, temperature).
-            return _unit_or_dimensionless(from_unit)._get_converter(to_unit)
-        except UnitsError:
-            what = f"'{name}'" if name else "function"
+        scale = None
 
-            if from_unit is None:
-                raise UnitConversionError(
-                    f"Can only apply {what} to quantities with dimensionless units "
-                    f"when combined with non-quantity input (got unit '{to_unit}')."
-                ) from None
+    if scale is not None:
+        return None if scale == 1.0 else float(scale)
 
+    try:
+        # Function units (e.g. mag(Jy)) and enabled equivalencies (e.g.
+        # dimensionless_angles, temperature).
+        conv = _unit_or_dimensionless(from_unit)._get_converter(to_unit)
+    except UnitsError:
+        what = f"'{name}'" if name else "function"
+
+        if from_unit is None:
             raise UnitConversionError(
-                f"Can only apply {what} to quantities with compatible dimensions "
-                f"(got '{from_unit}' and '{to_unit}')."
+                f"Can only apply {what} to quantities with dimensionless units "
+                f"when combined with non-quantity input (got unit '{to_unit}')."
             ) from None
 
-    return None if scale == 1.0 else float(scale)
+        raise UnitConversionError(
+            f"Can only apply {what} to quantities with compatible dimensions "
+            f"(got '{from_unit}' and '{to_unit}')."
+        ) from None
+
+    return None if conv is unit_scale_converter else conv
 
 
 def _require(unit, target, name, kind):

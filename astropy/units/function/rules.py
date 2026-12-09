@@ -19,16 +19,6 @@ from astropy.units.quantity_helper.rules import (
 from .core import FunctionUnitBase
 
 
-def _converter(from_unit, to_unit):
-    """Return the converter from ``from_unit`` to ``to_unit``, for function units."""
-    if from_unit is ARBITRARY:
-        return None
-
-    from_unit = _unit_or_dimensionless(from_unit)
-
-    return None if from_unit == to_unit else from_unit._get_converter(to_unit)
-
-
 def same_function_unit(*units, name=""):
     """Convert all to a common function unit consistent with the result."""
     if None in units:
@@ -37,7 +27,7 @@ def same_function_unit(*units, name=""):
         target = next(unit for unit in units if isinstance(unit, FunctionUnitBase))
 
     try:
-        return tuple(_converter(unit, target) for unit in units), target
+        return tuple(converter(unit, target, name) for unit in units), target
     except UnitConversionError:
         if target is not dimensionless_unscaled or None not in units:
             raise
@@ -94,7 +84,7 @@ def _plain(unit, name):
             f"physical unit (got '{unit}')."
         )
 
-    return _converter(unit, unit.function_unit), unit.function_unit
+    return converter(unit, unit.function_unit, name), unit.function_unit
 
 
 def _function_product(rule, unit1, unit2, name):
@@ -123,6 +113,45 @@ def function_division(unit1, unit2, name=""):
     return _function_product(division, unit1, unit2, name)
 
 
+def first_function_unit(*units, name=""):
+    """Convert all to the first function unit, which is the unit of the result.
+
+    Numbers are taken to be dimensionless (e.g. a bound of 1 for clip is 0 mag).
+    """
+    target = next(unit for unit in units if isinstance(unit, FunctionUnitBase))
+
+    return tuple(converter(unit, target, name) for unit in units), target
+
+
+def first_function_unit_to_plain(*units, name=""):
+    """Convert all to the first function unit; the result is plain."""
+    converters, _ = first_function_unit(*units, name=name)
+
+    return converters, None
+
+
+def difference(*units, name=""):
+    """f(x, ...) is a difference of values of x (e.g. std, diff).
+
+    A difference of logarithms has a dimensionless physical unit (e.g. mag()).
+    """
+    converters, unit = first_function_unit(*units, name=name)
+
+    return converters, unit._copy(dimensionless_unscaled)
+
+
+def variance(unit, name=""):
+    """f(x) is the variance of x, in the function unit squared (e.g. mag2)."""
+    return (None,), unit.function_unit**2
+
+
+def function_sum(unit, name=""):
+    """f(x) is a sum of x, which requires a dimensionless physical unit."""
+    conv, _ = _plain(unit, name)
+
+    return (conv,), unit._copy(dimensionless_unscaled)
+
+
 FUNCTION_RULES = MappingProxyType(
     {
         **dict.fromkeys(["isfinite", "isinf", "isnan", "sign", "signbit"], to_plain),
@@ -135,6 +164,13 @@ FUNCTION_RULES = MappingProxyType(
         "subtract": log_subtract,
         "multiply": function_multiplication,
         "divide": function_division,
+        **dict.fromkeys(["mean", "max", "min"], invariant),
+        **dict.fromkeys(["sum", "cumulative_sum"], function_sum),
+        **dict.fromkeys(["std", "diff"], difference),
+        **dict.fromkeys(["clip", "where", "concat", "stack"], first_function_unit),
+        **dict.fromkeys(["searchsorted", "isin"], first_function_unit_to_plain),
+        **dict.fromkeys(["matmul", "tensordot", "vecdot"], function_multiplication),
+        "var": variance,
     }
 )
 

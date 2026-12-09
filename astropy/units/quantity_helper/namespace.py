@@ -28,6 +28,7 @@ from .rules import (
     array_power,
     converter,
     dimensionless_to_dimensionless,
+    invariant,
     is_literal_arbitrary,
     multiplication,
     plan,
@@ -112,7 +113,10 @@ def apply_converter(value, conv):
         return value
 
     if type(conv) is not float:
-        return conv(value)
+        result = conv(value)
+
+        # Keep python numbers
+        return float(result) if type(value) in (int, float) else result
 
     if isinstance(value, np.ndarray):
         if value.dtype.kind in "biu":
@@ -177,11 +181,23 @@ def _reject(f, name):
 
 
 def _same(f, name):
-    """f(x, ...) on the value of x, with the unit of x (e.g. sum, reshape)."""
+    """f(x, ...) on the value of x, with the unit of x (e.g. reshape, sort)."""
 
     def func(x, /, *args, **kwargs):
         _check_arguments(name, args, kwargs)
         value, unit = split(x)
+
+        return _wrap(f(value, *args, **kwargs), unit, (x,))
+
+    return func
+
+
+def _reduction(f, name):
+    """f(x, ...) on the value of x, with the unit given by the rules (e.g. sum, std)."""
+
+    def func(x, /, *args, **kwargs):
+        _check_arguments(name, args, kwargs)
+        (value,), unit = _converted(name, (x,), invariant)
 
         return _wrap(f(value, *args, **kwargs), unit, (x,))
 
@@ -212,7 +228,9 @@ def _function(xp, name):
         function = _elementwise(f, name, BINARY_RULES[name])
     elif name in REJECT_QUANTITY:
         function = _reject(f, name)
-    elif name in REDUCTION_SAME or name in SHAPE_SAME:
+    elif name in REDUCTION_SAME:
+        function = _reduction(f, name)
+    elif name in SHAPE_SAME:
         function = _same(f, name)
     elif name in REDUCTION_PLAIN or name in SHAPE_PLAIN:
         function = _plain(f, name)
@@ -353,7 +371,8 @@ def _prod_plan(unit, shape, axis):
         if all(isinstance(size, int) for size in sizes):
             n = math.prod(sizes)
 
-    (conv,), unit = plan(prod_rule, (unit,), (("n", n),))
+    rule = _rule_for("prod", (unit,), prod_rule)
+    (conv,), unit = plan(rule, (unit,), (("n", n),))
 
     return conv, unit
 
@@ -452,10 +471,8 @@ class QuantityNamespace:
     def var(self, x, /, **kwargs):
         """Variance, with the unit of x squared."""
         _check_arguments("var", (), kwargs)
-        value, unit = split(x)
 
-        if _is_quantity_unit(unit):
-            _, unit = plan(static_power, (unit,), (("exponent", 2),))
+        (value,), unit = _converted("var", (x,), UNARY_RULES["square"])
 
         return _wrap(self._xp.var(value, **kwargs), unit, (x,))
 

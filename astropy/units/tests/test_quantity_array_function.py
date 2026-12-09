@@ -381,3 +381,141 @@ def test_numpy_ufuncs():
 
     with pytest.raises(u.UnitTypeError, match="Cannot use 'negative'"):
         np.negative(m)
+
+
+class TestReductions:
+    def test_function_unit_is_kept(self, xp):
+        m = Magnitude(xp.asarray([1.0, 2.0, 6.0]), u.mag(u.Jy))
+        ns = m.__array_namespace__()
+
+        assert_quantity(ns.mean(m), Magnitude, 3.0, u.mag(u.Jy), xp)
+        assert_quantity(ns.max(m), Magnitude, 6.0, u.mag(u.Jy), xp)
+        assert_quantity(ns.min(m), Magnitude, 1.0, u.mag(u.Jy), xp)
+
+    def test_differences(self, xp):
+        # Differences of logarithms have a dimensionless physical unit.
+        m = Magnitude(xp.asarray([1.0, 2.0, 6.0]), u.mag(u.Jy))
+        ns = m.__array_namespace__()
+
+        assert_quantity(ns.std(m), Magnitude, 2.160247, u.mag(), xp)
+        assert_quantity(ns.diff(m), Magnitude, [1.0, 4.0], u.mag(), xp)
+        assert_quantity(ns.var(m), Quantity, 4.666667, u.mag**2, xp)
+
+    def test_diff_prepend_append(self, xp):
+        m = Magnitude(xp.asarray([1.0, 2.0]), u.mag(u.Jy))
+        ns = m.__array_namespace__()
+
+        result = ns.diff(
+            m,
+            prepend=Dex(xp.asarray([0.0]), u.dex(u.Jy)),
+            append=Quantity(xp.asarray([1.0]), u.Jy),
+        )
+
+        assert_quantity(result, Magnitude, [1.0, 1.0, -2.0], u.mag(), xp)
+
+    def test_sums(self, xp):
+        m = Magnitude(xp.asarray([1.0, 2.0, 6.0]))
+        ns = m.__array_namespace__()
+
+        assert_quantity(ns.sum(m), Magnitude, 9.0, u.mag(), xp)
+        assert_quantity(ns.cumulative_sum(m), Magnitude, [1.0, 3.0, 9.0], u.mag(), xp)
+
+        # A scaled dimensionless physical unit is converted to the function unit.
+        m = Magnitude(xp.asarray([1.0, 2.0]), u.mag(u.m / u.cm))
+
+        assert_quantity(ns.sum(m), Magnitude, -7.0, u.mag(), xp)
+
+    def test_sums_require_dimensionless_physical_unit(self, xp):
+        m = Magnitude(xp.asarray([1.0, 2.0]), u.mag(u.Jy))
+        ns = m.__array_namespace__()
+
+        with pytest.raises(u.UnitTypeError, match="dimensionless physical unit"):
+            ns.sum(m)
+
+        with pytest.raises(u.UnitTypeError, match="dimensionless physical unit"):
+            ns.cumulative_sum(m)
+
+    def test_products(self, xp):
+        m = Magnitude(xp.asarray([1.0, 2.0]))
+        ns = m.__array_namespace__()
+
+        with pytest.raises(u.UnitTypeError, match="Cannot use 'prod'"):
+            ns.prod(m)
+
+        with pytest.raises(u.UnitTypeError, match="Cannot use 'cumulative_prod'"):
+            ns.cumulative_prod(m)
+
+    def test_shape_functions(self, xp):
+        m = Magnitude(xp.asarray([[2.0, 1.0], [3.0, 4.0]]), u.mag(u.Jy))
+        ns = m.__array_namespace__()
+
+        assert_quantity(
+            ns.reshape(m, (4,)), Magnitude, [2.0, 1.0, 3.0, 4.0], u.mag(u.Jy), xp
+        )
+        assert_quantity(
+            ns.sort(m, axis=1), Magnitude, [[1.0, 2.0], [3.0, 4.0]], u.mag(u.Jy), xp
+        )
+        assert int(ns.argmax(m)) == 3
+
+
+class TestCommonUnit:
+    def test_clip_and_where(self, xp):
+        m = Magnitude(xp.asarray([1.0, 2.0, 6.0]), u.mag(u.Jy))
+        ns = m.__array_namespace__()
+        # 0.2 dex is -0.5 mag.
+        low = Dex(xp.asarray(0.2), u.dex(u.Jy))
+        high = Magnitude(xp.asarray(3.0), u.mag(u.Jy))
+
+        assert_quantity(
+            ns.clip(m, low, high), Magnitude, [1.0, 2.0, 3.0], u.mag(u.Jy), xp
+        )
+
+        result = ns.where(m > high, low, m)
+
+        assert_quantity(result, Dex, [-0.4, -0.8, 0.2], u.dex(u.Jy), xp)
+
+    def test_numbers_are_dimensionless(self, xp):
+        # A bound of 1 is 0 mag.
+        m = Magnitude(xp.asarray([-1.0, 2.0]))
+        ns = m.__array_namespace__()
+
+        assert_quantity(ns.clip(m, 1.0), Magnitude, [0.0, 2.0], u.mag(), xp)
+
+        with pytest.raises(u.UnitConversionError, match="dimensionless"):
+            ns.clip(Magnitude(xp.asarray([1.0]), u.mag(u.Jy)), 1.0)
+
+    def test_concat_and_stack(self, xp):
+        m = Magnitude(xp.asarray([1.0, 2.0]), u.mag(u.Jy))
+        d = Dex(xp.asarray([0.4]), u.dex(u.Jy))
+        ns = m.__array_namespace__()
+
+        assert_quantity(ns.concat([m, d]), Magnitude, [1.0, 2.0, -1.0], u.mag(u.Jy), xp)
+
+        result = ns.stack([m, Quantity(xp.asarray([1.0, 10.0]), u.Jy)])
+
+        assert_quantity(result, Magnitude, [[1.0, 2.0], [0.0, -2.5]], u.mag(u.Jy), xp)
+
+        with pytest.raises(u.UnitConversionError):
+            ns.concat([m, Magnitude(xp.asarray([1.0]), u.mag(u.m))])
+
+    def test_searching(self, xp):
+        m = Magnitude(xp.asarray([-1.0, 0.0, 1.0]), u.mag(u.Jy))
+        ns = m.__array_namespace__()
+        # 0.4 dex is -1 mag.
+        d = Dex(xp.asarray([0.4]), u.dex(u.Jy))
+
+        assert_array_equal(np.from_dlpack(ns.searchsorted(m, d)), [0])
+
+        if xp.__name__ != "array_api_strict":
+            # array-api-strict only allows integers in isin.
+            result = ns.isin(m, d)
+
+            assert_array_equal(np.from_dlpack(result), [True, False, False])
+
+    def test_products(self, xp):
+        m = Magnitude(xp.asarray([[1.0, 2.0], [3.0, 4.0]]))
+
+        assert_quantity(m @ m, Quantity, [[7.0, 10.0], [15.0, 22.0]], u.mag**2, xp)
+
+        with pytest.raises(u.UnitTypeError, match="dimensionless physical unit"):
+            Magnitude(xp.asarray([1.0]), u.mag(u.Jy)) @ m
