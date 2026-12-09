@@ -1193,17 +1193,28 @@ def gradient(f, *varargs, **kwargs):
 
 
 @function_helper
-def logspace(start, stop, *args, **kwargs):
-    from astropy.units import LogQuantity, dex
+def logspace(start, stop, num=50, endpoint=True, base=10.0, dtype=None, axis=0):
+    from astropy.units import LogUnit, dex
 
-    if not isinstance(start, LogQuantity) or not isinstance(stop, LogQuantity):
+    if not all(isinstance(getattr(x, "unit", None), LogUnit) for x in (start, stop)):
         raise NotImplementedError
+
+    if np.any(np.not_equal(base, 10.0)):
+        raise TypeError(
+            "logarithmic quantities set the base of logspace with their unit."
+        )
 
     # Get unit from end point as for linspace.
     stop = stop.to(dex(stop.unit.physical_unit))
     start = start.to(stop.unit)
     unit = stop.unit.physical_unit
-    return (start.value, stop.value) + args, kwargs, unit, None
+
+    return (
+        (start.value, stop.value, num, endpoint),
+        {"dtype": dtype, "axis": axis},
+        unit,
+        None,
+    )
 
 
 @function_helper
