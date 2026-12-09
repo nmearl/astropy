@@ -8,6 +8,7 @@ import math
 import numbers
 
 import numpy as np
+from numpy.lib import recfunctions as rfn
 
 from astropy.units import _quantity_array
 from astropy.units.core import dimensionless_unscaled
@@ -776,6 +777,9 @@ FUNCTIONS = {
             np.tri,
             np.genfromtxt,
             np.loadtxt,
+            rfn.structured_to_unstructured,
+            rfn.unstructured_to_structured,
+            rfn.merge_arrays,
         )
     },
 }

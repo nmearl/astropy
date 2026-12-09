@@ -184,12 +184,10 @@ class TestConstruction:
         with pytest.raises(u.UnitTypeError, match="require normal units"):
             Quantity(u.Dex(1.0, u.dex(u.cm / u.s**2)))
 
-    def test_structured_units_are_not_supported(self):
-        with pytest.raises(NotImplementedError):
-            Quantity(u.Quantity((1.0, 2.0), u.Unit("(m, s)")))
-
-        with pytest.raises(NotImplementedError):
-            Quantity(1.0, u.Unit("(m, s)"))
+    def test_structured_units_need_structured_arrays(self, xp):
+        # Only numpy has structured dtypes.
+        with pytest.raises(ValueError):
+            Quantity(xp.asarray([1.0, 2.0]), u.Unit("(m, s)"))
 
     def test_list_of_quantities(self, xp):
         result = Quantity([q(xp, 1.0, u.m), q(xp, 2.0, u.cm)])

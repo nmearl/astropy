@@ -3285,6 +3285,173 @@ class TestNonNumericValues:
         assert np.shares_memory(result.value, a)
 
 
+class TestStructuredUnits:
+    def test_creation(self):
+        pv = np.array([(1.0, 0.25), (2.0, 0.5)], [("p", "f8"), ("v", "f8")])
+
+        result = Quantity(pv, "km, km/s")
+
+        assert isinstance(result.unit, u.StructuredUnit)
+        # The field names come from the dtype.
+        assert result.unit["p"] == u.km
+        assert result.unit["v"] == u.km / u.s
+        assert np.all(result.value == pv)
+
+        with pytest.raises(ValueError):
+            Quantity(pv, "(km, km/s), s")
+
+    def test_creation_from_tuples(self):
+        result = Quantity([(1.0, 0.25), (2.0, 0.5)], u.Unit("km, km/s"))
+
+        assert result.dtype.names == ("f0", "f1")
+        assert_array_equal(result.value["f1"], [0.25, 0.5])
+
+    def test_creation_without_unit(self):
+        pv = np.array([(1.0, 0.25)], [("p", "f8"), ("v", "f8")])
+
+        result = Quantity(pv)
+
+        assert result.unit == u.StructuredUnit((u.one, u.one))
+        # All fields are dimensionless.
+        assert np.all(np.asarray(result) == pv)
+
+    def test_fields(self):
+        pv_t = np.array(
+            [((1.0, 0.25), 3.0), ((2.0, 0.5), 4.0)],
+            [("pv", [("p", "f8"), ("v", "f8")]), ("t", "f8")],
+        )
+        a = Quantity(pv_t, "(km, km/s), s")
+
+        result = a["pv"]["p"]
+
+        assert type(result) is Quantity
+        assert result.unit == u.km
+        assert_array_equal(result.value, [1.0, 2.0])
+        assert np.shares_memory(result.value, a.value)
+        assert a["pv"].unit == u.Unit("km, km/s")
+
+    def test_function_unit_fields(self):
+        from astropy.units.function._quantity_array import Magnitude
+
+        mag_t = np.array([(20.0, 10.0)], [("mag", "f8"), ("t", "f8")])
+        a = Quantity(mag_t, "mag(ST), s")
+
+        assert type(a["mag"]) is Magnitude
+        assert a["mag"].unit == u.STmag
+
+    def test_setitem(self):
+        pv = np.array([(1.0, 0.25), (2.0, 0.5)], [("p", "f8"), ("v", "f8")])
+        a = Quantity(pv, "km, km/s")
+
+        a[1] = Quantity([(3.0, 2.0)], u.Unit("m, m/s"))
+
+        assert_array_equal(a.value["p"], [1.0, 0.003])
+        assert_array_equal(a.value["v"], [0.25, 0.002])
+
+        a["v"] = Quantity(1000.0, u.m / u.s)
+
+        assert_array_equal(a.value["v"], [1.0, 1.0])
+
+        with pytest.raises(u.UnitsError):
+            a[0] = Quantity([(1.0, 1.0)], u.Unit("m, m"))
+
+        with pytest.raises(u.UnitsError):
+            a["v"] = Quantity(1.0, u.m)
+
+    def test_conversion(self):
+        pv = np.array([(1.0, 0.25), (2.0, 0.5)], [("p", "f8"), ("v", "f8")])
+        a = Quantity(pv, "km, km/s")
+
+        result = a.to(("m", "m/s"))
+
+        assert result.unit["p"] == u.m
+        assert result.unit["v"] == u.m / u.s
+        assert_array_equal(result.value["p"], [1000.0, 2000.0])
+        assert_array_equal(result.value["v"], [250.0, 500.0])
+
+        value = a.to_value(("m", "m/s"))
+
+        assert_array_equal(value["v"], [250.0, 500.0])
+
+        assert np.shares_memory((a << u.Unit("km, km/s")).value, a.value)
+        assert not np.shares_memory(a.to(a.unit).value, a.value)
+
+    def test_conversion_to_plain_unit(self):
+        # A plain unit applies to each field.
+        pv = np.array([(1.0, 2.0)], [("a", "f8"), ("b", "f8")])
+        a = Quantity(pv, "km, m")
+
+        result = a.to_value(u.m)
+
+        assert_array_equal(result["a"], [1000.0])
+        assert_array_equal(result["b"], [2.0])
+
+        with pytest.raises(TypeError, match="would drop the unit"):
+            np.asarray(a)
+
+    def test_si_cgs(self):
+        pv_t = np.array(
+            [((1.0, 0.25), 3.0)],
+            [("pv", [("p", "f8"), ("v", "f8")]), ("t", "f8")],
+        )
+        a = Quantity(pv_t, "(km, km/s), min")
+
+        si = a.si
+
+        assert si.unit == u.Unit("(m, m/s), s")
+        assert_array_equal(si.value["pv"]["p"], [1000.0])
+        assert_array_equal(si.value["t"], [180.0])
+
+        cgs = a.cgs
+
+        assert cgs.unit == u.Unit("(cm, cm/s), s")
+        assert_array_equal(cgs.value["pv"]["v"], [25000.0])
+
+    def test_equality(self):
+        pv = np.array([(1.0, 0.25), (2.0, 0.5)], [("p", "f8"), ("v", "f8")])
+        a = Quantity(pv, "km, km/s")
+
+        assert_array_equal(a == a, [True, True])
+        assert_array_equal(a != a, [False, False])
+        assert_array_equal(a.to(("m", "m/s")) == a, [True, True])
+        assert_array_equal(a == a[1], [False, True])
+        assert_array_equal(a != a[1], [True, False])
+
+        # Quantities with other units or another structure are not equal.
+        assert (a == Quantity(pv, "km, s")) is False
+        assert (a != Quantity(pv, "km, s")) is True
+
+        b = Quantity(np.array([((1.0, 0.25), 3.0)], [("pv", pv.dtype), ("t", "f8")]))
+
+        assert (a == b) is False
+        assert (a != b) is True
+
+    def test_recfunctions(self):
+        from numpy.lib import recfunctions as rfn
+
+        a = Quantity([(0.0, 0.6)], u.Unit("eV, keV"))
+
+        result = rfn.structured_to_unstructured(a)
+
+        assert result.unit == u.eV
+        assert_array_equal(result.value, [[0.0, 600.0]])
+
+        dtype = np.dtype([("f1", "f8"), ("f2", "f8")])
+
+        result = rfn.unstructured_to_structured(Quantity([[1.0, 2.0]], u.m), dtype)
+
+        assert result.unit == u.Unit("m, m")
+        assert result.unit["f2"] == u.m
+
+        b = Quantity([1.0, 2.0], u.s)
+
+        result = rfn.merge_arrays((Quantity([3.0, 4.0], u.m), b))
+
+        assert result.unit["f0"] == u.m
+        assert result.unit["f1"] == u.s
+        assert_array_equal(result.value["f1"], [1.0, 2.0])
+
+
 class TestResultClass:
     def test_subclass(self):
         result = np.add(MyQuantity([1.0, 2.0], u.m), Quantity(1.0, u.m))

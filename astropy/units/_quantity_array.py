@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import numbers
+import operator
 
 import array_api_compat
 import numpy as np
@@ -22,24 +23,15 @@ from astropy.units.quantity_helper import namespace as _namespace
 from astropy.units.quantity_helper import numpy_compat as _numpy_compat
 from astropy.units.quantity_helper.converters import can_have_arbitrary_unit
 from astropy.units.quantity_helper.rules import converter
-from astropy.units.structured import StructuredUnit
+from astropy.units.structured import StructuredUnit, _structured_unit_like_dtype
 from astropy.utils.compat.array_api import array_namespace, default_floating_dtype
 
 __all__ = ["Quantity"]
 
 
 def _as_unit(unit):
-    """Convert ``unit`` to a unit.
-
-    Structured units are not yet supported.
-    """
+    """Convert ``unit`` to a unit."""
     unit = Unit(unit)
-
-    # TODO: support structured units.
-    if isinstance(unit, StructuredUnit):
-        raise NotImplementedError(
-            f"quantities with {type(unit).__name__} units are not yet supported."
-        )
 
     return unit
 
@@ -91,7 +83,7 @@ def _is_operand(x):
 
 def _quantity_class(unit):
     """The class of quantities that can hold ``unit``."""
-    if isinstance(unit, UnitBase):
+    if isinstance(unit, (UnitBase, StructuredUnit)):
         return Quantity
 
     from astropy.units.function import _quantity_array as _function
@@ -145,6 +137,8 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
     a new quantity.
     """
 
+    _default_unit = dimensionless_unscaled
+
     # A __dict__ for info and attributes of subclasses, and __weakref__ for info.
     __slots__ = ("__dict__", "__weakref__", "_unit", "_value")
 
@@ -159,6 +153,8 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             value = elements[0].__array_namespace__().stack(elements)
             copy = None
 
+        default_unit = False
+
         if isinstance(value, Quantity):
             if unit is not None:
                 value = value.to(unit, copy=False)
@@ -168,13 +164,25 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             unit = _as_unit(value.unit if unit is None else unit)
             value = value.to_value(unit)
         else:
-            unit = dimensionless_unscaled if unit is None else _as_unit(unit)
+            default_unit = unit is None
+            unit = type(self)._default_unit if default_unit else _as_unit(unit)
 
         upcast = dtype is np._NoValue or dtype is np.inexact
+
+        if isinstance(unit, StructuredUnit) and upcast and not hasattr(value, "dtype"):
+            # numpy treats tuples as lower levels of the array; the structure of
+            # the unit gives the structured dtype.
+            dtype = unit._recursively_get_dtype(value)
+            upcast = False
+
         xp = array_namespace(value)
         value = xp.asarray(
             value, dtype=None if upcast else dtype, device=device, copy=copy
         )
+
+        if default_unit and isinstance(value, np.ndarray) and value.dtype.names:
+            # The unit has the structure of the dtype.
+            unit = _structured_unit_like_dtype(unit, value.dtype)
 
         if isinstance(value, np.ndarray) and value.dtype.kind in "OSU":
             # numpy also makes arrays of strings and of Python objects.
@@ -240,6 +248,12 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         dimensionless physical unit become their function unit; other function units
         raise `UnitTypeError`.
         """
+        if isinstance(unit, StructuredUnit):
+            # The structure of the unit has to match that of the dtype, whose
+            # field names it takes.
+            self._unit = StructuredUnit(unit, self._value.dtype)
+            return
+
         if not isinstance(unit, UnitBase):
             # Function units with a dimensionless physical unit become the
             # function unit itself.
@@ -279,6 +293,10 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             Whether to copy ``info``, as appropriate for, e.g., slices and
             unit conversions, but not for results of calculations.
         """
+        if isinstance(unit, StructuredUnit):
+            # The field names come from the dtype.
+            unit = StructuredUnit(unit, value.dtype)
+
         if unit is None:
             unit = self._unit
             cls = type(self)
@@ -362,9 +380,18 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         return self.__array_namespace__().matrix_transpose(self)
 
     def __getitem__(self, key):
+        if isinstance(key, str) and isinstance(self._unit, StructuredUnit):
+            # A field, with its own unit (and class, e.g. Magnitude).
+            return self._new_like(self._value[key], self._unit[key])
+
         return self._new_like(self._value[key], propagate_info=True)
 
     def __setitem__(self, key, value):
+        if isinstance(key, str) and isinstance(self._unit, StructuredUnit):
+            # The field shares the value, and converts to its own unit.
+            self[key][...] = value
+            return
+
         self._value[key] = self._to_own_unit(value)
 
     def _to_own_unit(self, value, check_precision=True, *, unit=None):
@@ -466,6 +493,9 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         if not _is_operand(other):
             return NotImplemented
 
+        if isinstance(self._unit, StructuredUnit):
+            return self._structured_comparison(other, operator.eq)
+
         try:
             return self.__array_namespace__().equal(self, other)
         except UnitsError:
@@ -475,10 +505,27 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         if not _is_operand(other):
             return NotImplemented
 
+        if isinstance(self._unit, StructuredUnit):
+            return self._structured_comparison(other, operator.ne)
+
         try:
             return self.__array_namespace__().not_equal(self, other)
         except UnitsError:
             return True
+
+    def _structured_comparison(self, other, op):
+        """``op(self, other)`` for a structured quantity, compared as numpy records.
+
+        Quantities that cannot be converted, also ones with a different
+        structure, are not equal.
+        """
+        try:
+            other = self._to_own_unit(other)
+        except (UnitsError, ValueError):
+            return op is operator.ne
+
+        # numpy compares records only if their field names agree.
+        return op(self._value, np.asarray(other).astype(self.dtype, copy=False))
 
     def __bool__(self):
         raise ValueError(
@@ -569,6 +616,16 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         if unit is self._unit:
             return self._value
 
+        if isinstance(self._unit, StructuredUnit):
+            # Conversion is field by field. A plain unit applies to each field.
+            if not isinstance(unit, StructuredUnit):
+                unit = _structured_unit_like_dtype(unit, self.dtype)
+
+            if unit == self._unit:
+                return self._value
+
+            return self._unit.to(unit, self._value, equivalencies=equivalencies)
+
         try:
             scale = self._unit._to(unit)
         except UnitsError:
@@ -599,6 +656,18 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
         return self._new_like(value, unit, propagate_info=True)
 
+    def _recursively_apply(self, func):
+        """A copy with ``func`` applied to each field (e.g. to get SI units)."""
+        value = np.empty_like(self._value)
+        units = []
+
+        for name in self.dtype.names:
+            part = func(self[name])
+            value[name] = part.value
+            units.append(part.unit)
+
+        return self._new_like(value, StructuredUnit(tuple(units)), propagate_info=True)
+
     def decompose(self, bases=()):
         """Return a quantity in terms of irreducible units.
 
@@ -612,11 +681,17 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
     @property
     def si(self):
         """The quantity in SI units, with the scale of the unit in the value."""
+        if isinstance(self._unit, StructuredUnit):
+            return self._recursively_apply(operator.attrgetter("si"))
+
         return self._scale_to_value(self._unit.si)
 
     @property
     def cgs(self):
         """The quantity in CGS units, with the scale of the unit in the value."""
+        if isinstance(self._unit, StructuredUnit):
+            return self._recursively_apply(operator.attrgetter("cgs"))
+
         return self._scale_to_value(self._unit.cgs)
 
     @property
