@@ -9,6 +9,7 @@ from astropy.units.core import CompositeUnit, Unit, dimensionless_unscaled
 from astropy.units.errors import UnitConversionError, UnitsError, UnitTypeError
 from astropy.units.quantity_helper.converters import check_output
 from astropy.units.quantity_helper.helpers import get_converter
+from astropy.utils.compat.array_api import array_namespace
 
 from .core import FunctionQuantity, FunctionUnitBase
 
@@ -60,7 +61,7 @@ class LogUnit(FunctionUnitBase):
         # Local import to avoid circular dependency.
         from .units import dex
 
-        return dex.to(self._function_unit, np.log10(x))
+        return dex.to(self._function_unit, array_namespace(x).log10(x))
 
     def to_physical(self, x):
         """Transformation from value in logarithmic to value in physical units.

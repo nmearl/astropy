@@ -2340,7 +2340,13 @@ def _unquantify_allclose_arguments(actual, desired, rtol, atol):
     from ._quantity_array import Quantity as ArrayAPIQuantity
 
     if any(isinstance(arg, ArrayAPIQuantity) for arg in (actual, desired, rtol, atol)):
-        make = functools.partial(ArrayAPIQuantity, copy=None)
+
+        def make(x):
+            # Subclasses (like Magnitude) are kept.
+            if isinstance(x, ArrayAPIQuantity):
+                return x
+
+            return ArrayAPIQuantity(x, copy=None)
     else:
         make = functools.partial(Quantity, subok=True, copy=None)
 

@@ -620,6 +620,15 @@ class TestLogQuantityCreation:
         assert lq.unit.physical_unit == u.dimensionless_unscaled
         assert np.all(q == lq)
 
+    def test_function_unit_of_other_class(self):
+        # The physical unit is kept.
+        lq = u.Magnitude(1.0, u.dex(u.ct))
+
+        assert type(lq) is u.Magnitude
+        assert lq.unit == u.MagUnit(u.ct, u.dex)
+        assert lq.unit.physical_unit == u.ct
+        assert_allclose(lq.physical.value, 10.0)
+
     def test_using_quantity_class(self):
         """Check that we can use Quantity if we have subok=True"""
         # following issue #5851

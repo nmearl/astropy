@@ -7,6 +7,7 @@ from numpy.testing import assert_allclose, assert_array_equal
 
 from astropy import units as u
 from astropy.units._quantity_array import Quantity
+from astropy.units.function._quantity_array import Magnitude
 from astropy.utils.compat.array_api import array_namespace
 
 jax = pytest.importorskip("jax")
@@ -180,6 +181,18 @@ class TestQuantitiesInside:
         result = centered(jnp.asarray([1.0, 2.0, 3.0]))
 
         assert_allclose(np.asarray(result), [0.0, 0.0, 1000.0])
+
+    def test_function_quantities(self):
+        @jax.jit
+        def flux_ratio(m1, m2):
+            # m1 and m2 in mag(Jy).
+            m1, m2 = Magnitude(m1, u.mag(u.Jy)), Magnitude(m2, u.mag(u.Jy))
+
+            return (m1 - m2).physical.to_value(u.one)
+
+        result = flux_ratio(jnp.asarray([0.0, 2.5]), jnp.asarray([2.5, 0.0]))
+
+        assert_allclose(np.asarray(result), [10.0, 0.1], rtol=1e-6)
 
     def test_namespace_results(self):
         ns = q(1.0, u.m).__array_namespace__()

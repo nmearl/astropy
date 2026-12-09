@@ -1660,7 +1660,7 @@ def merge_arrays(
     ``asrecarray`` are not supported at this time and will raise a ValueError if
     not `False`.
     """
-    from astropy.units import Quantity, StructuredUnit
+    from astropy.units import StructuredUnit
 
     if asrecarray:
         # TODO? implement if Quantity ever supports rec.array
@@ -1670,7 +1670,7 @@ def merge_arrays(
         raise ValueError("usemask=True is not supported.")
 
     # Do we have a single Quantity as input?
-    if isinstance(seqarrays, Quantity):
+    if _is_quantity(seqarrays):
         seqarrays = (seqarrays,)
 
     # Note: this also converts ndarray -> Quantity[dimensionless]

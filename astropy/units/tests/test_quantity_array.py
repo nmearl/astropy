@@ -156,15 +156,38 @@ class TestConstruction:
 
         assert np.shares_memory(result.value, value)
 
-    def test_function_and_structured_units_are_not_supported(self):
-        with pytest.raises(NotImplementedError):
-            Quantity(1.0, u.dex(u.cm / u.s**2))
+    def test_function_units(self, xp):
+        # Function units with a dimensionless physical unit become the
+        # function unit, as for the current Quantity class.
+        result = Quantity(xp.asarray([1.0, 2.0]), u.MagUnit())
 
-        with pytest.raises(NotImplementedError):
-            Quantity(u.Quantity((1.0, 2.0), u.Unit("(m, s)")))
+        assert type(result) is Quantity
+        assert result.unit is u.mag
+        assert_quantity(result, [1.0, 2.0], u.mag, xp)
 
-        with pytest.raises(NotImplementedError):
+        result = Quantity(u.Magnitude(1.0))
+
+        assert type(result) is Quantity
+        assert result.unit is u.mag
+
+        result = Quantity(xp.asarray(1.0), u.dex)
+
+        assert result.unit is u.dex
+
+    def test_function_units_with_physical_unit(self, xp):
+        with pytest.raises(u.UnitTypeError, match="require normal units"):
+            Quantity(xp.asarray(1.0), u.dex(u.cm / u.s**2))
+
+        with pytest.raises(u.UnitTypeError, match="require normal units"):
+            Quantity(xp.asarray(1.0), "mag(ct)")
+
+        with pytest.raises(u.UnitTypeError, match="require normal units"):
             Quantity(u.Dex(1.0, u.dex(u.cm / u.s**2)))
+
+    def test_structured_units_need_structured_arrays(self, xp):
+        # Only numpy has structured dtypes.
+        with pytest.raises(ValueError):
+            Quantity(xp.asarray([1.0, 2.0]), u.Unit("(m, s)"))
 
     def test_list_of_quantities(self, xp):
         result = Quantity([q(xp, 1.0, u.m), q(xp, 2.0, u.cm)])
