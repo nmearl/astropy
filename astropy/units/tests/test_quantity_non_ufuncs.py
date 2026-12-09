@@ -1466,6 +1466,18 @@ class TestSpaceFunctions:
         expected = np.logspace(10.0, 20.0, 10, base=10.0 ** (-0.4)) * u.ST
         assert u.allclose(out, expected)
 
+    def test_logspace_base(self):
+        # The unit of logarithmic quantities sets the base.
+        start = 1.0 * u.dex(u.m)
+        stop = 2.0 * u.dex(u.m)
+
+        with pytest.raises(TypeError, match="set the base"):
+            np.logspace(start, stop, 3, base=2.0)
+
+        out = np.logspace(start, stop, 3, base=10.0)
+
+        assert u.allclose(out, np.logspace(1.0, 2.0, 3) * u.m)
+
     def test_geomspace(self):
         out = np.geomspace(1000.0 * u.m, 10.0 * u.km, 5)
         expected = np.geomspace(1, 10, 5) * u.km

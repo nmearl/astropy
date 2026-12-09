@@ -2401,6 +2401,47 @@ class TestFunctions:
         with pytest.raises(u.UnitConversionError):
             np.geomspace(Quantity(1.0, u.m), Quantity(10.0, u.s), 2)
 
+    def test_logspace(self):
+        from astropy.units.function._quantity_array import Dex, Magnitude
+
+        start = Dex(1.0, u.dex(u.m / u.s**2))
+        stop = Dex(3.0, u.dex(u.m / u.s**2))
+
+        result = np.logspace(start, stop, 3)
+
+        assert type(result) is Quantity
+        assert result.unit == u.m / u.s**2
+        assert_allclose(result.value, [10.0, 100.0, 1000.0])
+
+        result = np.logspace(Magnitude(10.0, u.STmag), Magnitude(20.0, u.STmag), 3)
+
+        assert result.unit == u.ST
+        assert_allclose(result.value, [1e-4, 1e-6, 1e-8])
+
+        # As for linspace, the result has the physical unit of stop.
+        result = np.logspace(Dex(1.0, u.dex(u.m)), Magnitude(-5.0, u.mag(u.cm)), 3)
+
+        assert result.unit == u.cm
+        assert_allclose(result.value, [1000.0, 316.227766, 100.0])
+
+    def test_logspace_errors(self):
+        from astropy.units.function._quantity_array import Dex
+
+        start = Dex(1.0, u.dex(u.m))
+        stop = Dex(2.0, u.dex(u.m))
+
+        with pytest.raises(TypeError, match="set the base"):
+            np.logspace(start, stop, 3, base=2.0)
+
+        with pytest.raises(TypeError, match="set the base"):
+            np.logspace(start, stop, 3, True, 2.0)
+
+        with pytest.raises(TypeError):
+            np.logspace(start, 2.0, 3)
+
+        with pytest.raises(TypeError):
+            np.logspace(Quantity(1.0, u.m), Quantity(2.0, u.m), 3)
+
     def test_block(self):
         a = Quantity([[1.0, 2.0]], u.m)
         b = Quantity([[300.0, 400.0]], u.cm)

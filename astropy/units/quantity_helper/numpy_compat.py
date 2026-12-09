@@ -757,6 +757,7 @@ FUNCTIONS = {
             np.diag,
             np.argpartition,
             np.geomspace,
+            np.logspace,
             np.arange,
             np.empty,
             np.ones,
