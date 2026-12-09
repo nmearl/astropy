@@ -3247,6 +3247,43 @@ class TestCloseFunctions:
         with pytest.raises(u.UnitsError, match="'rtol'"):
             u.allclose(a, a, rtol=Quantity(1.0, u.m))
 
+    def test_function_quantities(self):
+        from astropy.tests.helper import assert_quantity_allclose
+        from astropy.units.function._quantity_array import Dex, Magnitude
+
+        m = Magnitude([-2.5, -5.0], u.mag(u.Jy))
+
+        assert u.allclose(m, Dex([1.0, 2.0], u.dex(u.Jy)))
+        assert_quantity_allclose(m, Quantity([10.0, 100.0], u.Jy))
+
+
+class TestNonNumericValues:
+    def test_rejected(self):
+        with pytest.raises(TypeError, match="numeric type"):
+            Quantity(object(), u.m)
+
+        with pytest.raises(TypeError, match="numeric type"):
+            Quantity(np.array(["a"]), u.m)
+
+    def test_python_numbers_in_object_arrays(self):
+        # As for the current Quantity class, these become floats.
+        result = Quantity(np.array([1, 2], dtype=object), u.m)
+
+        assert result.dtype == np.float64
+        assert_array_equal(result.value, [1.0, 2.0])
+
+        result = Quantity([1.0, None], u.m)
+
+        assert_array_equal(result.value, [1.0, np.nan])
+
+    def test_numeric_values_are_kept(self):
+        a = np.array([1.0, 2.0], dtype=np.float32)
+
+        result = Quantity(a, u.m, copy=None)
+
+        assert result.dtype == np.float32
+        assert np.shares_memory(result.value, a)
+
 
 class TestResultClass:
     def test_subclass(self):

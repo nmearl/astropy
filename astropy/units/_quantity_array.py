@@ -176,6 +176,17 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             value, dtype=None if upcast else dtype, device=device, copy=copy
         )
 
+        if isinstance(value, np.ndarray) and value.dtype.kind in "OSU":
+            # numpy also makes arrays of strings and of Python objects.
+            if value.dtype.kind != "O" or not (
+                value.size and isinstance(value.item(0), numbers.Number)
+            ):
+                raise TypeError(
+                    "The value must be a valid Python or numpy numeric type."
+                )
+
+            value = value.astype(np.float64)
+
         if (
             upcast
             and xp.isdtype(value.dtype, "integral")

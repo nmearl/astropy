@@ -109,6 +109,14 @@ class FunctionQuantity(Quantity):
         return self.to(self._unit.physical_unit)
 
     @property
+    def _function_view(self):
+        """The quantity as a plain quantity in the function unit (e.g. mag).
+
+        The value is shared.
+        """
+        return Quantity._new(self._value, self._unit.function_unit)
+
+    @property
     def si(self):
         """Return a copy with the physical unit in SI units."""
         return self.__class__(self.physical.si)

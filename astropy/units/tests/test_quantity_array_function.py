@@ -86,6 +86,15 @@ class TestCreation:
         with pytest.raises(u.UnitsError, match="not equivalent to default"):
             Magnitude(xp.asarray([1.0]), u.m)
 
+    def test_function_view(self):
+        m = Magnitude(np.asarray([1.0, 2.0]), u.mag(u.Jy))
+
+        result = m._function_view
+
+        assert type(result) is Quantity
+        assert result.unit is u.mag
+        assert np.shares_memory(result.value, m.value)
+
 
 class TestConversion:
     def test_to_function_unit(self, xp):
@@ -196,6 +205,25 @@ class TestComparison:
         m = Magnitude(xp.asarray([0.0, 2.5]))
 
         assert_array_equal(np.from_dlpack(m < 0.5), [False, True])
+
+    def test_plain_function_unit(self, xp):
+        # With a dimensionless physical unit, mag() and mag are the same.
+        m = Magnitude(xp.asarray([1.0, 2.0]))
+        q = Quantity(xp.asarray([1.0, 3.0]), u.mag)
+
+        assert_array_equal(np.from_dlpack(m == q), [True, False])
+        assert_array_equal(np.from_dlpack(q > m), [False, True])
+
+        # Not otherwise.
+        m = Magnitude(xp.asarray([1.0, 2.0]), u.mag(u.Jy))
+
+        with pytest.raises(u.UnitsError):
+            m < q  # noqa: B015
+
+        m = Magnitude(xp.asarray([1.0, 2.0]), u.mag(u.m / u.cm))
+
+        with pytest.raises(u.UnitsError):
+            m < q  # noqa: B015
 
 
 class TestAdditionSubtraction:

@@ -87,6 +87,23 @@ def _scale(from_unit, to_unit) -> float:
     return from_unit._to(to_unit)
 
 
+def _get_converter(from_unit, to_unit):
+    """The converter of ``from_unit`` to ``to_unit``, including equivalencies.
+
+    A plain function unit (e.g. mag) converts to a function unit with a
+    dimensionless physical unit (e.g. mag()) as to its function unit.
+    """
+    from_unit = _unit_or_dimensionless(from_unit)
+
+    try:
+        return from_unit._get_converter(to_unit)
+    except UnitsError:
+        if getattr(to_unit, "physical_unit", None) != dimensionless_unscaled:
+            raise
+
+        return from_unit._get_converter(to_unit.function_unit)
+
+
 def converter(from_unit, to_unit, name: str = "") -> Converter:
     """Return the converter from ``from_unit`` to ``to_unit``."""
     if from_unit is ARBITRARY or from_unit is to_unit:
@@ -103,7 +120,7 @@ def converter(from_unit, to_unit, name: str = "") -> Converter:
     try:
         # Function units (e.g. mag(Jy)) and enabled equivalencies (e.g.
         # dimensionless_angles, temperature).
-        conv = _unit_or_dimensionless(from_unit)._get_converter(to_unit)
+        conv = _get_converter(from_unit, to_unit)
     except UnitsError:
         what = f"'{name}'" if name else "function"
 
