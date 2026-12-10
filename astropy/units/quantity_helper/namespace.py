@@ -170,6 +170,29 @@ def _converted(name, args, rule=same_unit):
     return list(map(apply_converter, values, converters)), unit
 
 
+def _numpy_scalar_as_python(value):
+    """``value``, as a Python number if it is a numpy scalar or 0-d array."""
+    if isinstance(value, (np.ndarray, np.generic)) and value.ndim == 0:
+        return value.item()
+
+    return value
+
+
+def _with_numpy_scalars_as_python(f):
+    """The binary function ``f``, taking numpy scalars as Python numbers.
+
+    Array libraries combine Python numbers with their arrays following the
+    Array API standard. Numpy scalars passed in this form (e.g. physical
+    constants) need no copy to the array library or its devices.
+    """
+
+    @functools.wraps(f)
+    def func(x1, x2, /):
+        return f(_numpy_scalar_as_python(x1), _numpy_scalar_as_python(x2))
+
+    return func
+
+
 def _elementwise(f, name, rule):
     """f(*arrays) with converters and result unit given by ``rule``."""
 
@@ -236,6 +259,9 @@ def _function(xp, name):
     if name in UNARY_RULES:
         function = _elementwise(f, name, UNARY_RULES[name])
     elif name in BINARY_RULES:
+        if not array_api_compat.is_numpy_namespace(xp):
+            f = _with_numpy_scalars_as_python(f)
+
         function = _elementwise(f, name, BINARY_RULES[name])
     elif name in REJECT_QUANTITY:
         function = _reject(f, name)

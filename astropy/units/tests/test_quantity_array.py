@@ -474,6 +474,26 @@ class TestOperators:
         assert_quantity(u.s * a, [1.0, 2.0], u.s * u.km, xp)
         assert_quantity(u.s / a, [1.0, 0.5], u.s / u.km, xp)
 
+    def test_numpy_scalars(self, xp):
+        # Numpy scalar quantities (e.g. physical constants) combined with
+        # quantities of any back-end give quantities of that back-end. Other
+        # back-ends combine them as Python numbers, keeping their data type.
+        c = Quantity(2.0, u.km)
+        a = Quantity(xp.asarray([2000.0, 4000.0], dtype=xp.float32), u.m)
+        dtype = xp.float64 if array_api_compat.is_numpy_namespace(xp) else xp.float32
+
+        for result in [c * a, a * c, c / a, a / c, c + a, a - c]:
+            assert result.dtype == dtype
+
+        assert_quantity(c * a, [4000.0, 8000.0], u.km * u.m, xp)
+        assert_quantity(a / c, [1000.0, 2000.0], u.m / u.km, xp)
+        assert_quantity(c + a, [4.0, 6.0], u.km, xp)
+        assert_array_equal(to_numpy(c < a), [False, True])
+        assert_array_equal(to_numpy(c == a), [True, False])
+        assert_array_equal(to_numpy(a != c), [False, True])
+        # Also for quantities of the current class.
+        assert_quantity(a * u.Quantity(2.0, u.s), [4000.0, 8000.0], u.m * u.s, xp)
+
     def test_comparisons(self, xp):
         a = q(xp, [1.0, 2.0], u.km)
         b = q(xp, [1000.0, 1000.0], u.m)

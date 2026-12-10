@@ -194,6 +194,19 @@ class TestQuantitiesInside:
 
         assert_allclose(np.asarray(result), [10.0, 0.1], rtol=1e-6)
 
+    def test_numpy_scalars(self):
+        c = Quantity(2.0, u.km)
+
+        @jax.jit
+        def area(x):
+            # x in m.
+            return (c * Quantity(x, u.m)).to_value(u.m**2)
+
+        result = area(jnp.asarray([1.0, 2.0], dtype=jnp.float32))
+
+        assert result.dtype == jnp.float32
+        assert_allclose(np.asarray(result), [2000.0, 4000.0])
+
     def test_namespace_results(self):
         ns = q(1.0, u.m).__array_namespace__()
         result = jax.jit(lambda x: ns.asarray(x, unit=u.s).to_value(u.ms))(jnp.ones(2))

@@ -81,6 +81,26 @@ def _is_operand(x):
     ) or array_api_compat.is_array_api_obj(x)
 
 
+def _operator_namespace(quantity, other):
+    """The namespace for an operator acting on ``quantity`` and ``other``.
+
+    It is the namespace of the value of ``quantity``, or the namespace of the
+    value of ``other`` when the value of ``quantity`` is a numpy array of zero
+    dimensions and that of ``other`` is an array of another library.
+    """
+    value = quantity._value
+
+    if type(value) is np.ndarray and value.ndim == 0:
+        other_value = _namespace.split(other)[0]
+
+        if array_api_compat.is_array_api_obj(
+            other_value
+        ) and not array_api_compat.is_numpy_array(other_value):
+            return _namespace.namespace_for(other_value)
+
+    return quantity.__array_namespace__()
+
+
 def _is_integral(value):
     """Whether ``value`` has an integer data type."""
     # Faster than isdtype for numpy arrays.
@@ -107,7 +127,7 @@ def _binary_op(op_name, name, reflected=False):
         if not _is_operand(other):
             return NotImplemented
 
-        func = getattr(self.__array_namespace__(), name)
+        func = getattr(_operator_namespace(self, other), name)
 
         return func(other, self) if reflected else func(self, other)
 
@@ -462,7 +482,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         if not _is_operand(other):
             return NotImplemented
 
-        return self.__array_namespace__().multiply(self, other)
+        return _operator_namespace(self, other).multiply(self, other)
 
     def __rmul__(self, other):
         if isinstance(other, UnitBase):
@@ -471,7 +491,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         if not _is_operand(other):
             return NotImplemented
 
-        return self.__array_namespace__().multiply(other, self)
+        return _operator_namespace(self, other).multiply(other, self)
 
     def __truediv__(self, other):
         if isinstance(other, UnitBase):
@@ -480,7 +500,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         if not _is_operand(other):
             return NotImplemented
 
-        return self.__array_namespace__().divide(self, other)
+        return _operator_namespace(self, other).divide(self, other)
 
     def __rtruediv__(self, other):
         if isinstance(other, UnitBase):
@@ -491,7 +511,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         if not _is_operand(other):
             return NotImplemented
 
-        return self.__array_namespace__().divide(other, self)
+        return _operator_namespace(self, other).divide(other, self)
 
     def __eq__(self, other):
         # As for numpy arrays, incomparable quantities are simply not equal.
@@ -502,7 +522,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             return self._structured_comparison(other, operator.eq)
 
         try:
-            return self.__array_namespace__().equal(self, other)
+            return _operator_namespace(self, other).equal(self, other)
         except UnitsError:
             return False
 
@@ -514,7 +534,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             return self._structured_comparison(other, operator.ne)
 
         try:
-            return self.__array_namespace__().not_equal(self, other)
+            return _operator_namespace(self, other).not_equal(self, other)
         except UnitsError:
             return True
 
