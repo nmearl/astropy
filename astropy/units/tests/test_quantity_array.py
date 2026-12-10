@@ -714,6 +714,24 @@ class TestMixedLookup:
         assert array_namespace(a, np.float64(2.0)) is ns
         assert array_namespace(np.asarray(2.0), a) is ns
 
+    def test_numpy_scalar_quantities(self, xp, ns):
+        # Quantities with numpy scalars as values (e.g. constants) can be
+        # used with any back-end, as in their operators.
+        c = Quantity(2.0, u.km)
+        a = Quantity(xp.asarray([1.0, 2.0], dtype=xp.float32), u.m)
+
+        assert array_namespace(c, a) is ns
+        assert array_namespace(a, c) is ns
+        assert array_namespace(c, xp.asarray([1.0, 2.0])) is ns
+        assert array_namespace(const.c, a) is ns
+        assert array_namespace(c, const.c) is c.__array_namespace__()
+
+        result = array_namespace(c, a).multiply(c, a)
+        dtype = xp.float64 if array_api_compat.is_numpy_namespace(xp) else xp.float32
+
+        assert result.dtype == dtype
+        assert_quantity(result, [2.0, 4.0], u.km * u.m, xp)
+
     def test_legacy_quantity(self):
         a = Quantity([1.0, 2.0], u.m)
 
