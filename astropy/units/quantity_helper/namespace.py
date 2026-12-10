@@ -69,6 +69,20 @@ def split(x):
     return x, None
 
 
+def is_numpy_scalar_quantity(x):
+    """Whether ``x`` is a quantity with a numpy array of zero dimensions as value.
+
+    Such quantities (e.g. constants) can be combined with quantities and
+    arrays of any namespace.
+    """
+    if isinstance(x, _quantity_array.Quantity):
+        value = x._value
+
+        return type(value) is np.ndarray and value.ndim == 0
+
+    return isinstance(x, _LegacyQuantity) and x.ndim == 0
+
+
 def _is_quantity_unit(unit):
     return unit is not None and unit is not ARBITRARY
 

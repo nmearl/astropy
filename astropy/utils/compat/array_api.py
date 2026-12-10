@@ -22,6 +22,10 @@ def array_namespace(*values):
     values (e.g. masks or weights), in which case the namespace for
     quantities is returned.
 
+    Quantities with numpy scalars as values (e.g. physical constants) can
+    also be mixed with quantities and arrays of any other namespace, as
+    in their operators.
+
     Parameters
     ----------
     *values
@@ -55,21 +59,35 @@ def _quantity_namespace(arrays):
 
     That is, if the arrays are quantities and plain arrays, and the values
     of the quantities and the plain arrays all belong to the same namespace.
+    Quantities with numpy scalars as values (e.g. constants) are left out if
+    there are other arrays, as they can be combined with any namespace.
     """
     # Imported here, since astropy.units depends on this module.
-    from astropy.units.quantity_helper.namespace import QuantityNamespace
+    from astropy.units.quantity_helper.namespace import (
+        QuantityNamespace,
+        is_numpy_scalar_quantity,
+        units_namespace,
+    )
 
     # Each array is looked up separately, since array_api_compat considers
     # namespaces with the same name to be the same.
     namespaces = [_array_namespace(array) for array in arrays]
-    wrapped = [ns._xp if isinstance(ns, QuantityNamespace) else ns for ns in namespaces]
+    others = [
+        ns
+        for array, ns in zip(arrays, namespaces)
+        if not is_numpy_scalar_quantity(array)
+    ]
+    wrapped = [
+        ns._xp if isinstance(ns, QuantityNamespace) else ns
+        for ns in (others or namespaces)
+    ]
 
     if any(xp is not wrapped[0] for xp in wrapped):
         names = ", ".join(xp.__name__ for xp in dict.fromkeys(wrapped))
 
         raise TypeError(f"Multiple namespaces for array inputs: {names}") from None
 
-    return next(ns for ns in namespaces if isinstance(ns, QuantityNamespace))
+    return units_namespace(wrapped[0])
 
 
 def default_floating_dtype(xp, device=None):
