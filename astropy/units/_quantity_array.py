@@ -265,6 +265,14 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         """
         return Quantity, True
 
+    def _check_operand(self):
+        """Check that the quantity can be combined with other values.
+
+        Called for instances of subclasses passed to the functions of the
+        namespace. Subclasses override it to raise for instances that cannot
+        be combined (e.g. constants that need a system of units).
+        """
+
     def _set_unit(self, unit):
         """Set the unit.
 

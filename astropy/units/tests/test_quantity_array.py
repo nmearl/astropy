@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose, assert_array_equal
 
+from astropy import constants as const
 from astropy import units as u
 from astropy.units._quantity_array import Quantity
 from astropy.units.quantity_helper import array_methods, rules
@@ -493,6 +494,24 @@ class TestOperators:
         assert_array_equal(to_numpy(a != c), [False, True])
         # Also for quantities of the current class.
         assert_quantity(a * u.Quantity(2.0, u.s), [4000.0, 8000.0], u.m * u.s, xp)
+
+    def test_constants_with_a_system(self, xp, ns):
+        # Constants with incompatible units across systems need a system,
+        # in either order and in the functions of the namespace.
+        a = q(xp, [1.0, 2.0], u.m)
+
+        with pytest.raises(TypeError, match="physically compatible"):
+            a * const.e
+
+        with pytest.raises(TypeError, match="physically compatible"):
+            const.e * a
+
+        with pytest.raises(TypeError, match="physically compatible"):
+            ns.multiply(a, const.e)
+
+        assert_quantity(
+            a * const.e.si, [1.602176634e-19, 3.204353268e-19], u.m * u.C, xp
+        )
 
     def test_comparisons(self, xp):
         a = q(xp, [1.0, 2.0], u.km)
