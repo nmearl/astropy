@@ -43,11 +43,24 @@ __all__ = ["namespace_for", "units_namespace"]
 
 
 def split(x):
-    """The value of ``x`` and its unit, as the rules see it."""
+    """The value of ``x`` and its unit, as the rules see it.
+
+    Quantities of subclasses (e.g. constants) are first checked with their
+    ``_check_operand`` method.
+    """
     if isinstance(x, _quantity_array.Quantity):
+        if type(x) is not _quantity_array.Quantity:
+            x._check_operand()
+
         return x._value, x._unit
 
     if isinstance(x, _LegacyQuantity):
+        # Of the current class, only constants have the check.
+        check = getattr(x, "_check_operand", None)
+
+        if check is not None:
+            check()
+
         return x.view(np.ndarray), x.unit
 
     if is_literal_arbitrary(x):

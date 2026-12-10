@@ -35,25 +35,7 @@ class ConstantMeta(type):
         def wrap(meth):
             @functools.wraps(meth)
             def wrapper(self, *args, **kwargs):
-                name_lower = self.name.lower()
-                instances = self._registry[name_lower]
-                if not self._checked_units:
-                    for inst in instances.values():
-                        try:
-                            self.unit.to(inst.unit)
-                        except UnitsError:
-                            self._has_incompatible_units.add(name_lower)
-                    self._checked_units = True
-
-                if not self.system and name_lower in self._has_incompatible_units:
-                    systems = sorted(x for x in instances if x)
-                    raise TypeError(
-                        f"Constant {self.abbrev!r} does not have physically compatible "
-                        "units across all systems of units and cannot be "
-                        "combined with other values without specifying a "
-                        f"system (eg. {self.abbrev}.{systems[0]})"
-                    )
-
+                self._check_operand()
                 return meth(self, *args, **kwargs)
 
             return wrapper
@@ -261,6 +243,32 @@ class Constant(Quantity, metaclass=ConstantMeta):
             setattr(self, attr, getattr(obj, attr, None))
 
         self._checked_units = getattr(obj, "_checked_units", False)
+
+    def _check_operand(self):
+        """Raise `TypeError` if the constant cannot be combined with other values.
+
+        Constants with physically incompatible units across systems of units
+        (e.g. ``e``) need a system to be given (e.g. ``e.si``). The units are
+        checked the first time the constant is used.
+        """
+        name_lower = self.name.lower()
+        instances = self._registry[name_lower]
+        if not self._checked_units:
+            for inst in instances.values():
+                try:
+                    self.unit.to(inst.unit)
+                except UnitsError:
+                    self._has_incompatible_units.add(name_lower)
+            self._checked_units = True
+
+        if not self.system and name_lower in self._has_incompatible_units:
+            systems = sorted(x for x in instances if x)
+            raise TypeError(
+                f"Constant {self.abbrev!r} does not have physically compatible "
+                "units across all systems of units and cannot be "
+                "combined with other values without specifying a "
+                f"system (eg. {self.abbrev}.{systems[0]})"
+            )
 
 
 class EMConstant(Constant):
