@@ -15,6 +15,7 @@ from astropy.units.quantity_helper import array_methods, rules
 from astropy.units.quantity_helper.array_methods import ArrayMethodsMixin
 from astropy.units.quantity_helper.namespace import (
     QuantityNamespace,
+    _numpy_scalar_as_python,
     namespace_for,
     units_namespace,
 )
@@ -494,6 +495,33 @@ class TestOperators:
         assert_array_equal(to_numpy(a != c), [False, True])
         # Also for quantities of the current class.
         assert_quantity(a * u.Quantity(2.0, u.s), [4000.0, 8000.0], u.m * u.s, xp)
+
+    def test_numpy_integer_scalars(self, xp):
+        # Numpy integer scalar quantities stay numpy arrays, which numpy and
+        # JAX promote with the other array, and array-api-strict rejects.
+        c = Quantity(np.asarray(1000), u.km, dtype=None)
+        a = Quantity(xp.asarray([1, 2], dtype=xp.int8), u.m, dtype=None)
+
+        if array_api_compat.is_array_api_strict_namespace(xp):
+            with pytest.raises(TypeError, match="Python scalars"):
+                c * a
+        else:
+            assert_quantity(c * a, [1000, 2000], u.km * u.m, xp)
+
+    def test_numpy_scalars_as_python(self):
+        # Only numpy floating point scalars become Python numbers.
+        assert type(_numpy_scalar_as_python(np.float32(2.0))) is float
+        assert type(_numpy_scalar_as_python(np.asarray(1.0 + 2.0j))) is complex
+
+        for value in [
+            np.asarray(3),
+            np.int8(3),
+            np.asarray(True),
+            np.ma.masked_array(2.0, mask=True),
+            np.zeros((), dtype=[("a", "f8")]),
+            np.asarray([2.0]),
+        ]:
+            assert _numpy_scalar_as_python(value) is value
 
     def test_constants_with_a_system(self, xp, ns):
         # Constants with incompatible units across systems need a system,
