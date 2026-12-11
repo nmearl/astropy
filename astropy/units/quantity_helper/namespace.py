@@ -14,7 +14,7 @@ import numpy as np
 from astropy.units import _quantity_array
 from astropy.units.core import Unit, UnitBase
 from astropy.units.quantity import Quantity as _LegacyQuantity
-from astropy.utils.compat.array_api import default_floating_dtype
+from astropy.utils.compat.array_api import array_namespace, default_floating_dtype
 
 from .rules import (
     ARBITRARY,
@@ -781,6 +781,9 @@ def namespace_for(value, api_version=None):
     It is looked up for each value, since the namespace of an array can
     depend on more than its type.
     """
-    return units_namespace(
-        array_api_compat.array_namespace(value, api_version=api_version)
-    )
+    if api_version is None:
+        xp = array_namespace(value)
+    else:
+        xp = array_api_compat.array_namespace(value, api_version=api_version)
+
+    return units_namespace(xp)
