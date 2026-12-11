@@ -583,6 +583,22 @@ class TestOperators:
         with pytest.raises(u.UnitConversionError):
             a < q(xp, 1.0, u.s)  # noqa: B015
 
+    def test_comparisons_in_the_same_unit(self, xp):
+        a = q(xp, [1.0, 2.0, np.nan], u.m)
+        b = q(xp, [1.0, 3.0, np.nan], u.m)
+
+        assert_array_equal(to_numpy(a == b), [True, False, False])
+        assert_array_equal(to_numpy(a != b), [False, True, True])
+        assert to_numpy(q(xp, 1.0, u.m) == q(xp, 1.0, u.m))
+
+        # Also for equal units that are different objects.
+        c = q(xp, [1.0, 2.0], u.m / u.s)
+        d = q(xp, [1.0, 3.0], u.m / u.s)
+
+        assert c.unit is not d.unit
+        assert_array_equal(to_numpy(c == d), [True, False])
+        assert_array_equal(to_numpy(c != d), [False, True])
+
     def test_unsupported_operands(self):
         a = Quantity(1.0, u.m)
 

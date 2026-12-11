@@ -94,6 +94,20 @@ def _operator_namespace(quantity, other):
     return quantity.__array_namespace__()
 
 
+def _directly_comparable(quantity, other):
+    """Whether ``other`` compares with ``quantity`` through their values alone.
+
+    That is, ``other`` is a quantity with the same unit (not a structured
+    one) and a value of the same array type.
+    """
+    return (
+        isinstance(other, Quantity)
+        and other._unit is quantity._unit
+        and type(other._value) is type(quantity._value)
+        and not isinstance(quantity._unit, StructuredUnit)
+    )
+
+
 def _is_integral(value):
     """Whether ``value`` has an integer data type."""
     # Faster than isdtype for numpy arrays.
@@ -515,6 +529,9 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         return _operator_namespace(self, other).divide(other, self)
 
     def __eq__(self, other):
+        if _directly_comparable(self, other):
+            return self._value == other._value
+
         # As for numpy arrays, incomparable quantities are simply not equal.
         if not _is_operand(other):
             return NotImplemented
@@ -528,6 +545,9 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             return False
 
     def __ne__(self, other):
+        if _directly_comparable(self, other):
+            return self._value != other._value
+
         if not _is_operand(other):
             return NotImplemented
 
