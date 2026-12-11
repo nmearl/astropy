@@ -441,6 +441,25 @@ def _prod_plan(unit, shape, axis):
     return conv, unit
 
 
+def _static_power_unit(unit, exponent):
+    """The unit of x ** exponent for x in ``unit``, if the exponent gives it.
+
+    That is, for a quantity unit and a finite real number (not a boolean) as
+    exponent. The result is None for other exponents (e.g. arrays), whose
+    unit depends on their values.
+    """
+    if (
+        _is_quantity_unit(unit)
+        and isinstance(exponent, numbers.Real)
+        and not isinstance(exponent, bool)
+        and math.isfinite(exponent)
+    ):
+        (_,), result = plan(static_power, (unit,), (("exponent", exponent),))
+        return result
+
+    return None
+
+
 class QuantityNamespace:
     """An Array API namespace for quantities, wrapping that of their values.
 
@@ -470,15 +489,9 @@ class QuantityNamespace:
     def pow(self, x1, x2, /):
         """x1 ** x2; for an array exponent, x1 must be dimensionless."""
         v1, u1 = split(x1)
+        unit = _static_power_unit(u1, x2)
 
-        if (
-            _is_quantity_unit(u1)
-            and isinstance(x2, numbers.Real)
-            and not isinstance(x2, bool)
-            and math.isfinite(x2)
-        ):
-            # A finite Python exponent, so the result unit is known.
-            (_,), unit = plan(static_power, (u1,), (("exponent", x2),))
+        if unit is not None:
             exponent = int(x2) if isinstance(x2, numbers.Integral) else float(x2)
 
             # The operator, which numpy computes faster for exponents like 2 and 0.5.
