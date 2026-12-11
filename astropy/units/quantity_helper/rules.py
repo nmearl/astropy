@@ -16,7 +16,6 @@ from astropy.units.core import (
     unit_scale_converter,
 )
 from astropy.units.errors import UnitConversionError, UnitsError, UnitTypeError
-from astropy.units.si import radian
 
 __all__ = ["ARBITRARY", "Converter", "converter", "plan"]
 
@@ -172,11 +171,15 @@ def dimensionless_to_dimensionless(unit, name=""):
 
 
 def radian_to_dimensionless(unit, name=""):
+    from astropy.units.si import radian
+
     conv = _require(unit, radian, name, "quantities with angle units")
     return (conv,), dimensionless_unscaled
 
 
 def dimensionless_to_radian(unit, name=""):
+    from astropy.units.si import radian
+
     conv = _require(unit, dimensionless_unscaled, name, "dimensionless quantities")
     return (conv,), radian
 
@@ -251,6 +254,8 @@ def same_unit_to_dimensionless(*units, name=""):
 
 
 def same_unit_to_radian(*units, name=""):
+    from astropy.units.si import radian
+
     converters, _ = same_unit(*units, name=name)
     return converters, radian
 

@@ -14,7 +14,6 @@ from astropy.units import _quantity_array
 from astropy.units.core import dimensionless_unscaled
 from astropy.units.errors import UnitConversionError, UnitsError
 from astropy.units.quantity import Quantity as _LegacyQuantity
-from astropy.units.si import degree, percent, radian
 
 from .converters import (
     can_have_arbitrary_unit,
@@ -231,7 +230,10 @@ def _dimensionless(function):
 
 
 def _quantile(function, q_unit):
-    """Helper for a numpy quantile function, with ``q`` converted to ``q_unit``."""
+    """Helper for a numpy quantile function, with ``q`` converted to ``q_unit``.
+
+    ``q_unit`` is a unit or its name.
+    """
     signature = inspect.signature(function)
 
     def helper(*args, **kwargs):
@@ -303,6 +305,8 @@ def _broadcast_arrays(*args, subok=False):
 
 def _angle(z, deg=False):
     """Helper for `numpy.angle`, with the result in degrees for ``deg=True``."""
+    from astropy.units.si import degree, radian
+
     z = _as_quantity(z)
 
     return (_data_array(z),), {"deg": deg}, degree if deg else radian, None
@@ -606,7 +610,7 @@ FUNCTIONS = {
         for function in (np.quantile, np.nanquantile)
     },
     **{
-        function: _quantile(function, percent)
+        function: _quantile(function, "percent")
         for function in (np.percentile, np.nanpercentile)
     },
     **{function: _single_array(function) for function in REARRANGE},
