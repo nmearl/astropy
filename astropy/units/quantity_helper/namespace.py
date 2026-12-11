@@ -12,7 +12,7 @@ import array_api_compat
 import numpy as np
 
 from astropy.units import _quantity_array
-from astropy.units.core import UnitBase
+from astropy.units.core import Unit, UnitBase
 from astropy.units.quantity import Quantity as _LegacyQuantity
 from astropy.utils.compat.array_api import default_floating_dtype
 
@@ -331,7 +331,7 @@ def _with_values_unit(result, x):
 
 def _optional_unit(unit):
     """``unit`` as a unit, or `None` if not given."""
-    return None if unit is None else _quantity_array._as_unit(unit)
+    return None if unit is None else Unit(unit)
 
 
 def _fill(name, fill_value, unit, default_unit=None):
@@ -339,7 +339,7 @@ def _fill(name, fill_value, unit, default_unit=None):
     value, fill_unit = split(fill_value)
 
     if unit is not None:
-        unit = _quantity_array._as_unit(unit)
+        unit = Unit(unit)
 
         if not _is_quantity_unit(fill_unit):
             return value, unit
@@ -721,7 +721,7 @@ class QuantityNamespace:
         value, x_unit = split(x)
         result = self._xp.empty_like(value, dtype=dtype, device=device)
 
-        unit = x_unit if unit is None else _quantity_array._as_unit(unit)
+        unit = x_unit if unit is None else Unit(unit)
 
         return _wrap(result, unit, (x,))
 
@@ -730,7 +730,7 @@ class QuantityNamespace:
         value, x_unit = split(x)
         result = self._xp.zeros_like(value, dtype=dtype, device=device)
 
-        unit = x_unit if unit is None else _quantity_array._as_unit(unit)
+        unit = x_unit if unit is None else Unit(unit)
 
         return _wrap(result, unit, (x,))
 
@@ -739,7 +739,7 @@ class QuantityNamespace:
         value, x_unit = split(x)
         result = self._xp.ones_like(value, dtype=dtype, device=device)
 
-        unit = x_unit if unit is None else _quantity_array._as_unit(unit)
+        unit = x_unit if unit is None else Unit(unit)
 
         return _wrap(result, unit, (x,))
 

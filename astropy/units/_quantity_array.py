@@ -29,13 +29,6 @@ from astropy.utils.compat.array_api import array_namespace, default_floating_dty
 __all__ = ["Quantity"]
 
 
-def _as_unit(unit):
-    """Convert ``unit`` to a unit."""
-    unit = Unit(unit)
-
-    return unit
-
-
 def _to_unit(value, unit):
     """The value of ``value`` in ``unit``, for storing in a quantity with that unit."""
     if _is_quantity_list(value):
@@ -190,11 +183,11 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
             value, unit = value._value, value._unit
         elif isinstance(value, _LegacyQuantity):
-            unit = _as_unit(value.unit if unit is None else unit)
+            unit = Unit(value.unit if unit is None else unit)
             value = value.to_value(unit)
         else:
             default_unit = unit is None
-            unit = type(self)._default_unit if default_unit else _as_unit(unit)
+            unit = type(self)._default_unit if default_unit else Unit(unit)
 
         upcast = dtype is np._NoValue or dtype is np.inexact
 
@@ -607,7 +600,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             If `True` (default), the value is copied. Otherwise, a copy is
             only made if necessary.
         """
-        unit = _as_unit(unit)
+        unit = Unit(unit)
         value = self._to_value(unit, equivalencies)
 
         if copy and value is self._value:
@@ -643,7 +636,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         if unit is None:
             return self._value
 
-        return self._to_value(_as_unit(unit), equivalencies)
+        return self._to_value(Unit(unit), equivalencies)
 
     def _to_value(self, unit, equivalencies):
         if unit is self._unit:
@@ -672,7 +665,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
     def __lshift__(self, other):
         try:
-            unit = _as_unit(other)
+            unit = Unit(other)
         except (TypeError, ValueError):
             return NotImplemented
 
