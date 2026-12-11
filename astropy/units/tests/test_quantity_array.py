@@ -8,12 +8,14 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose, assert_array_equal
 
+from astropy import constants as const
 from astropy import units as u
 from astropy.units._quantity_array import Quantity
 from astropy.units.quantity_helper import array_methods, rules
 from astropy.units.quantity_helper.array_methods import ArrayMethodsMixin
 from astropy.units.quantity_helper.namespace import (
     QuantityNamespace,
+    _numpy_scalar_as_python,
     namespace_for,
     units_namespace,
 )
@@ -474,6 +476,97 @@ class TestOperators:
         assert_quantity(u.s * a, [1.0, 2.0], u.s * u.km, xp)
         assert_quantity(u.s / a, [1.0, 0.5], u.s / u.km, xp)
 
+    def test_numpy_scalars(self, xp):
+        # Numpy scalar quantities (e.g. physical constants) combined with
+        # quantities of any back-end give quantities of that back-end. Other
+        # back-ends combine them as Python numbers, keeping their data type.
+        c = Quantity(2.0, u.km)
+        a = Quantity(xp.asarray([2000.0, 4000.0], dtype=xp.float32), u.m)
+        dtype = xp.float64 if array_api_compat.is_numpy_namespace(xp) else xp.float32
+
+        for result in [c * a, a * c, c / a, a / c, c + a, a - c]:
+            assert result.dtype == dtype
+
+        assert_quantity(c * a, [4000.0, 8000.0], u.km * u.m, xp)
+        assert_quantity(a / c, [1000.0, 2000.0], u.m / u.km, xp)
+        assert_quantity(c + a, [4.0, 6.0], u.km, xp)
+        assert_array_equal(to_numpy(c < a), [False, True])
+        assert_array_equal(to_numpy(c == a), [True, False])
+        assert_array_equal(to_numpy(a != c), [False, True])
+        # Also for quantities of the current class.
+        assert_quantity(a * u.Quantity(2.0, u.s), [4000.0, 8000.0], u.m * u.s, xp)
+
+    def test_numpy_integer_scalars(self, xp):
+        # Numpy integer scalar quantities stay numpy arrays, which numpy and
+        # JAX promote with the other array, and array-api-strict rejects.
+        c = Quantity(np.asarray(1000), u.km, dtype=None)
+        a = Quantity(xp.asarray([1, 2], dtype=xp.int8), u.m, dtype=None)
+
+        if array_api_compat.is_array_api_strict_namespace(xp):
+            with pytest.raises(TypeError, match="Python scalars"):
+                c * a
+        else:
+            assert_quantity(c * a, [1000, 2000], u.km * u.m, xp)
+
+    def test_numpy_scalars_as_python(self):
+        # Only numpy floating point scalars become Python numbers.
+        assert type(_numpy_scalar_as_python(np.float32(2.0))) is float
+        assert type(_numpy_scalar_as_python(np.asarray(1.0 + 2.0j))) is complex
+
+        for value in [
+            np.asarray(3),
+            np.int8(3),
+            np.asarray(True),
+            np.ma.masked_array(2.0, mask=True),
+            np.zeros((), dtype=[("a", "f8")]),
+            np.asarray([2.0]),
+        ]:
+            assert _numpy_scalar_as_python(value) is value
+
+    def test_numpy_scalar_bounds_and_choices(self, xp, ns):
+        # Numpy scalar quantities as bounds of clip and choices of where.
+        lo = Quantity(2.0, u.km)
+        hi = Quantity(3.0, u.km)
+        a = Quantity(xp.asarray([1000.0, 2500.0, 4000.0], dtype=xp.float32), u.m)
+        mask = xp.asarray([True, False, True])
+        dtype = xp.float64 if array_api_compat.is_numpy_namespace(xp) else xp.float32
+
+        clipped = ns.clip(a, min=lo, max=hi)
+
+        assert clipped.dtype == xp.float32
+        assert_quantity(clipped, [2000.0, 2500.0, 3000.0], u.m, xp)
+
+        for result in [ns.where(mask, a, lo), ns.where(mask, lo, a)]:
+            assert result.dtype == dtype
+
+        assert_quantity(ns.where(mask, a, lo), [1000.0, 2000.0, 4000.0], u.m, xp)
+        assert_quantity(ns.where(mask, lo, a), [2.0, 2.5, 2.0], u.km, xp)
+
+        if array_api_compat.is_array_api_strict_namespace(xp):
+            # The standard needs at least one array.
+            with pytest.raises(TypeError, match="Two scalars"):
+                ns.where(mask, lo, hi)
+        else:
+            assert_quantity(ns.where(mask, lo, hi), [2.0, 3.0, 2.0], u.km, xp)
+
+    def test_constants_with_a_system(self, xp, ns):
+        # Constants with incompatible units across systems need a system,
+        # in either order and in the functions of the namespace.
+        a = q(xp, [1.0, 2.0], u.m)
+
+        with pytest.raises(TypeError, match="physically compatible"):
+            a * const.e
+
+        with pytest.raises(TypeError, match="physically compatible"):
+            const.e * a
+
+        with pytest.raises(TypeError, match="physically compatible"):
+            ns.multiply(a, const.e)
+
+        assert_quantity(
+            a * const.e.si, [1.602176634e-19, 3.204353268e-19], u.m * u.C, xp
+        )
+
     def test_comparisons(self, xp):
         a = q(xp, [1.0, 2.0], u.km)
         b = q(xp, [1000.0, 1000.0], u.m)
@@ -674,6 +767,24 @@ class TestMixedLookup:
 
         assert array_namespace(a, np.float64(2.0)) is ns
         assert array_namespace(np.asarray(2.0), a) is ns
+
+    def test_numpy_scalar_quantities(self, xp, ns):
+        # Quantities with numpy scalars as values (e.g. constants) can be
+        # used with any back-end, as in their operators.
+        c = Quantity(2.0, u.km)
+        a = Quantity(xp.asarray([1.0, 2.0], dtype=xp.float32), u.m)
+
+        assert array_namespace(c, a) is ns
+        assert array_namespace(a, c) is ns
+        assert array_namespace(c, xp.asarray([1.0, 2.0])) is ns
+        assert array_namespace(const.c, a) is ns
+        assert array_namespace(c, const.c) is c.__array_namespace__()
+
+        result = array_namespace(c, a).multiply(c, a)
+        dtype = xp.float64 if array_api_compat.is_numpy_namespace(xp) else xp.float32
+
+        assert result.dtype == dtype
+        assert_quantity(result, [2.0, 4.0], u.km * u.m, xp)
 
     def test_legacy_quantity(self):
         a = Quantity([1.0, 2.0], u.m)

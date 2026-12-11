@@ -43,17 +43,44 @@ __all__ = ["namespace_for", "units_namespace"]
 
 
 def split(x):
-    """The value of ``x`` and its unit, as the rules see it."""
+    """The value of ``x`` and its unit, as the rules see it.
+
+    Quantities of subclasses (e.g. constants) are first checked with their
+    ``_check_operand`` method.
+    """
     if isinstance(x, _quantity_array.Quantity):
+        if type(x) is not _quantity_array.Quantity:
+            x._check_operand()
+
         return x._value, x._unit
 
     if isinstance(x, _LegacyQuantity):
+        # Of the current class, only constants have the check.
+        check = getattr(x, "_check_operand", None)
+
+        if check is not None:
+            check()
+
         return x.view(np.ndarray), x.unit
 
     if is_literal_arbitrary(x):
         return x, ARBITRARY
 
     return x, None
+
+
+def is_numpy_scalar_quantity(x):
+    """Whether ``x`` is a quantity with a numpy array of zero dimensions as value.
+
+    Such quantities (e.g. constants) can be combined with quantities and
+    arrays of any namespace.
+    """
+    if isinstance(x, _quantity_array.Quantity):
+        value = x._value
+
+        return type(value) is np.ndarray and value.ndim == 0
+
+    return isinstance(x, _LegacyQuantity) and x.ndim == 0
 
 
 def _is_quantity_unit(unit):
@@ -156,8 +183,13 @@ def _check_arguments(name, args, kwargs):
             raise TypeError(f"'{name}' does not accept quantities for this argument.")
 
 
-def _converted(name, args, rule=same_unit):
-    """Values of ``args``, converted following ``rule``, and the result unit."""
+def _converted(xp, name, args, rule=same_unit):
+    """Values of ``args`` for ``xp``, converted following ``rule``, and the result unit.
+
+    For array libraries other than numpy, numpy floating point scalars (e.g.
+    physical constants) are Python numbers, which these libraries combine
+    with their arrays following the Array API standard.
+    """
     values, units = zip(*(split(x) for x in args))
 
     if not any(_is_quantity_unit(unit) for unit in units):
@@ -166,16 +198,37 @@ def _converted(name, args, rule=same_unit):
     rule = _rule_for(name, units, rule)
 
     converters, unit = plan(rule, units, (("name", name),))
+    values = list(map(apply_converter, values, converters))
 
-    return list(map(apply_converter, values, converters)), unit
+    if not array_api_compat.is_numpy_namespace(xp):
+        values = [_numpy_scalar_as_python(value) for value in values]
+
+    return values, unit
 
 
-def _elementwise(f, name, rule):
+def _numpy_scalar_as_python(value):
+    """``value``, as a Python number if it is a numpy floating point scalar.
+
+    These are numpy scalars and plain arrays of zero dimensions with a real
+    or complex floating point dtype. Integers and booleans are kept. As
+    Python numbers, they take the dtype of the other array, and JAX wraps
+    integers out of its range. Subclasses of arrays (e.g. masked arrays) are
+    kept as well.
+    """
+    if (
+        isinstance(value, np.generic) or (type(value) is np.ndarray and value.ndim == 0)
+    ) and value.dtype.kind in "fc":
+        return value.item()
+
+    return value
+
+
+def _elementwise(xp, f, name, rule):
     """f(*arrays) with converters and result unit given by ``rule``."""
 
     # The standard defines no keyword arguments for element-wise functions.
     def func(*args):
-        values, unit = _converted(name, args, rule)
+        values, unit = _converted(xp, name, args, rule)
         return _wrap(f(*values), unit, args)
 
     return func
@@ -203,12 +256,12 @@ def _same(f, name):
     return func
 
 
-def _reduction(f, name):
+def _reduction(xp, f, name):
     """f(x, ...) on the value of x, with the unit given by the rules (e.g. sum, std)."""
 
     def func(x, /, *args, **kwargs):
         _check_arguments(name, args, kwargs)
-        (value,), unit = _converted(name, (x,), invariant)
+        (value,), unit = _converted(xp, name, (x,), invariant)
 
         return _wrap(f(value, *args, **kwargs), unit, (x,))
 
@@ -234,13 +287,13 @@ def _function(xp, name):
         return f
 
     if name in UNARY_RULES:
-        function = _elementwise(f, name, UNARY_RULES[name])
+        function = _elementwise(xp, f, name, UNARY_RULES[name])
     elif name in BINARY_RULES:
-        function = _elementwise(f, name, BINARY_RULES[name])
+        function = _elementwise(xp, f, name, BINARY_RULES[name])
     elif name in REJECT_QUANTITY:
         function = _reject(f, name)
     elif name in REDUCTION_SAME:
-        function = _reduction(f, name)
+        function = _reduction(xp, f, name)
     elif name in SHAPE_SAME:
         function = _same(f, name)
     elif name in REDUCTION_PLAIN or name in SHAPE_PLAIN:
@@ -431,14 +484,14 @@ class QuantityNamespace:
             # The operator, which numpy computes faster for exponents like 2 and 0.5.
             return _wrap(v1**exponent, unit, (x1,))
 
-        values, unit = _converted("pow", (x1, x2), array_power)
+        values, unit = _converted(self._xp, "pow", (x1, x2), array_power)
 
         return _wrap(self._xp.pow(*values), unit, (x1, x2))
 
     def clip(self, x, /, min=None, max=None):
         """x clipped to min and max, which are converted to the unit of x."""
         bounds = _given(min=min, max=max)
-        (value, *values), unit = _converted("clip", (x, *bounds.values()))
+        (value, *values), unit = _converted(self._xp, "clip", (x, *bounds.values()))
         result = self._xp.clip(value, **dict(zip(bounds, values)))
 
         return _wrap(result, unit, (x,))
@@ -449,7 +502,7 @@ class QuantityNamespace:
         The condition is a plain boolean array.
         """
         _check_arguments("where", (condition,), {})
-        (v1, v2), unit = _converted("where", (x1, x2))
+        (v1, v2), unit = _converted(self._xp, "where", (x1, x2))
 
         return _wrap(self._xp.where(condition, v1, v2), unit, (x1, x2))
 
@@ -475,7 +528,7 @@ class QuantityNamespace:
         """Cumulative product, which is only possible for dimensionless x."""
         _check_arguments("cumulative_prod", (), kwargs)
         (value,), unit = _converted(
-            "cumulative_prod", (x,), dimensionless_to_dimensionless
+            self._xp, "cumulative_prod", (x,), dimensionless_to_dimensionless
         )
 
         return _wrap(self._xp.cumulative_prod(value, **kwargs), unit, (x,))
@@ -484,14 +537,14 @@ class QuantityNamespace:
         """Variance, with the unit of x squared."""
         _check_arguments("var", (), kwargs)
 
-        (value,), unit = _converted("var", (x,), UNARY_RULES["square"])
+        (value,), unit = _converted(self._xp, "var", (x,), UNARY_RULES["square"])
 
         return _wrap(self._xp.var(value, **kwargs), unit, (x,))
 
     def diff(self, x, /, *, axis=-1, n=1, prepend=None, append=None):
         """Differences, with prepend and append converted to the unit of x."""
         extra = _given(prepend=prepend, append=append)
-        (value, *values), unit = _converted("diff", (x, *extra.values()))
+        (value, *values), unit = _converted(self._xp, "diff", (x, *extra.values()))
         result = self._xp.diff(value, axis=axis, n=n, **dict(zip(extra, values)))
 
         return _wrap(result, unit, (x,))
@@ -499,27 +552,27 @@ class QuantityNamespace:
     def tensordot(self, x1, x2, /, *, axes=2):
         """Tensor contraction, with the product of the units of x1 and x2."""
         _check_arguments("tensordot", (axes,), {})
-        (v1, v2), unit = _converted("tensordot", (x1, x2), multiplication)
+        (v1, v2), unit = _converted(self._xp, "tensordot", (x1, x2), multiplication)
 
         return _wrap(self._xp.tensordot(v1, v2, axes=axes), unit, (x1, x2))
 
     def vecdot(self, x1, x2, /, *, axis=-1):
         """Vector dot product, with the product of the units of x1 and x2."""
-        (v1, v2), unit = _converted("vecdot", (x1, x2), multiplication)
+        (v1, v2), unit = _converted(self._xp, "vecdot", (x1, x2), multiplication)
 
         return _wrap(self._xp.vecdot(v1, v2, axis=axis), unit, (x1, x2))
 
     def concat(self, arrays, /, *, axis=0):
         """Arrays joined along an existing axis, converted to a common unit."""
         arrays = tuple(arrays)
-        values, unit = _converted("concat", arrays)
+        values, unit = _converted(self._xp, "concat", arrays)
 
         return _wrap(self._xp.concat(values, axis=axis), unit, arrays)
 
     def stack(self, arrays, /, *, axis=0):
         """Arrays joined along a new axis, converted to a common unit."""
         arrays = tuple(arrays)
-        values, unit = _converted("stack", arrays)
+        values, unit = _converted(self._xp, "stack", arrays)
 
         return _wrap(self._xp.stack(values, axis=axis), unit, arrays)
 
@@ -545,13 +598,13 @@ class QuantityNamespace:
     def searchsorted(self, x1, x2, /, *, side="left", sorter=None):
         """Indices to insert x2 into x1, after conversion to a common unit."""
         _check_arguments("searchsorted", (sorter,), {})
-        (v1, v2), _ = _converted("searchsorted", (x1, x2), same_unit_to_plain)
+        (v1, v2), _ = _converted(self._xp, "searchsorted", (x1, x2), same_unit_to_plain)
 
         return self._xp.searchsorted(v1, v2, side=side, sorter=sorter)
 
     def isin(self, x1, x2, /, *, invert=False):
         """Whether elements of x1 are in x2, after conversion to a common unit."""
-        (v1, v2), _ = _converted("isin", (x1, x2), same_unit_to_plain)
+        (v1, v2), _ = _converted(self._xp, "isin", (x1, x2), same_unit_to_plain)
 
         return self._xp.isin(v1, v2, invert=invert)
 
