@@ -523,6 +523,32 @@ class TestOperators:
         ]:
             assert _numpy_scalar_as_python(value) is value
 
+    def test_numpy_scalar_bounds_and_choices(self, xp, ns):
+        # Numpy scalar quantities as bounds of clip and choices of where.
+        lo = Quantity(2.0, u.km)
+        hi = Quantity(3.0, u.km)
+        a = Quantity(xp.asarray([1000.0, 2500.0, 4000.0], dtype=xp.float32), u.m)
+        mask = xp.asarray([True, False, True])
+        dtype = xp.float64 if array_api_compat.is_numpy_namespace(xp) else xp.float32
+
+        clipped = ns.clip(a, min=lo, max=hi)
+
+        assert clipped.dtype == xp.float32
+        assert_quantity(clipped, [2000.0, 2500.0, 3000.0], u.m, xp)
+
+        for result in [ns.where(mask, a, lo), ns.where(mask, lo, a)]:
+            assert result.dtype == dtype
+
+        assert_quantity(ns.where(mask, a, lo), [1000.0, 2000.0, 4000.0], u.m, xp)
+        assert_quantity(ns.where(mask, lo, a), [2.0, 2.5, 2.0], u.km, xp)
+
+        if array_api_compat.is_array_api_strict_namespace(xp):
+            # The standard needs at least one array.
+            with pytest.raises(TypeError, match="Two scalars"):
+                ns.where(mask, lo, hi)
+        else:
+            assert_quantity(ns.where(mask, lo, hi), [2.0, 3.0, 2.0], u.km, xp)
+
     def test_constants_with_a_system(self, xp, ns):
         # Constants with incompatible units across systems need a system,
         # in either order and in the functions of the namespace.
