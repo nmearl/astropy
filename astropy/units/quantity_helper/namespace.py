@@ -198,8 +198,17 @@ def _converted(name, args, rule=same_unit):
 
 
 def _numpy_scalar_as_python(value):
-    """``value``, as a Python number if it is a numpy scalar or 0-d array."""
-    if isinstance(value, (np.ndarray, np.generic)) and value.ndim == 0:
+    """``value``, as a Python number if it is a numpy floating point scalar.
+
+    These are numpy scalars and plain arrays of zero dimensions with a real
+    or complex floating point dtype. Integers and booleans are kept. As
+    Python numbers, they take the dtype of the other array, and JAX wraps
+    integers out of its range. Subclasses of arrays (e.g. masked arrays) are
+    kept as well.
+    """
+    if (
+        isinstance(value, np.generic) or (type(value) is np.ndarray and value.ndim == 0)
+    ) and value.dtype.kind in "fc":
         return value.item()
 
     return value
