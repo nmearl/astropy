@@ -38,6 +38,7 @@ from .namespace import (
     _is_quantity_unit,
     _prod_plan,
     _rule_for,
+    _static_power_unit,
     _wrap,
     apply_converter,
     split,
@@ -49,7 +50,6 @@ from .rules import (
     array_power,
     dimensionless_to_dimensionless,
     plan,
-    static_power,
 )
 
 __all__ = ["array_ufunc"]
@@ -840,17 +840,9 @@ def _converters_and_unit(function, method, inputs):
         units = (dimensionless_unscaled,) * len(units)
 
     if name == "pow":
-        exponent = inputs[1]
+        unit = _static_power_unit(units[0], inputs[1])
 
-        if (
-            _is_quantity_unit(units[0])
-            and isinstance(exponent, numbers.Real)
-            and not isinstance(exponent, bool)
-            and math.isfinite(exponent)
-        ):
-            # A Python exponent, so the result unit is known.
-            (_,), unit = plan(static_power, units[:1], (("exponent", exponent),))
-
+        if unit is not None:
             return (None, None), unit
 
         rule = array_power
