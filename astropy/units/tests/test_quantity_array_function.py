@@ -169,6 +169,14 @@ class TestComparison:
         assert_array_equal(np.from_dlpack(m == d), [False, True, False])
         assert_array_equal(np.from_dlpack(m > d), [True, False, False])
 
+    def test_same_function_unit(self, xp):
+        # 1 and 2 Jy are 0 and -0.75 mag(Jy).
+        m1 = Magnitude(Quantity(xp.asarray([1.0, 2.0]), u.Jy))
+        m2 = Magnitude(xp.asarray([0.0, 0.0]), m1.unit)
+
+        assert_array_equal(np.from_dlpack(m1 == m2), [True, False])
+        assert_array_equal(np.from_dlpack(m1 != m2), [False, True])
+
     def test_physical_quantities(self, xp):
         # The comparison is in magnitudes, whichever argument comes first.
         m = Magnitude(Quantity(xp.asarray([1.0, 2.0, 3.0]), u.Jy))
