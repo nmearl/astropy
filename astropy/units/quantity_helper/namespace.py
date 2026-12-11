@@ -101,7 +101,7 @@ def _is_function_unit(unit):
 
 def _rule_for(name, units, rule):
     """``rule``, or the rule for function units if any of ``units`` is one."""
-    if any(_is_function_unit(unit) for unit in units):
+    if any(map(_is_function_unit, units)):
         from astropy.units.function.rules import function_rule
 
         return function_rule(name)
@@ -190,15 +190,17 @@ def _converted(xp, name, args, rule=same_unit):
     physical constants) are Python numbers, which these libraries combine
     with their arrays following the Array API standard.
     """
-    values, units = zip(*(split(x) for x in args))
+    values, units = zip(*map(split, args))
 
-    if not any(_is_quantity_unit(unit) for unit in units):
+    if not any(map(_is_quantity_unit, units)):
         return list(args), None
 
     rule = _rule_for(name, units, rule)
 
     converters, unit = plan(rule, units, (("name", name),))
-    values = list(map(apply_converter, values, converters))
+
+    if any(converters):
+        values = list(map(apply_converter, values, converters))
 
     if not array_api_compat.is_numpy_namespace(xp):
         values = [_numpy_scalar_as_python(value) for value in values]
