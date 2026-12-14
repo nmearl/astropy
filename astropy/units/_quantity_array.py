@@ -3,8 +3,11 @@
 
 from __future__ import annotations
 
+import builtins
 import numbers
 import operator
+import re
+from typing import Annotated
 
 import array_api_compat
 import numpy as np
@@ -16,8 +19,14 @@ from astropy.units.core import (
     dimensionless_unscaled,
 )
 from astropy.units.errors import UnitConversionError, UnitsError, UnitTypeError
+from astropy.units.format import Base, Latex
 from astropy.units.quantity import Quantity as _LegacyQuantity
-from astropy.units.quantity import QuantityInfo, _upcast_int_to_float
+from astropy.units.quantity import (
+    QuantityInfo,
+    _parse_quantity_string,
+    _upcast_int_to_float,
+    conf,
+)
 from astropy.units.quantity_helper import array_methods as _array_methods
 from astropy.units.quantity_helper import namespace as _namespace
 from astropy.units.quantity_helper import numpy_compat as _numpy_compat
@@ -65,6 +74,39 @@ def _is_quantity_list(value):
         and len(value) > 0
         and all(isinstance(v, (Quantity, _LegacyQuantity)) for v in value)
     )
+
+
+def _parse_string(string, cls):
+    """The value and unit (or `None`) of a quantity given as a string."""
+    try:
+        return _parse_quantity_string(string)
+    except Exception as exc:
+        # Errors in the unit are passed on.
+        if "unit" in str(exc).lower():
+            raise
+
+        message = f'Cannot parse "{string}" as a {cls.__name__}.'
+
+        if "[" not in string:
+            message += " It does not start with a number."
+
+        raise TypeError(message) from None
+
+
+def _unit_attribute(value):
+    """The unit of an object with a ``unit`` attribute (e.g. a column), or `None`."""
+    unit = getattr(value, "unit", None)
+
+    if unit is None:
+        return None
+
+    try:
+        return Unit(unit)
+    except Exception as exc:
+        raise TypeError(
+            f"The unit attribute {unit!r} of the input could not be parsed as an "
+            f"astropy Unit."
+        ) from exc
 
 
 def _is_operand(x):
@@ -149,10 +191,12 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
     Parameters
     ----------
-    value : array-like or quantity
+    value : array-like, quantity, or str
         The numerical value. Arrays are used with their own array library; Python
-        numbers and sequences become numpy arrays. If ``value`` is a quantity, it
-        is converted to ``unit`` if given.
+        numbers and sequences become numpy arrays. A string holds a number or a
+        list of numbers in brackets, with an optional unit (e.g. ``"[1, 2] m"``).
+        If ``value`` is a quantity, or has a ``unit`` attribute (e.g. a column of
+        a table), it is converted to ``unit`` if given.
     unit : unit-like, optional
         The unit; dimensionless if not given (and ``value`` is not a quantity).
     dtype : dtype, optional
@@ -161,8 +205,11 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         ``quantity_convert_int_to_float`` configuration item. If `None`, the
         data type of the value is kept. If `numpy.inexact`, integer values are
         converted whatever the configuration says.
-    copy : bool, optional
-        Whether to copy ``value``; by default it is copied.
+    copy : bool or None, optional
+        Whether to copy ``value``. By default it is copied. With `False` or
+        `None`, it is copied only where needed (e.g. to change its data type).
+    subok : bool, optional
+        Has no effect. The result is an instance of the class called.
     device : device, optional
         The device to place the value on.
 
@@ -183,11 +230,31 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
     # Quantities are mutable, and == gives an array.
     __hash__ = None
 
-    def __init__(self, value, unit=None, dtype=np._NoValue, copy=True, *, device=None):
+    def __init__(
+        self,
+        value,
+        unit=None,
+        dtype=np._NoValue,
+        copy=True,
+        *,
+        subok=False,
+        device=None,
+    ):
+        if copy is False:
+            # Copies only where needed.
+            copy = None
+
         if _is_quantity_list(value):
             elements = [Quantity(v, dtype=None, copy=None) for v in value]
             value = elements[0].__array_namespace__().stack(elements)
             copy = None
+
+        value_unit = None
+
+        if isinstance(value, str):
+            value, value_unit = _parse_string(value, type(self))
+        elif not isinstance(value, Quantity):
+            value_unit = _unit_attribute(value)
 
         default_unit = False
 
@@ -196,9 +263,8 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
                 value = value.to(unit, copy=False)
 
             value, unit = value._value, value._unit
-        elif isinstance(value, _LegacyQuantity):
-            unit = Unit(value.unit if unit is None else unit)
-            value = value.to_value(unit)
+        elif value_unit is not None:
+            unit = value_unit if unit is None else Unit(unit)
         else:
             default_unit = unit is None
             unit = type(self)._default_unit if default_unit else Unit(unit)
@@ -235,6 +301,9 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             device = array_api_compat.device(value)
             value = xp.astype(value, default_floating_dtype(xp, device))
 
+        if value_unit is not None and value_unit is not unit:
+            value = xp.asarray(value_unit.to(unit, value))
+
         self._value = value
         self._set_unit(unit)
 
@@ -253,6 +322,47 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         self._unit = unit
 
         return self
+
+    def __class_getitem__(cls, unit_shape_dtype):
+        """Type hints with a unit or physical type, as ``Annotated`` objects.
+
+        Parameters
+        ----------
+        unit_shape_dtype : unit-like, `~astropy.units.PhysicalType`, or tuple
+            The unit or physical type. For a tuple, the first element
+            is the unit or physical type, and the others are not used.
+
+        Returns
+        -------
+        `typing.Annotated`
+            The class, annotated with the unit or physical type.
+
+        Raises
+        ------
+        TypeError
+            If the annotation is neither a unit nor a physical type.
+
+        See Also
+        --------
+        astropy.units.quantity_input
+            Unit checks of function arguments and results from annotations.
+        """
+        if isinstance(unit_shape_dtype, tuple):
+            unit_shape_dtype = unit_shape_dtype[0]
+
+        try:
+            unit = Unit(unit_shape_dtype)
+        except (TypeError, ValueError):
+            from astropy.units.physical import get_physical_type
+
+            try:
+                unit = get_physical_type(unit_shape_dtype)
+            except (TypeError, ValueError, KeyError):  # KeyError for Enum
+                raise TypeError(
+                    "unit annotation is not a Unit or PhysicalType"
+                ) from None
+
+        return Annotated[cls, unit]
 
     def __quantity_subclass__(self, unit):
         """The class of results with ``unit`` of operations on this quantity.
@@ -393,6 +503,15 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
     @property
     def size(self):
         return array_api_compat.size(self._value)
+
+    @property
+    def isscalar(self):
+        """Whether the value is a 0-d array.
+
+        Unlike `numpy.isscalar`, this is `True` for quantities with 0-d arrays
+        as values, which is how quantities hold scalars.
+        """
+        return not self.shape
 
     @property
     def device(self):
@@ -746,8 +865,169 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
         return " " + unit if unit else ""
 
+    def to_string(
+        self, unit=None, precision=None, format=None, subfmt=None, *, formatter=None
+    ):
+        """A string with the value and the unit of the quantity.
+
+        Without ``precision``, ``format``, and ``formatter``, the value is
+        written as its array library writes it. Otherwise, it is formatted with
+        `numpy.array2string`, with the settings of `numpy.set_printoptions`. In
+        LaTeX, the ``latex_array_threshold`` configuration item of
+        ``[units.quanity]`` sets the threshold for summarizing arrays.
+
+        Parameters
+        ----------
+        unit : unit-like, optional
+            The unit to write the quantity in; by default its own unit.
+        precision : int, optional
+            The number of decimals; by default from the numpy print options.
+        format : str, optional
+            The format of the result: by default plain text, ``"latex"`` for
+            LaTeX, or ``"latex_inline"`` for LaTeX with negative exponents
+            instead of fractions.
+        subfmt : str, optional
+            For LaTeX: ``"inline"`` for ``$ ... $`` delimiters (the default),
+            or ``"display"`` for ``$\\displaystyle ... $``.
+        formatter : str, callable, or dict, optional
+            A format specification of Python's mini-language for each element,
+            a callable for each element, or a dict mapping types to callables
+            as for `numpy.array2string`.
+
+        Returns
+        -------
+        str
+        """
+        if unit is not None and unit != self._unit:
+            return self.to(unit).to_string(
+                precision=precision, format=format, subfmt=subfmt, formatter=formatter
+            )
+
+        if format is None and formatter is None and precision is None:
+            return f"{self._value}{self._unitstr}"
+
+        delimiters = {
+            None: ("$", "$"),
+            "inline": ("$", "$"),
+            "display": (r"$\displaystyle ", r"$"),
+        }
+
+        if format not in (None, "latex", "latex_inline"):
+            raise ValueError(f"Unknown format: '{format}'")
+
+        array = np.asarray(self._value)
+        format_spec = formatter if isinstance(formatter, str) else None
+
+        if format is None:
+            if format_spec is not None:
+
+                def formatter(value):
+                    return builtins.format(value, format_spec)
+
+            if callable(formatter):
+                formatter = {"all": formatter}
+
+            text = np.array2string(
+                array, precision=precision, floatmode="fixed", formatter=formatter
+            )
+
+            return text + self._unitstr
+
+        print_options = np.get_printoptions()
+
+        if format_spec is None:
+            if precision is None:
+                precision = print_options["precision"]
+
+            format_spec = f".{precision}g"
+
+        if formatter is None or isinstance(formatter, str):
+            # Fill, alignment, width, and grouping do not apply to LaTeX.
+            format_spec = re.sub(
+                r"(.*?)([+\- ]?)(\d+)?(,)?(\.\d+)?([a-zA-Z%]+)?$",
+                r"\2\5\6",
+                format_spec,
+            )
+
+            if array.dtype.kind == "c":
+                # The imaginary part has its own sign.
+                imag_format_spec = "+" + re.sub(r"[+\- ]", "", format_spec)
+
+                def formatter(value):
+                    real = Latex.format_exponential_notation(
+                        value.real, format_spec=format_spec
+                    )
+                    imag = Latex.format_exponential_notation(
+                        value.imag, format_spec=imag_format_spec
+                    )
+                    return f"({real}{imag}i)"
+
+            else:
+
+                def formatter(value):
+                    return Latex.format_exponential_notation(
+                        value, format_spec=format_spec
+                    )
+
+        if callable(formatter):
+            formatter = {"all": formatter}
+
+        threshold = conf.latex_array_threshold
+        latex_value = np.array2string(
+            array,
+            threshold=threshold if threshold > -1 else print_options["threshold"],
+            formatter=formatter,
+            max_line_width=np.inf,
+            separator=",~",
+        ).replace("...", r"\dots")
+
+        # [1:-1] strips the $ delimiters of the unit.
+        if format == "latex":
+            latex_unit = self._unit._repr_latex_()[1:-1]
+        else:
+            latex_unit = self._unit.to_string(format="latex_inline")[1:-1]
+
+        # A space in front, except for superscript units like degrees.
+        if not latex_unit.removeprefix("\\mathrm{").startswith("{}^"):
+            latex_unit = rf" \; {latex_unit}"
+
+        left, right = delimiters[subfmt]
+
+        return rf"{left}{latex_value}{latex_unit}{right}"
+
     def __str__(self):
-        return f"{self._value}{self._unitstr}"
+        return self.to_string()
 
     def __repr__(self):
-        return f"<{type(self).__name__} {self}>"
+        prefix = f"<{type(self).__name__} "
+
+        if not isinstance(self._value, np.ndarray):
+            # Other array libraries write their own values.
+            return f"{prefix}{self}>"
+
+        value = np.array2string(self._value, separator=", ", prefix=prefix)
+
+        return f"{prefix}{value}{self._unitstr}>"
+
+    def _repr_latex_(self):
+        """A LaTeX representation of the quantity, e.g. for notebooks."""
+        return self.to_string(format="latex", subfmt="inline")
+
+    def __format__(self, format_spec):
+        try:
+            return self.to_string(format=format_spec)
+        except ValueError:
+            pass
+
+        # Formats of units (e.g. "cds").
+        if format_spec in Base.registry:
+            if self._unit is dimensionless_unscaled:
+                return f"{self._value}"
+
+            return f"{self._value} {builtins.format(self._unit, format_spec)}"
+
+        # Formats of the value (e.g. ".2f").
+        try:
+            return f"{builtins.format(self._value, format_spec)}{self._unitstr}"
+        except (TypeError, ValueError):
+            return builtins.format(f"{self._value}{self._unitstr}", format_spec)

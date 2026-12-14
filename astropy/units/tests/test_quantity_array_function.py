@@ -95,6 +95,14 @@ class TestCreation:
         assert result.unit is u.mag
         assert np.shares_memory(result.value, m.value)
 
+    def test_copy_false_and_subok(self):
+        value = np.asarray([1.0, 2.0])
+
+        result = Magnitude(value, u.mag(u.Jy), copy=False, subok=True)
+
+        assert type(result) is Magnitude
+        assert np.shares_memory(result.value, value)
+
 
 class TestConversion:
     def test_to_function_unit(self, xp):

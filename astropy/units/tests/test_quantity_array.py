@@ -2,6 +2,8 @@
 """Tests of the Array API quantity and its namespace, for all back-ends."""
 
 import pickle
+import types
+from typing import Annotated
 
 import array_api_compat
 import numpy as np
@@ -10,6 +12,7 @@ from numpy.testing import assert_allclose, assert_array_equal
 
 from astropy import constants as const
 from astropy import units as u
+from astropy.table import Column
 from astropy.units._quantity_array import Quantity
 from astropy.units.quantity_helper import array_methods, rules
 from astropy.units.quantity_helper.array_methods import ArrayMethodsMixin
@@ -129,6 +132,44 @@ class TestConstruction:
         assert type(result.value) is np.ndarray
         assert_array_equal(result.value, [1000.0, 2000.0])
 
+    def test_from_strings(self):
+        result = Quantity("1.5 m")
+
+        assert result.unit is u.m
+        assert result.value == 1.5
+
+        result = Quantity("[1, 2] cm", u.m)
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.01, 0.02])
+
+        assert Quantity("3").unit is u.dimensionless_unscaled
+
+    def test_unparsable_string(self):
+        with pytest.raises(TypeError, match="It does not start with a number"):
+            Quantity("m")
+
+        # Errors in the unit are passed on.
+        with pytest.raises(ValueError, match="did not parse as unit"):
+            Quantity("1 nonsense")
+
+    def test_objects_with_a_unit(self):
+        result = Quantity(Column([1.0, 2.0], unit=u.km), u.m)
+
+        assert type(result.value) is np.ndarray
+        assert result.unit is u.m
+        assert_array_equal(result.value, [1000.0, 2000.0])
+
+        # Columns without a unit are dimensionless.
+        assert Quantity(Column([1.0, 2.0])).unit is u.dimensionless_unscaled
+
+        # Scalars keep an array value.
+        assert type(Quantity(1.0 * u.km, u.m).value) is np.ndarray
+
+    def test_unparsable_unit_attribute(self):
+        with pytest.raises(TypeError, match="could not be parsed as an astropy Unit"):
+            Quantity(types.SimpleNamespace(unit=object()))
+
     def test_list_of_legacy_quantities(self):
         # The elements are converted to the unit of the first one.
         result = Quantity([1.0 * u.m, 2.0 * u.cm])
@@ -157,6 +198,20 @@ class TestConstruction:
         result = Quantity(value, u.m, copy=None)
 
         assert np.shares_memory(result.value, value)
+
+    def test_copy_false_copies_where_needed(self):
+        value = np.array([1.0, 2.0])
+
+        assert np.shares_memory(Quantity(value, u.m, copy=False).value, value)
+
+        # Integers become floating point, which needs a copy.
+        assert Quantity(np.array([1, 2]), u.m, copy=False).dtype == np.float64
+
+    def test_subok_has_no_effect(self):
+        result = Quantity([1.0, 2.0], u.m, subok=True)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
 
     def test_function_units(self, xp):
         # Function units with a dimensionless physical unit become the
@@ -234,6 +289,10 @@ class TestAttributes:
         assert_quantity(a.to_device(a.device), value, u.m, xp)
         assert_quantity(a.mT, value.T, u.m, xp)
 
+    def test_isscalar(self, xp):
+        assert q(xp, 1.0, u.m).isscalar
+        assert not q(xp, [1.0], u.m).isscalar
+
     def test_value_and_unit_are_read_only(self):
         a = Quantity(1.0, u.m)
         with pytest.raises(AttributeError):
@@ -264,9 +323,51 @@ class TestAttributes:
         assert result.unit == u.m
         assert_array_equal(result.value, a.value)
 
+
+class TestDisplay:
     def test_repr(self):
-        assert repr(Quantity([1.0, 2.0], u.m)) == "<Quantity [1. 2.] m>"
+        assert repr(Quantity([1.0, 2.3], u.m)) == "<Quantity [1. , 2.3] m>"
+        assert repr(Quantity(1.0)) == "<Quantity 1.>"
+
+    def test_str(self):
+        assert str(Quantity(1.5, u.m)) == "1.5 m"
         assert str(Quantity(1.5)) == "1.5"
+
+    def test_to_string(self):
+        a = Quantity([1.0, 2.5], u.m)
+
+        assert a.to_string() == "[1.  2.5] m"
+        assert a.to_string(unit=u.cm) == "[100. 250.] cm"
+        assert a.to_string(precision=2) == "[1.00 2.50] m"
+        assert a.to_string(format="latex") == r"$[1,~2.5] \; \mathrm{m}$"
+        assert Quantity(1.5, u.deg).to_string(format="latex") == (
+            r"$1.5\mathrm{{}^{\circ}}$"
+        )
+        assert Quantity(1 + 2j, u.m).to_string(format="latex") == (
+            r"$(1+2i) \; \mathrm{m}$"
+        )
+
+        with pytest.raises(ValueError, match="Unknown format"):
+            a.to_string(format="nonsense")
+
+    def test_formatting_any_array_library(self, xp):
+        assert q(xp, [1.0, 2.5], u.m).to_string(precision=2) == "[1.00 2.50] m"
+
+    def test_repr_latex(self):
+        assert Quantity(1.5, u.m)._repr_latex_() == r"$1.5 \; \mathrm{m}$"
+
+    def test_format(self):
+        assert format(Quantity(1.3, u.m), ".1f") == "1.3 m"
+        assert format(Quantity(3.14), ".2f") == "3.14"
+        assert f"{Quantity(1.3, u.m):cds}" == "1.3 m"
+        assert f"{Quantity(1.3, u.m):latex}" == r"$1.3 \; \mathrm{m}$"
+
+    def test_round(self):
+        result = round(Quantity(1.26, u.m), 1)
+
+        assert result.unit is u.m
+        assert result.value == 1.3
+        assert round(Quantity(1.6, u.m)).value == 2.0
 
 
 def test_class_defines_only_the_standard_and_units():
@@ -283,13 +384,16 @@ def test_class_defines_only_the_standard_and_units():
     defined -= {"__dict__", "__slotnames__"}
 
     assert defined - standard == {
+        "__class_getitem__",
         "__jax_array__",
         "__quantity_subclass__",
         "cgs",
         "decompose",
         "info",
+        "isscalar",
         "si",
         "to",
+        "to_string",
         "to_value",
         "unit",
         "value",
@@ -1699,6 +1803,15 @@ class TestGenericCode:
 
 
 class TestSubclasses:
+    def test_type_hints(self):
+        assert Quantity[u.m] == Annotated[Quantity, u.m]
+        assert Quantity["length"] == Annotated[Quantity, u.get_physical_type("length")]
+        assert Quantity[u.m, (2,), float] == Annotated[Quantity, u.m]
+        assert Length[u.m] == Annotated[Length, u.m]
+
+        with pytest.raises(TypeError, match="not a Unit or PhysicalType"):
+            Quantity["definitely not a unit"]
+
     def test_class_of_results(self, xp, ns):
         a = Length(xp.asarray([1.0, 2.0]), u.m)
 

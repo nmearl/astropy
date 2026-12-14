@@ -4,6 +4,7 @@
 Centralized all lookups of an array's namespace via `array_namespace`.
 """
 
+import numpy as np
 from array_api_compat import array_namespace as _array_namespace
 from array_api_compat import is_array_api_obj
 from array_api_compat import numpy as _numpy_namespace
@@ -42,6 +43,15 @@ def array_namespace(*values):
     TypeError
         If the arrays belong to different, incompatible namespaces.
     """
+    # Faster for a single numpy array. Structured arrays are left out: those
+    # with the float0 dtype of JAX have the JAX namespace.
+    if (
+        len(values) == 1
+        and type(values[0]) is np.ndarray
+        and values[0].dtype.kind != "V"
+    ):
+        return _numpy_namespace
+
     arrays = [value for value in values if is_array_api_obj(value)]
 
     if not arrays:
