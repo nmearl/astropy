@@ -158,6 +158,20 @@ class TestConstruction:
 
         assert np.shares_memory(result.value, value)
 
+    def test_copy_false_copies_where_needed(self):
+        value = np.array([1.0, 2.0])
+
+        assert np.shares_memory(Quantity(value, u.m, copy=False).value, value)
+
+        # Integers become floating point, which needs a copy.
+        assert Quantity(np.array([1, 2]), u.m, copy=False).dtype == np.float64
+
+    def test_subok_has_no_effect(self):
+        result = Quantity([1.0, 2.0], u.m, subok=True)
+
+        assert type(result) is Quantity
+        assert result.unit is u.m
+
     def test_function_units(self, xp):
         # Function units with a dimensionless physical unit become the
         # function unit, as for the current Quantity class.

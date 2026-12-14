@@ -44,8 +44,11 @@ class FunctionQuantity(Quantity):
         ``quantity_convert_int_to_float`` configuration item. If `None`, the
         data type of the value is kept. If `numpy.inexact`, integer values are
         converted whatever the configuration says.
-    copy : bool, optional
-        Whether to copy value; by default it is copied.
+    copy : bool or None, optional
+        Whether to copy ``value``. By default it is copied. With `False` or
+        `None`, it is copied only where needed (e.g. to change its data type).
+    subok : bool, optional
+        Has no effect. The result is an instance of the class called.
     device : device, optional
         The device to place the value on.
     """
@@ -56,7 +59,9 @@ class FunctionQuantity(Quantity):
     This should be overridden by subclasses.
     """
 
-    def __init__(self, value, unit=None, dtype=np.inexact, copy=True, *, device=None):
+    def __init__(
+        self, value, unit=None, dtype=np.inexact, copy=True, *, subok=False, device=None
+    ):
         if unit is not None:
             unit = Unit(unit)
 
@@ -70,7 +75,9 @@ class FunctionQuantity(Quantity):
             physical_unit = getattr(value_unit, "physical_unit", value_unit)
             unit = self._unit_class(physical_unit, function_unit=unit)
 
-        super().__init__(value, unit, dtype=dtype, copy=copy, device=device)
+        super().__init__(
+            value, unit, dtype=dtype, copy=copy, subok=subok, device=device
+        )
 
     def __quantity_subclass__(self, unit):
         if isinstance(unit, FunctionUnitBase):

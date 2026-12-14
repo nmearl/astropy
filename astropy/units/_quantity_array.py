@@ -161,8 +161,11 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         ``quantity_convert_int_to_float`` configuration item. If `None`, the
         data type of the value is kept. If `numpy.inexact`, integer values are
         converted whatever the configuration says.
-    copy : bool, optional
-        Whether to copy ``value``; by default it is copied.
+    copy : bool or None, optional
+        Whether to copy ``value``. By default it is copied. With `False` or
+        `None`, it is copied only where needed (e.g. to change its data type).
+    subok : bool, optional
+        Has no effect. The result is an instance of the class called.
     device : device, optional
         The device to place the value on.
 
@@ -183,7 +186,20 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
     # Quantities are mutable, and == gives an array.
     __hash__ = None
 
-    def __init__(self, value, unit=None, dtype=np._NoValue, copy=True, *, device=None):
+    def __init__(
+        self,
+        value,
+        unit=None,
+        dtype=np._NoValue,
+        copy=True,
+        *,
+        subok=False,
+        device=None,
+    ):
+        if copy is False:
+            # Copies only where needed.
+            copy = None
+
         if _is_quantity_list(value):
             elements = [Quantity(v, dtype=None, copy=None) for v in value]
             value = elements[0].__array_namespace__().stack(elements)
