@@ -1231,6 +1231,9 @@ class NumpyCompatMixin:
 
         return super().round()
 
+    def __round__(self, ndigits=0):
+        return self.round(decimals=ndigits)
+
     def take(self, indices, axis=None, *, mode="raise"):
         """The elements at ``indices`` along ``axis``, with the same unit.
 
