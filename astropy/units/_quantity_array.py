@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import numbers
 import operator
+from typing import Annotated
 
 import array_api_compat
 import numpy as np
@@ -318,6 +319,47 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
         return self
 
+    def __class_getitem__(cls, unit_shape_dtype):
+        """Type hints with a unit or physical type, as ``Annotated`` objects.
+
+        Parameters
+        ----------
+        unit_shape_dtype : unit-like, `~astropy.units.PhysicalType`, or tuple
+            The unit or physical type. For a tuple, the first element
+            is the unit or physical type, and the others are not used.
+
+        Returns
+        -------
+        `typing.Annotated`
+            The class, annotated with the unit or physical type.
+
+        Raises
+        ------
+        TypeError
+            If the annotation is neither a unit nor a physical type.
+
+        See Also
+        --------
+        astropy.units.quantity_input
+            Unit checks of function arguments and results from annotations.
+        """
+        if isinstance(unit_shape_dtype, tuple):
+            unit_shape_dtype = unit_shape_dtype[0]
+
+        try:
+            unit = Unit(unit_shape_dtype)
+        except (TypeError, ValueError):
+            from astropy.units.physical import get_physical_type
+
+            try:
+                unit = get_physical_type(unit_shape_dtype)
+            except (TypeError, ValueError, KeyError):  # KeyError for Enum
+                raise TypeError(
+                    "unit annotation is not a Unit or PhysicalType"
+                ) from None
+
+        return Annotated[cls, unit]
+
     def __quantity_subclass__(self, unit):
         """The class of results with ``unit`` of operations on this quantity.
 
@@ -457,6 +499,15 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
     @property
     def size(self):
         return array_api_compat.size(self._value)
+
+    @property
+    def isscalar(self):
+        """Whether the value is a 0-d array.
+
+        Unlike `numpy.isscalar`, this is `True` for quantities with 0-d arrays
+        as values, which is how quantities hold scalars.
+        """
+        return not self.shape
 
     @property
     def device(self):
