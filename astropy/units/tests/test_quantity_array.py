@@ -163,6 +163,9 @@ class TestConstruction:
         # Columns without a unit are dimensionless.
         assert Quantity(Column([1.0, 2.0])).unit is u.dimensionless_unscaled
 
+        # Scalars keep an array value.
+        assert type(Quantity(1.0 * u.km, u.m).value) is np.ndarray
+
     def test_unparsable_unit_attribute(self):
         with pytest.raises(TypeError, match="could not be parsed as an astropy Unit"):
             Quantity(types.SimpleNamespace(unit=object()))

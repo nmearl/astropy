@@ -302,7 +302,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             value = xp.astype(value, default_floating_dtype(xp, device))
 
         if value_unit is not None and value_unit is not unit:
-            value = value_unit.to(unit, value)
+            value = xp.asarray(value_unit.to(unit, value))
 
         self._value = value
         self._set_unit(unit)
