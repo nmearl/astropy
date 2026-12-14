@@ -3,6 +3,7 @@
 
 import pickle
 import types
+from typing import Annotated
 
 import array_api_compat
 import numpy as np
@@ -285,6 +286,10 @@ class TestAttributes:
         assert_quantity(a.to_device(a.device), value, u.m, xp)
         assert_quantity(a.mT, value.T, u.m, xp)
 
+    def test_isscalar(self, xp):
+        assert q(xp, 1.0, u.m).isscalar
+        assert not q(xp, [1.0], u.m).isscalar
+
     def test_value_and_unit_are_read_only(self):
         a = Quantity(1.0, u.m)
         with pytest.raises(AttributeError):
@@ -334,11 +339,13 @@ def test_class_defines_only_the_standard_and_units():
     defined -= {"__dict__", "__slotnames__"}
 
     assert defined - standard == {
+        "__class_getitem__",
         "__jax_array__",
         "__quantity_subclass__",
         "cgs",
         "decompose",
         "info",
+        "isscalar",
         "si",
         "to",
         "to_value",
@@ -1750,6 +1757,15 @@ class TestGenericCode:
 
 
 class TestSubclasses:
+    def test_type_hints(self):
+        assert Quantity[u.m] == Annotated[Quantity, u.m]
+        assert Quantity["length"] == Annotated[Quantity, u.get_physical_type("length")]
+        assert Quantity[u.m, (2,), float] == Annotated[Quantity, u.m]
+        assert Length[u.m] == Annotated[Length, u.m]
+
+        with pytest.raises(TypeError, match="not a Unit or PhysicalType"):
+            Quantity["definitely not a unit"]
+
     def test_class_of_results(self, xp, ns):
         a = Length(xp.asarray([1.0, 2.0]), u.m)
 
