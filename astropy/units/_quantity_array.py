@@ -17,7 +17,11 @@ from astropy.units.core import (
 )
 from astropy.units.errors import UnitConversionError, UnitsError, UnitTypeError
 from astropy.units.quantity import Quantity as _LegacyQuantity
-from astropy.units.quantity import QuantityInfo, _upcast_int_to_float
+from astropy.units.quantity import (
+    QuantityInfo,
+    _parse_quantity_string,
+    _upcast_int_to_float,
+)
 from astropy.units.quantity_helper import array_methods as _array_methods
 from astropy.units.quantity_helper import namespace as _namespace
 from astropy.units.quantity_helper import numpy_compat as _numpy_compat
@@ -65,6 +69,39 @@ def _is_quantity_list(value):
         and len(value) > 0
         and all(isinstance(v, (Quantity, _LegacyQuantity)) for v in value)
     )
+
+
+def _parse_string(string, cls):
+    """The value and unit (or `None`) of a quantity given as a string."""
+    try:
+        return _parse_quantity_string(string)
+    except Exception as exc:
+        # Errors in the unit are passed on.
+        if "unit" in str(exc).lower():
+            raise
+
+        message = f'Cannot parse "{string}" as a {cls.__name__}.'
+
+        if "[" not in string:
+            message += " It does not start with a number."
+
+        raise TypeError(message) from None
+
+
+def _unit_attribute(value):
+    """The unit of an object with a ``unit`` attribute (e.g. a column), or `None`."""
+    unit = getattr(value, "unit", None)
+
+    if unit is None:
+        return None
+
+    try:
+        return Unit(unit)
+    except Exception as exc:
+        raise TypeError(
+            f"The unit attribute {unit!r} of the input could not be parsed as an "
+            f"astropy Unit."
+        ) from exc
 
 
 def _is_operand(x):
@@ -149,10 +186,12 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
     Parameters
     ----------
-    value : array-like or quantity
+    value : array-like, quantity, or str
         The numerical value. Arrays are used with their own array library; Python
-        numbers and sequences become numpy arrays. If ``value`` is a quantity, it
-        is converted to ``unit`` if given.
+        numbers and sequences become numpy arrays. A string holds a number or a
+        list of numbers in brackets, with an optional unit (e.g. ``"[1, 2] m"``).
+        If ``value`` is a quantity, or has a ``unit`` attribute (e.g. a column of
+        a table), it is converted to ``unit`` if given.
     unit : unit-like, optional
         The unit; dimensionless if not given (and ``value`` is not a quantity).
     dtype : dtype, optional
@@ -205,6 +244,13 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             value = elements[0].__array_namespace__().stack(elements)
             copy = None
 
+        value_unit = None
+
+        if isinstance(value, str):
+            value, value_unit = _parse_string(value, type(self))
+        elif not isinstance(value, Quantity):
+            value_unit = _unit_attribute(value)
+
         default_unit = False
 
         if isinstance(value, Quantity):
@@ -212,9 +258,8 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
                 value = value.to(unit, copy=False)
 
             value, unit = value._value, value._unit
-        elif isinstance(value, _LegacyQuantity):
-            unit = Unit(value.unit if unit is None else unit)
-            value = value.to_value(unit)
+        elif value_unit is not None:
+            unit = value_unit if unit is None else Unit(unit)
         else:
             default_unit = unit is None
             unit = type(self)._default_unit if default_unit else Unit(unit)
@@ -250,6 +295,9 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         if upcast and _is_integral(value) and _upcast_int_to_float(dtype):
             device = array_api_compat.device(value)
             value = xp.astype(value, default_floating_dtype(xp, device))
+
+        if value_unit is not None and value_unit is not unit:
+            value = value_unit.to(unit, value)
 
         self._value = value
         self._set_unit(unit)

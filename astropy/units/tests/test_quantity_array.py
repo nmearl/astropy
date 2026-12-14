@@ -2,6 +2,7 @@
 """Tests of the Array API quantity and its namespace, for all back-ends."""
 
 import pickle
+import types
 
 import array_api_compat
 import numpy as np
@@ -10,6 +11,7 @@ from numpy.testing import assert_allclose, assert_array_equal
 
 from astropy import constants as const
 from astropy import units as u
+from astropy.table import Column
 from astropy.units._quantity_array import Quantity
 from astropy.units.quantity_helper import array_methods, rules
 from astropy.units.quantity_helper.array_methods import ArrayMethodsMixin
@@ -128,6 +130,41 @@ class TestConstruction:
 
         assert type(result.value) is np.ndarray
         assert_array_equal(result.value, [1000.0, 2000.0])
+
+    def test_from_strings(self):
+        result = Quantity("1.5 m")
+
+        assert result.unit is u.m
+        assert result.value == 1.5
+
+        result = Quantity("[1, 2] cm", u.m)
+
+        assert result.unit is u.m
+        assert_allclose(result.value, [0.01, 0.02])
+
+        assert Quantity("3").unit is u.dimensionless_unscaled
+
+    def test_unparsable_string(self):
+        with pytest.raises(TypeError, match="It does not start with a number"):
+            Quantity("m")
+
+        # Errors in the unit are passed on.
+        with pytest.raises(ValueError, match="did not parse as unit"):
+            Quantity("1 nonsense")
+
+    def test_objects_with_a_unit(self):
+        result = Quantity(Column([1.0, 2.0], unit=u.km), u.m)
+
+        assert type(result.value) is np.ndarray
+        assert result.unit is u.m
+        assert_array_equal(result.value, [1000.0, 2000.0])
+
+        # Columns without a unit are dimensionless.
+        assert Quantity(Column([1.0, 2.0])).unit is u.dimensionless_unscaled
+
+    def test_unparsable_unit_attribute(self):
+        with pytest.raises(TypeError, match="could not be parsed as an astropy Unit"):
+            Quantity(types.SimpleNamespace(unit=object()))
 
     def test_list_of_legacy_quantities(self):
         # The elements are converted to the unit of the first one.
