@@ -320,9 +320,51 @@ class TestAttributes:
         assert result.unit == u.m
         assert_array_equal(result.value, a.value)
 
+
+class TestDisplay:
     def test_repr(self):
-        assert repr(Quantity([1.0, 2.0], u.m)) == "<Quantity [1. 2.] m>"
+        assert repr(Quantity([1.0, 2.3], u.m)) == "<Quantity [1. , 2.3] m>"
+        assert repr(Quantity(1.0)) == "<Quantity 1.>"
+
+    def test_str(self):
+        assert str(Quantity(1.5, u.m)) == "1.5 m"
         assert str(Quantity(1.5)) == "1.5"
+
+    def test_to_string(self):
+        a = Quantity([1.0, 2.5], u.m)
+
+        assert a.to_string() == "[1.  2.5] m"
+        assert a.to_string(unit=u.cm) == "[100. 250.] cm"
+        assert a.to_string(precision=2) == "[1.00 2.50] m"
+        assert a.to_string(format="latex") == r"$[1,~2.5] \; \mathrm{m}$"
+        assert Quantity(1.5, u.deg).to_string(format="latex") == (
+            r"$1.5\mathrm{{}^{\circ}}$"
+        )
+        assert Quantity(1 + 2j, u.m).to_string(format="latex") == (
+            r"$(1+2i) \; \mathrm{m}$"
+        )
+
+        with pytest.raises(ValueError, match="Unknown format"):
+            a.to_string(format="nonsense")
+
+    def test_formatting_any_array_library(self, xp):
+        assert q(xp, [1.0, 2.5], u.m).to_string(precision=2) == "[1.00 2.50] m"
+
+    def test_repr_latex(self):
+        assert Quantity(1.5, u.m)._repr_latex_() == r"$1.5 \; \mathrm{m}$"
+
+    def test_format(self):
+        assert format(Quantity(1.3, u.m), ".1f") == "1.3 m"
+        assert format(Quantity(3.14), ".2f") == "3.14"
+        assert f"{Quantity(1.3, u.m):cds}" == "1.3 m"
+        assert f"{Quantity(1.3, u.m):latex}" == r"$1.3 \; \mathrm{m}$"
+
+    def test_round(self):
+        result = round(Quantity(1.26, u.m), 1)
+
+        assert result.unit is u.m
+        assert result.value == 1.3
+        assert round(Quantity(1.6, u.m)).value == 2.0
 
 
 def test_class_defines_only_the_standard_and_units():
@@ -348,6 +390,7 @@ def test_class_defines_only_the_standard_and_units():
         "isscalar",
         "si",
         "to",
+        "to_string",
         "to_value",
         "unit",
         "value",

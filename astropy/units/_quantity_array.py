@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+import builtins
 import numbers
 import operator
+import re
 from typing import Annotated
 
 import array_api_compat
@@ -17,11 +19,13 @@ from astropy.units.core import (
     dimensionless_unscaled,
 )
 from astropy.units.errors import UnitConversionError, UnitsError, UnitTypeError
+from astropy.units.format import Base, Latex
 from astropy.units.quantity import Quantity as _LegacyQuantity
 from astropy.units.quantity import (
     QuantityInfo,
     _parse_quantity_string,
     _upcast_int_to_float,
+    conf,
 )
 from astropy.units.quantity_helper import array_methods as _array_methods
 from astropy.units.quantity_helper import namespace as _namespace
@@ -861,8 +865,169 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
         return " " + unit if unit else ""
 
+    def to_string(
+        self, unit=None, precision=None, format=None, subfmt=None, *, formatter=None
+    ):
+        """A string with the value and the unit of the quantity.
+
+        Without ``precision``, ``format``, and ``formatter``, the value is
+        written as its array library writes it. Otherwise, it is formatted with
+        `numpy.array2string`, with the settings of `numpy.set_printoptions`. In
+        LaTeX, the ``latex_array_threshold`` configuration item of
+        ``[units.quanity]`` sets the threshold for summarizing arrays.
+
+        Parameters
+        ----------
+        unit : unit-like, optional
+            The unit to write the quantity in; by default its own unit.
+        precision : int, optional
+            The number of decimals; by default from the numpy print options.
+        format : str, optional
+            The format of the result: by default plain text, ``"latex"`` for
+            LaTeX, or ``"latex_inline"`` for LaTeX with negative exponents
+            instead of fractions.
+        subfmt : str, optional
+            For LaTeX: ``"inline"`` for ``$ ... $`` delimiters (the default),
+            or ``"display"`` for ``$\\displaystyle ... $``.
+        formatter : str, callable, or dict, optional
+            A format specification of Python's mini-language for each element,
+            a callable for each element, or a dict mapping types to callables
+            as for `numpy.array2string`.
+
+        Returns
+        -------
+        str
+        """
+        if unit is not None and unit != self._unit:
+            return self.to(unit).to_string(
+                precision=precision, format=format, subfmt=subfmt, formatter=formatter
+            )
+
+        if format is None and formatter is None and precision is None:
+            return f"{self._value}{self._unitstr}"
+
+        delimiters = {
+            None: ("$", "$"),
+            "inline": ("$", "$"),
+            "display": (r"$\displaystyle ", r"$"),
+        }
+
+        if format not in (None, "latex", "latex_inline"):
+            raise ValueError(f"Unknown format: '{format}'")
+
+        array = np.asarray(self._value)
+        format_spec = formatter if isinstance(formatter, str) else None
+
+        if format is None:
+            if format_spec is not None:
+
+                def formatter(value):
+                    return builtins.format(value, format_spec)
+
+            if callable(formatter):
+                formatter = {"all": formatter}
+
+            text = np.array2string(
+                array, precision=precision, floatmode="fixed", formatter=formatter
+            )
+
+            return text + self._unitstr
+
+        print_options = np.get_printoptions()
+
+        if format_spec is None:
+            if precision is None:
+                precision = print_options["precision"]
+
+            format_spec = f".{precision}g"
+
+        if formatter is None or isinstance(formatter, str):
+            # Fill, alignment, width, and grouping do not apply to LaTeX.
+            format_spec = re.sub(
+                r"(.*?)([+\- ]?)(\d+)?(,)?(\.\d+)?([a-zA-Z%]+)?$",
+                r"\2\5\6",
+                format_spec,
+            )
+
+            if array.dtype.kind == "c":
+                # The imaginary part has its own sign.
+                imag_format_spec = "+" + re.sub(r"[+\- ]", "", format_spec)
+
+                def formatter(value):
+                    real = Latex.format_exponential_notation(
+                        value.real, format_spec=format_spec
+                    )
+                    imag = Latex.format_exponential_notation(
+                        value.imag, format_spec=imag_format_spec
+                    )
+                    return f"({real}{imag}i)"
+
+            else:
+
+                def formatter(value):
+                    return Latex.format_exponential_notation(
+                        value, format_spec=format_spec
+                    )
+
+        if callable(formatter):
+            formatter = {"all": formatter}
+
+        threshold = conf.latex_array_threshold
+        latex_value = np.array2string(
+            array,
+            threshold=threshold if threshold > -1 else print_options["threshold"],
+            formatter=formatter,
+            max_line_width=np.inf,
+            separator=",~",
+        ).replace("...", r"\dots")
+
+        # [1:-1] strips the $ delimiters of the unit.
+        if format == "latex":
+            latex_unit = self._unit._repr_latex_()[1:-1]
+        else:
+            latex_unit = self._unit.to_string(format="latex_inline")[1:-1]
+
+        # A space in front, except for superscript units like degrees.
+        if not latex_unit.removeprefix("\\mathrm{").startswith("{}^"):
+            latex_unit = rf" \; {latex_unit}"
+
+        left, right = delimiters[subfmt]
+
+        return rf"{left}{latex_value}{latex_unit}{right}"
+
     def __str__(self):
-        return f"{self._value}{self._unitstr}"
+        return self.to_string()
 
     def __repr__(self):
-        return f"<{type(self).__name__} {self}>"
+        prefix = f"<{type(self).__name__} "
+
+        if not isinstance(self._value, np.ndarray):
+            # Other array libraries write their own values.
+            return f"{prefix}{self}>"
+
+        value = np.array2string(self._value, separator=", ", prefix=prefix)
+
+        return f"{prefix}{value}{self._unitstr}>"
+
+    def _repr_latex_(self):
+        """A LaTeX representation of the quantity, e.g. for notebooks."""
+        return self.to_string(format="latex", subfmt="inline")
+
+    def __format__(self, format_spec):
+        try:
+            return self.to_string(format=format_spec)
+        except ValueError:
+            pass
+
+        # Formats of units (e.g. "cds").
+        if format_spec in Base.registry:
+            if self._unit is dimensionless_unscaled:
+                return f"{self._value}"
+
+            return f"{self._value} {builtins.format(self._unit, format_spec)}"
+
+        # Formats of the value (e.g. ".2f").
+        try:
+            return f"{builtins.format(self._value, format_spec)}{self._unitstr}"
+        except (TypeError, ValueError):
+            return builtins.format(f"{self._value}{self._unitstr}", format_spec)
