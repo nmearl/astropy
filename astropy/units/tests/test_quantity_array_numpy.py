@@ -8,7 +8,7 @@ import pytest
 from numpy.testing import assert_allclose, assert_array_equal
 
 from astropy import units as u
-from astropy.units._quantity_array import Quantity
+from astropy.units import Quantity
 from astropy.utils.compat.optional_deps import HAS_ARRAY_API_STRICT
 
 pytestmark = pytest.mark.numpy_compat
@@ -2402,7 +2402,7 @@ class TestFunctions:
             np.geomspace(Quantity(1.0, u.m), Quantity(10.0, u.s), 2)
 
     def test_logspace(self):
-        from astropy.units.function._quantity_array import Dex, Magnitude
+        from astropy.units import Dex, Magnitude
 
         start = Dex(1.0, u.dex(u.m / u.s**2))
         stop = Dex(3.0, u.dex(u.m / u.s**2))
@@ -2425,7 +2425,7 @@ class TestFunctions:
         assert_allclose(result.value, [1000.0, 316.227766, 100.0])
 
     def test_logspace_errors(self):
-        from astropy.units.function._quantity_array import Dex
+        from astropy.units import Dex
 
         start = Dex(1.0, u.dex(u.m))
         stop = Dex(2.0, u.dex(u.m))
@@ -3290,7 +3290,7 @@ class TestCloseFunctions:
 
     def test_function_quantities(self):
         from astropy.tests.helper import assert_quantity_allclose
-        from astropy.units.function._quantity_array import Dex, Magnitude
+        from astropy.units import Dex, Magnitude
 
         m = Magnitude([-2.5, -5.0], u.mag(u.Jy))
 
@@ -3372,7 +3372,7 @@ class TestStructuredUnits:
         assert a["pv"].unit == u.Unit("km, km/s")
 
     def test_function_unit_fields(self):
-        from astropy.units.function._quantity_array import Magnitude
+        from astropy.units import Magnitude
 
         mag_t = np.array([(20.0, 10.0)], [("mag", "f8"), ("t", "f8")])
         a = Quantity(mag_t, "mag(ST), s")

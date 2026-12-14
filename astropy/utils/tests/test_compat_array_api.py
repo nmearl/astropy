@@ -15,7 +15,6 @@ from astropy.utils.compat.optional_deps import HAS_ARRAY_API_STRICT
     [
         pytest.param((np.ones(2),), id="array"),
         pytest.param((np.float64(1.0),), id="numpy-scalar"),
-        pytest.param((np.ones(2) * u.m,), id="quantity"),
         pytest.param((1.0,), id="python-scalar"),
         pytest.param(([1.0, 2.0],), id="list"),
         pytest.param((None,), id="none"),

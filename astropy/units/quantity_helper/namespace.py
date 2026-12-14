@@ -11,9 +11,8 @@ import operator
 import array_api_compat
 import numpy as np
 
-from astropy.units import _quantity_array
+from astropy.units import quantity as _quantity
 from astropy.units.core import Unit, UnitBase
-from astropy.units.quantity import Quantity as _LegacyQuantity
 from astropy.utils.compat.array_api import array_namespace, default_floating_dtype
 
 from .rules import (
@@ -48,20 +47,11 @@ def split(x):
     Quantities of subclasses (e.g. constants) are first checked with their
     ``_check_operand`` method.
     """
-    if isinstance(x, _quantity_array.Quantity):
-        if type(x) is not _quantity_array.Quantity:
+    if isinstance(x, _quantity.Quantity):
+        if type(x) is not _quantity.Quantity:
             x._check_operand()
 
         return x._value, x._unit
-
-    if isinstance(x, _LegacyQuantity):
-        # Of the current class, only constants have the check.
-        check = getattr(x, "_check_operand", None)
-
-        if check is not None:
-            check()
-
-        return x.view(np.ndarray), x.unit
 
     if is_literal_arbitrary(x):
         return x, ARBITRARY
@@ -75,12 +65,12 @@ def is_numpy_scalar_quantity(x):
     Such quantities (e.g. constants) can be combined with quantities and
     arrays of any namespace.
     """
-    if isinstance(x, _quantity_array.Quantity):
+    if isinstance(x, _quantity.Quantity):
         value = x._value
 
         return type(value) is np.ndarray and value.ndim == 0
 
-    return isinstance(x, _LegacyQuantity) and x.ndim == 0
+    return False
 
 
 def _is_quantity_unit(unit):
@@ -118,7 +108,7 @@ def _source(args):
     source = None
 
     for arg in args:
-        if isinstance(arg, _quantity_array.Quantity) and (
+        if isinstance(arg, _quantity.Quantity) and (
             source is None
             or (type(arg) is not type(source) and isinstance(arg, type(source)))
         ):
@@ -135,7 +125,7 @@ def _wrap(result, unit, args=()):
     source = _source(args)
 
     if source is None:
-        return _quantity_array._quantity_class(unit)._new(result, unit)
+        return _quantity._quantity_class(unit)._new(result, unit)
 
     return source._new_like(result, unit)
 
@@ -179,7 +169,7 @@ def _check_arguments(name, args, kwargs):
         raise TypeError(f"'{name}' does not support 'out' for quantities.")
 
     for arg in (*args, *kwargs.values()):
-        if isinstance(arg, (_quantity_array.Quantity, _LegacyQuantity)):
+        if isinstance(arg, _quantity.Quantity):
             raise TypeError(f"'{name}' does not accept quantities for this argument.")
 
 
@@ -660,7 +650,7 @@ class QuantityNamespace:
         """
         unit = _optional_unit(unit)
 
-        if isinstance(obj, (_quantity_array.Quantity, _LegacyQuantity)):
+        if isinstance(obj, _quantity.Quantity):
             unit = obj.unit if unit is None else unit
             obj = obj.to_value(unit)
 
