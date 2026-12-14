@@ -13,7 +13,7 @@ from numpy.testing import assert_allclose, assert_array_equal
 from astropy import constants as const
 from astropy import units as u
 from astropy.table import Column
-from astropy.units._quantity_array import Quantity
+from astropy.units import Quantity
 from astropy.units.quantity_helper import array_methods, rules
 from astropy.units.quantity_helper.array_methods import ArrayMethodsMixin
 from astropy.units.quantity_helper.namespace import (

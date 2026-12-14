@@ -44,8 +44,6 @@ class ConstantMeta(type):
         # just exclude the ones it doesn't apply to
         exclude = {
             "__new__",
-            "__array_finalize__",
-            "__array_wrap__",
             "__dir__",
             "__getattr__",
             "__init__",
@@ -59,12 +57,21 @@ class ConstantMeta(type):
             "__quantity_subclass__",
             "__setstate__",
         }
-        for attr, value in vars(Quantity).items():
+
+        # The operators of Quantity and of the classes it inherits from. The
+        # methods Constant defines itself are kept.
+        methods = {}
+
+        for klass in reversed(Quantity.__mro__):
+            methods.update(vars(klass))
+
+        for attr, value in methods.items():
             if (
                 isinstance(value, types.FunctionType)
                 and attr.startswith("__")
                 and attr.endswith("__")
                 and attr not in exclude
+                and attr not in d
             ):
                 d[attr] = wrap(value)
 
@@ -114,7 +121,7 @@ class Constant(Quantity, metaclass=ConstantMeta):
         instances = cls._registry.setdefault(name_lower, {})
         # Bypass Quantity initialization, since units may not yet be
         # initialized here, and we store the unit in string form.
-        inst = np.array(value).view(cls)
+        inst = object.__new__(cls)
 
         if system in instances:
             warnings.warn(
@@ -132,7 +139,8 @@ class Constant(Quantity, metaclass=ConstantMeta):
 
         inst._abbrev = abbrev
         inst._name = name
-        inst._value = value
+        inst._value = np.array(value)
+        inst._value.flags.writeable = False
         inst._unit_string = unit
         inst._uncertainty = uncertainty
         inst._reference = reference
@@ -140,6 +148,10 @@ class Constant(Quantity, metaclass=ConstantMeta):
 
         inst._checked_units = False
         return inst
+
+    def __init__(self, *args, **kwargs):
+        # __new__ sets everything up.
+        pass
 
     def __repr__(self):
         return (
@@ -171,7 +183,16 @@ class Constant(Quantity, metaclass=ConstantMeta):
         """
         return self
 
-    __deepcopy__ = __copy__ = copy
+    __copy__ = copy
+
+    def __deepcopy__(self, memo):
+        return self
+
+    def __reduce__(self):
+        # Unpickling skips __new__, which registers constants.
+        state = {**self.__dict__, "_unit": self._unit}
+
+        return object.__new__, (type(self),), (state, {"_value": self._value})
 
     @property
     def abbrev(self):
@@ -230,19 +251,18 @@ class Constant(Quantity, metaclass=ConstantMeta):
         """
         return self._instance_or_super("cgs")
 
-    def __array_finalize__(self, obj):
+    def _copy_metadata(self, source):
         for attr in (
             "_abbrev",
             "_name",
-            "_value",
             "_unit_string",
             "_uncertainty",
             "_reference",
             "_system",
         ):
-            setattr(self, attr, getattr(obj, attr, None))
+            setattr(self, attr, getattr(source, attr, None))
 
-        self._checked_units = getattr(obj, "_checked_units", False)
+        self._checked_units = getattr(source, "_checked_units", False)
 
     def _check_operand(self):
         """Raise `TypeError` if the constant cannot be combined with other values.

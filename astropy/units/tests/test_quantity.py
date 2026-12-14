@@ -14,7 +14,7 @@ from numpy.testing import assert_allclose, assert_array_almost_equal, assert_arr
 
 from astropy import units as u
 from astropy.coordinates import Angle, Distance
-from astropy.units.quantity import _UNIT_NOT_INITIALISED, conf
+from astropy.units.quantity import conf
 from astropy.utils.exceptions import AstropyDeprecationWarning, AstropyWarning
 from astropy.utils.masked import Masked
 
@@ -992,11 +992,6 @@ class TestQuantityDisplay:
         assert format(self.scalarfloatq, ".0f") == "1 m"
         assert f"{self.scalarintq:cds}" == "1 m"
         assert f"{self.scalarfloatq:cds}" == "1.3 m"
-
-    def test_uninitialized_unit_format(self):
-        bad_quantity = np.arange(10.0).view(u.Quantity)
-        assert str(bad_quantity).endswith(_UNIT_NOT_INITIALISED)
-        assert repr(bad_quantity).endswith(_UNIT_NOT_INITIALISED + ">")
 
     def test_to_string(self):
         qscalar = u.Quantity(1.5e14, "m/s")

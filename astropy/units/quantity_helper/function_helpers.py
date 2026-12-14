@@ -324,18 +324,15 @@ def full_like(a, fill_value, *args, **kwargs):
 
 
 def _data_array(q):
-    """The numpy array that holds the data of a quantity of either class."""
-    from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
-
-    return q._value if isinstance(q, ArrayAPIQuantity) else q.view(np.ndarray)
+    """The numpy array that holds the data of a quantity."""
+    return q._value
 
 
 def _is_quantity(x):
     """Whether x is a quantity."""
     from astropy.units import Quantity
-    from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
 
-    return isinstance(x, (Quantity, ArrayAPIQuantity))
+    return isinstance(x, Quantity)
 
 
 def putmask_impl(a, /, mask, values):
@@ -399,13 +396,12 @@ def nan_to_num(x, copy=True, nan=0.0, posinf=None, neginf=None):
 def _as_quantity(a):
     """Convert argument to a Quantity (or raise NotImplementedError)."""
     from astropy.units import Quantity
-    from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
 
-    if isinstance(a, ArrayAPIQuantity):
+    if isinstance(a, Quantity):
         return a
 
     try:
-        return Quantity(a, copy=None, subok=True)
+        return Quantity(a, copy=None)
     except Exception:
         # If we cannot convert to Quantity, we should just bail.
         raise NotImplementedError
@@ -414,14 +410,11 @@ def _as_quantity(a):
 def _as_quantities(*args):
     """Convert arguments to Quantity (or raise NotImplentedError)."""
     from astropy.units import Quantity
-    from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
 
     try:
         # Note: this should keep the dtype the same
         return tuple(
-            a
-            if isinstance(a, ArrayAPIQuantity)
-            else Quantity(a, copy=None, subok=True, dtype=None)
+            a if isinstance(a, Quantity) else Quantity(a, copy=None, dtype=None)
             for a in args
         )
     except Exception:
@@ -1451,9 +1444,8 @@ def svd(a, full_matrices=True, compute_uv=True, hermitian=False):
 
 def _interpret_tol(tol, unit):
     from astropy.units import Quantity
-    from astropy.units._quantity_array import Quantity as ArrayAPIQuantity
 
-    if isinstance(tol, ArrayAPIQuantity):
+    if isinstance(tol, Quantity):
         return tol.to_value(unit)
 
     return Quantity(tol, unit).value

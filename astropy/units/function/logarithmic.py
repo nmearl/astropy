@@ -1,14 +1,9 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 import numbers
-import operator
 from functools import cached_property
 
-import numpy as np
-
-from astropy.units.core import CompositeUnit, Unit, dimensionless_unscaled
-from astropy.units.errors import UnitConversionError, UnitsError, UnitTypeError
-from astropy.units.quantity_helper.converters import check_output
-from astropy.units.quantity_helper.helpers import get_converter
+from astropy.units.core import CompositeUnit, dimensionless_unscaled
+from astropy.units.errors import UnitsError
 from astropy.utils.compat.array_api import array_namespace
 
 from .core import FunctionQuantity, FunctionUnitBase
@@ -212,9 +207,6 @@ class DecibelUnit(LogUnit):
         return Decibel
 
 
-UFUNC_TO_SUPPORTED_OPERATOR = {np.add: operator.add, np.subtract: operator.sub}
-
-
 class LogQuantity(FunctionQuantity):
     """A representation of a (scaled) logarithm of a number with a unit.
 
@@ -227,215 +219,54 @@ class LogQuantity(FunctionQuantity):
         ``unit``.  If a `~astropy.units.Quantity` with just a physical unit,
         it will converted to the logarithmic unit, after, if necessary,
         converting it to the physical unit inferred from ``unit``.
-
     unit : str, `~astropy.units.UnitBase`, or `~astropy.units.FunctionUnitBase`, optional
         For an `~astropy.units.FunctionUnitBase` instance, the
         physical unit will be taken from it; for other input, it will be
         inferred from ``value``. By default, ``unit`` is set by the subclass.
-
-    dtype : `~numpy.dtype`, optional
-        The ``dtype`` of the resulting Numpy array or scalar that will
-        hold the value.  If not provided, it is determined automatically
-        from the input value.
-
+    dtype : dtype, optional
+        The data type. If not given, integer values are converted to the
+        default floating point type of the array library, as set by the
+        ``quantity_convert_int_to_float`` configuration item. If `None`, the
+        data type of the value is kept. If `numpy.inexact`, integer values are
+        converted whatever the configuration says.
     copy : bool, optional
-        If `True` (default), then the value is copied.  Otherwise, a copy will
-        only be made if ``__array__`` returns a copy, if value is a nested
-        sequence, or if a copy is needed to satisfy an explicitly given
-        ``dtype``.  (The `False` option is intended mostly for internal use,
-        to speed up initialization where a copy is known to have been made.
-        Use with care.)
-
-    Examples
-    --------
-    Typically, use is made of an `~astropy.units.FunctionQuantity`
-    subclass, as in::
-
-        >>> import astropy.units as u
-        >>> u.Magnitude(-2.5)
-        <Magnitude -2.5 mag>
-        >>> u.Magnitude(10.*u.count/u.second)
-        <Magnitude -2.5 mag(ct / s)>
-        >>> u.Decibel(1.*u.W, u.DecibelUnit(u.mW))  # doctest: +FLOAT_CMP
-        <Decibel 30. dB(mW)>
-
+        Whether to copy value; by default it is copied.
+    device : device, optional
+        The device to place the value on.
+    physical : bool, optional
+        The physical quantity corresponding to the function one.
     """
 
     # only override of FunctionQuantity
     _unit_class = LogUnit
 
-    def __array_ufunc__(self, function, method, *inputs, **kwargs):
-        # Addition and subtraction are possible for LogQuantity, but
-        # anything else we can just pass on.
-        # TODO: for dimensionless, also support reduce, etc.?
-        if (
-            method != "__call__"
-            or (op := UFUNC_TO_SUPPORTED_OPERATOR.get(function)) is None
-        ):
-            return super().__array_ufunc__(function, method, *inputs, **kwargs)
+    def _scaled(self, factor):
+        """The quantity times a number.
 
-        # Get single output from output tuple (if present).
-        out = kwargs.get("out", (None,))[0]
+        The number goes into the exponent of the physical unit (e.g. two times
+        mag(Jy) is mag(Jy2)).
+        """
+        unit = self._unit._copy(self._unit.physical_unit**factor)
 
-        # Add or subtract the function units, thus multiplying or dividing
-        # physical units. If no unit is given, assume dimensionless; this
-        # will raise appropriately in LogUnit.__add__ or __sub__.
-        units = [getattr(a, "unit", dimensionless_unscaled) for a in inputs]
-        try:
-            new_unit = op(*units)
-        except TypeError:
-            # Operation on units failed.  This can happen only if the units
-            # were not LogUnit so did not support addition or subtraction
-            # (LogUnit.__add__ and LogUnit.__sub__ can only raise UnitsError).
-            # In turn, this implies the inputs were not LogQuantity, i.e., we
-            # got here because of a LogQuantity output, with something like
-            # np.add(1*u.dex, 2*u.dex, out=u.Dex(0)) (which would go directly
-            # to LogQuantity.__array_ufunc__ since LogQuantity is a subclass
-            # of Quantity).  We assert this somewhat complex logic, so that if
-            # anything changes, test cases will break.
-            assert out is self
-            assert not any(isinstance(a, LogQuantity) for a in inputs)
-            new_unit = out._unit_class(function_unit=units[0])
-
-        # Use function views for the calculation, and take into account
-        # conversions of dB to dex, etc. In principle, we could do this
-        # using a Quantity calculation with the function views, but faster
-        # to short-circuit. Plus, it allows to convert directly to the
-        # desired function unit of the result.
-        new_fu = new_unit.function_unit
-        arrays = []
-        for input_ in inputs:
-            fv = getattr(input_, "_function_view", input_)
-            array = fv.value
-            if (converter := get_converter(fv.unit, new_fu)) is not None:
-                array = converter(array)
-            arrays.append(array)
-
-        if out is not None:
-            fv = getattr(out, "_function_view", out)
-            array = check_output(fv, new_fu, arrays, function=function)
-            arrays.append(array)
-
-        result = function(*arrays)
-
-        if out is not None:
-            out._set_unit(new_unit)
-            return out
-        else:
-            return self._new_view(result, new_unit)
+        return self._new_like(self._value * factor, unit)
 
     def __mul__(self, other):
-        # Multiply by a float or a dimensionless quantity
-        if isinstance(other, numbers.Number):
-            # Multiplying a log means putting the factor into the exponent
-            # of the unit
-            new_physical_unit = self.unit.physical_unit**other
-            result = self.view(np.ndarray) * other
-            return self._new_view(result, self.unit._copy(new_physical_unit))
-        else:
-            return super().__mul__(other)
+        if isinstance(other, numbers.Real):
+            return self._scaled(other)
+
+        return super().__mul__(other)
 
     def __rmul__(self, other):
-        return self.__mul__(other)
+        if isinstance(other, numbers.Real):
+            return self._scaled(other)
 
-    def __imul__(self, other):
-        if isinstance(other, numbers.Number):
-            new_physical_unit = self.unit.physical_unit**other
-            function_view = self._function_view
-            function_view *= other
-            self._set_unit(self.unit._copy(new_physical_unit))
-            return self
-        else:
-            return super().__imul__(other)
+        return super().__rmul__(other)
 
     def __truediv__(self, other):
-        # Divide by a float or a dimensionless quantity
-        if isinstance(other, numbers.Number):
-            # Dividing a log means putting the denominator into the exponent
-            # of the unit
-            new_physical_unit = self.unit.physical_unit ** (1 / other)
-            result = self.view(np.ndarray) / other
-            return self._new_view(result, self.unit._copy(new_physical_unit))
-        else:
-            return super().__truediv__(other)
+        if isinstance(other, numbers.Real):
+            return self._scaled(1 / other)
 
-    def __itruediv__(self, other):
-        if isinstance(other, numbers.Number):
-            new_physical_unit = self.unit.physical_unit ** (1 / other)
-            function_view = self._function_view
-            function_view /= other
-            self._set_unit(self.unit._copy(new_physical_unit))
-            return self
-        else:
-            return super().__itruediv__(other)
-
-    def __pow__(self, other):
-        # We check if this power is OK by applying it first to the unit.
-        try:
-            other = float(other)
-        except TypeError:
-            return NotImplemented
-        new_unit = self.unit**other
-        new_value = self.view(np.ndarray) ** other
-        return self._new_view(new_value, new_unit)
-
-    def __ilshift__(self, other):
-        try:
-            other = Unit(other)
-        except UnitTypeError:
-            return NotImplemented
-
-        if not isinstance(other, self._unit_class):
-            return NotImplemented
-
-        try:
-            factor = self.unit.physical_unit._to(other.physical_unit)
-        except UnitConversionError:
-            # Maybe via equivalencies?  Now we do make a temporary copy.
-            try:
-                value = self._to_value(other)
-            except UnitConversionError:
-                return NotImplemented
-
-            self.view(np.ndarray)[...] = value
-        else:
-            self.view(np.ndarray)[...] += self.unit.from_physical(factor)
-
-        self._set_unit(other)
-        return self
-
-    # Methods that do not work for function units generally but are OK for
-    # logarithmic units as they imply differences and independence of
-    # physical unit.
-    def var(self, axis=None, dtype=None, out=None, ddof=0):
-        unit = self.unit.function_unit**2
-        return self._wrap_function(np.var, axis, dtype, out=out, ddof=ddof, unit=unit)
-
-    def std(self, axis=None, dtype=None, out=None, ddof=0):
-        unit = self.unit._copy(dimensionless_unscaled)
-        return self._wrap_function(np.std, axis, dtype, out=out, ddof=ddof, unit=unit)
-
-    def __array_function__(self, function, types, args, kwargs):
-        # TODO: generalize this to all supported functions!
-        if function is np.ptp:
-            unit = self.unit._copy(dimensionless_unscaled)
-            return self._wrap_function(np.ptp, *args[1:], unit=unit, **kwargs)
-        elif function is np.diff:
-            return self.diff(*args[1:], **kwargs)
-        else:
-            return super().__array_function__(function, types, args, kwargs)
-
-    def diff(self, n=1, axis=-1):
-        unit = self.unit._copy(dimensionless_unscaled)
-        return self._wrap_function(np.diff, n, axis, unit=unit)
-
-    def ediff1d(self, to_end=None, to_begin=None):
-        unit = self.unit._copy(dimensionless_unscaled)
-        return self._wrap_function(np.ediff1d, to_end, to_begin, unit=unit)
-
-    _supported_functions = FunctionQuantity._supported_functions | {
-        getattr(np, function) for function in ("var", "std", "ptp", "diff", "ediff1d")
-    }
+        return super().__truediv__(other)
 
 
 class Dex(LogQuantity):

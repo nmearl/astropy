@@ -10,10 +10,9 @@ import numbers
 import numpy as np
 from numpy.lib import recfunctions as rfn
 
-from astropy.units import _quantity_array
+from astropy.units import quantity as _quantity
 from astropy.units.core import dimensionless_unscaled
 from astropy.units.errors import UnitConversionError, UnitsError
-from astropy.units.quantity import Quantity as _LegacyQuantity
 
 from .converters import (
     can_have_arbitrary_unit,
@@ -177,10 +176,7 @@ def _multiplied(arrays):
 def _each_array(arrays):
     """The values of ``arrays`` and their units, None for plain arrays."""
     units = tuple(
-        arr.unit
-        if isinstance(arr, (_quantity_array.Quantity, _LegacyQuantity))
-        else None
-        for arr in arrays
+        arr.unit if isinstance(arr, _quantity.Quantity) else None for arr in arrays
     )
 
     values = tuple(
@@ -242,7 +238,7 @@ def _quantile(function, q_unit):
         q = arguments.pop("q")
         out = arguments.pop("out", None)
 
-        if isinstance(q, (_quantity_array.Quantity, _LegacyQuantity)):
+        if isinstance(q, _quantity.Quantity):
             q = q.to_value(q_unit)
 
         return (_data_array(a), q), arguments, a.unit, out
@@ -380,7 +376,7 @@ def _apply_along_axis(func1d, axis, arr, *args, **kwargs):
 
         result = func1d(arr._new_like(value), *args, **kwargs)
 
-        if not isinstance(result, (_quantity_array.Quantity, _LegacyQuantity)):
+        if not isinstance(result, _quantity.Quantity):
             return result
 
         if unit is None:
@@ -873,7 +869,7 @@ def _output_value(output, unit, inputs, function):
     Raises if the result cannot be stored in ``output``, before anything is
     written.
     """
-    if not isinstance(output, _quantity_array.Quantity):
+    if not isinstance(output, _quantity.Quantity):
         return check_output(output, unit, inputs, function)
 
     check_quantity_output(output, unit, function)
@@ -911,9 +907,7 @@ def _result(result, unit, output, inputs):
     if output is None:
         return _wrap(result, unit, inputs)
 
-    if isinstance(output, _quantity_array.Quantity):
-        output._set_unit(unit)
-    elif isinstance(output, _LegacyQuantity) and unit is not None:
+    if isinstance(output, _quantity.Quantity):
         output._set_unit(unit)
 
     return output
@@ -924,8 +918,7 @@ def _defers(x):
     return getattr(type(x), "__array_ufunc__", None) not in (
         None,
         np.ndarray.__array_ufunc__,
-        _quantity_array.Quantity.__array_ufunc__,
-        _LegacyQuantity.__array_ufunc__,
+        _quantity.Quantity.__array_ufunc__,
     )
 
 
@@ -938,15 +931,13 @@ def array_ufunc(function, method, *inputs, **kwargs):
     outputs = kwargs.get("out")
 
     for x in (*inputs, *(outputs or ())):
-        if isinstance(x, _quantity_array.Quantity) and not isinstance(
-            x._value, np.ndarray
-        ):
+        if isinstance(x, _quantity.Quantity) and not isinstance(x._value, np.ndarray):
             raise TypeError(
                 "numpy functions are only supported for quantities with numpy "
                 "arrays as values; use the namespace of the quantity instead."
             )
 
-    if isinstance(kwargs.get("where"), _quantity_array.Quantity) or any(
+    if isinstance(kwargs.get("where"), _quantity.Quantity) or any(
         _defers(x) for x in (*inputs, *(outputs or ()))
     ):
         # Let other overrides handle their own types; the mask should be a
@@ -967,7 +958,7 @@ def array_ufunc(function, method, *inputs, **kwargs):
         )
 
     if method == "reduce" and "initial" in kwargs and unit is not None:
-        kwargs["initial"] = _quantity_array._to_unit(kwargs["initial"], unit)
+        kwargs["initial"] = _quantity._to_unit(kwargs["initial"], unit)
 
     values = [
         apply_converter(split(x)[0], conv)
@@ -995,10 +986,7 @@ def array_function(source, function, types, args, kwargs):
 
     Only functions in ``FUNCTIONS`` are supported.
     """
-    if not all(
-        issubclass(t, (np.ndarray, _quantity_array.Quantity, _LegacyQuantity))
-        for t in types
-    ):
+    if not all(issubclass(t, (np.ndarray, _quantity.Quantity)) for t in types):
         return NotImplemented
 
     if not isinstance(source._value, np.ndarray):

@@ -6,8 +6,7 @@ import pytest
 from numpy.testing import assert_allclose, assert_array_equal
 
 from astropy import units as u
-from astropy.units._quantity_array import Quantity
-from astropy.units.function._quantity_array import Magnitude
+from astropy.units import Magnitude, Quantity
 from astropy.utils.compat.array_api import array_namespace
 
 jax = pytest.importorskip("jax")
