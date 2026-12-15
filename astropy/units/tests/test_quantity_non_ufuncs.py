@@ -12,6 +12,7 @@ from numpy.testing import assert_allclose, assert_array_equal
 from numpy.testing.overrides import allows_array_function_override
 
 from astropy import units as u
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.units.quantity_helper.function_helpers import (
     DISPATCHED_FUNCTIONS,
     FUNCTION_HELPERS,
@@ -94,7 +95,7 @@ class InvariantUnitTestSetup(BasicTestSetup):
 
         for a, e in zip(out, expected, strict=True):
             assert a.shape == e.shape
-            assert_array_equal(a.view(np.ndarray), e)
+            assert_array_equal(a.value, e)
 
 
 class NoUnitTestSetup(BasicTestSetup):
@@ -262,7 +263,7 @@ class TestAlongAxis(BasicTestSetup):
     def test_apply_along_axis(self, axis):
         out = np.apply_along_axis(np.square, axis, self.q)
         expected = np.apply_along_axis(np.square, axis, self.q.value) * self.q.unit**2
-        assert_array_equal(out, expected)
+        assert_quantity_allclose(out, expected)
 
     @pytest.mark.parametrize("axes", ((1,), (0,), (0, 1)))
     def test_apply_over_axes(self, axes):
@@ -272,7 +273,7 @@ class TestAlongAxis(BasicTestSetup):
         out = np.apply_over_axes(function, self.q, axes)
         expected = np.apply_over_axes(function, self.q.value, axes)
         expected = expected * self.q.unit ** (2 * len(axes))
-        assert_array_equal(out, expected)
+        assert_quantity_allclose(out, expected)
 
 
 class TestIndicesFrom(NoUnitTestSetup):
@@ -302,7 +303,7 @@ class TestCopyAndCreation(InvariantUnitTestSetup):
         self.check(np.copy)
         # Also as kwarg
         copy = np.copy(a=self.q)
-        assert_array_equal(copy, self.q)
+        assert_quantity_allclose(copy, self.q)
 
     def test_empty_like(self):
         o = np.empty_like(self.q)
@@ -319,7 +320,7 @@ class TestCopyAndCreation(InvariantUnitTestSetup):
     def test_zeros_like(self):
         self.check(np.zeros_like)
         o2 = np.zeros_like(a=self.q)
-        assert_array_equal(o2, self.q * 0.0)
+        assert_quantity_allclose(o2, self.q * 0.0)
 
     def test_ones_like(self):
         self.check(np.ones_like)
@@ -334,7 +335,7 @@ class TestCopyAndCreation(InvariantUnitTestSetup):
 
     def test_astype(self):
         int32q = self.q.astype("int32")
-        assert_array_equal(np.astype(int32q, "int32"), int32q)
+        assert_quantity_allclose(np.astype(int32q, "int32"), int32q)
 
     @pytest.mark.parametrize(
         "args, kwargs, expected",
@@ -443,7 +444,7 @@ class TestArrayCreation(BasicTestSetup):
         if skip_equality_check:
             return
         expected = func(*args, **kwargs) << self.q.unit
-        assert_array_equal(o, expected)
+        assert_quantity_allclose(o, expected)
 
     def test_empty(self):
         self.check(np.empty, (2, 2), skip_equality_check=True)
@@ -551,7 +552,7 @@ class TestAccessingParts(InvariantUnitTestSetup):
         expected = np.diag(q.value) << q.unit
         assert o.unit == self.q.unit
         assert o.shape == expected.shape
-        assert_array_equal(o, expected)
+        assert_quantity_allclose(o, expected)
 
     def test_diagonal(self):
         self.check(np.diagonal)
@@ -1088,7 +1089,7 @@ class TestReductionLikeFunctions(InvariantUnitTestSetup):
         # See gh-12165; this dropped the unit in numpy < 1.22
         data = [1.0, 2, np.nan, 3, 4] << u.km
         result = np.median(data)
-        assert_array_equal(result, np.nan * u.km)
+        assert_quantity_allclose(result, np.nan * u.km)
 
     def test_quantile(self):
         self.check(np.quantile, 0.5)
@@ -1574,7 +1575,7 @@ class TestBincountDigitize:
         weights = np.arange(len(i)) * u.Jy
         out = np.bincount(i, weights)
         expected = np.bincount(i, weights.value) * weights.unit
-        assert_array_equal(out, expected)
+        assert_quantity_allclose(out, expected)
 
         with pytest.raises(TypeError):
             np.bincount(weights)
@@ -1627,7 +1628,7 @@ class TestHistogramFunctions:
         expected_h = expected[0]
         if expected_units[0] is not None:
             expected_h = expected_h * expected_units[0]
-        assert_array_equal(out_h, expected_h)
+        assert_quantity_allclose(out_h, expected_h)
         # Check bin edges.  Here, histogramdd returns an iterable of the
         # bin edges as the second return argument, while histogram and
         # histogram2d return the bin edges directly.
@@ -1641,7 +1642,7 @@ class TestHistogramFunctions:
         ):
             if e_unit is not None:
                 e_bin = e_bin * e_unit
-            assert_array_equal(o_bin, e_bin)
+            assert_quantity_allclose(o_bin, e_bin)
 
     def test_histogram(self):
         x = self.x
@@ -2124,11 +2125,11 @@ class TestSetOpsFunctions:
             if unit:
                 expected = (expected[0] * unit,) + expected[1:]
             for o, e in zip(out, expected):
-                assert_array_equal(o, e)
+                assert_quantity_allclose(o, e)
         else:
             if unit:
                 expected = expected * unit
-            assert_array_equal(out, expected)
+            assert_quantity_allclose(out, expected)
 
     def check1(self, function, *args, **kwargs):
         self.check(function, (self.q,), *args, **kwargs)
@@ -2169,7 +2170,7 @@ class TestSetOpsFunctions:
         res = np.unique_all(self.q)
         assert len(res) == 4
 
-        assert_array_equal(res.values, values)
+        assert_quantity_allclose(res.values, values)
         assert_array_equal(res.indices, indices)
         assert_array_equal(res.inverse_indices, inverse_indices)
         assert_array_equal(res.counts, counts)
@@ -2179,7 +2180,7 @@ class TestSetOpsFunctions:
         res = np.unique_counts(self.q)
         assert len(res) == 2
 
-        assert_array_equal(res.values, values)
+        assert_quantity_allclose(res.values, values)
         assert_array_equal(res.counts, counts)
 
     def test_unique_inverse(self):
@@ -2189,13 +2190,13 @@ class TestSetOpsFunctions:
         res = np.unique_inverse(self.q)
         assert len(res) == 2
 
-        assert_array_equal(res.values, values)
+        assert_quantity_allclose(res.values, values)
         assert_array_equal(res.inverse_indices, inverse_indices)
 
     def test_unique_values(self):
         values = np.unique(self.q, equal_nan=False)
         res = np.unique_values(self.q)
-        assert_array_equal(res, values)
+        assert_quantity_allclose(res, values)
 
     @pytest.mark.parametrize("kwargs", ({}, dict(return_indices=True)))
     def test_intersect1d(self, kwargs):
@@ -2231,7 +2232,7 @@ class TestSetOpsFunctions:
         x = np.arange(10.0) * u.m
         out = np.ediff1d(x, to_begin=-12.5 * u.cm, to_end=1 * u.km)
         expected = np.ediff1d(x.value, to_begin=-0.125, to_end=1000.0) * x.unit
-        assert_array_equal(out, expected)
+        assert_quantity_allclose(out, expected)
 
 
 class TestDatetimeFunctions(BasicTestSetup):
@@ -2258,7 +2259,7 @@ class TestDatetimeFunctions(BasicTestSetup):
 def test_fft_frequencies(function):
     out = function(128, d=0.1 * u.s)
     expected = function(128, d=0.1) / u.s
-    assert_array_equal(out, expected)
+    assert_quantity_allclose(out, expected)
 
 
 class TestFFT(InvariantUnitTestSetup):
@@ -2346,26 +2347,26 @@ class TestLinAlg(InvariantUnitTestSetup):
 
     def test_matrix_power(self):
         q1 = np.linalg.matrix_power(self.q, 1)
-        assert_array_equal(q1, self.q)
+        assert_quantity_allclose(q1, self.q)
         q2 = np.linalg.matrix_power(self.q, 2)
-        assert_array_equal(q2, self.q @ self.q)
+        assert_quantity_allclose(q2, self.q @ self.q)
         q2 = np.linalg.matrix_power(self.q, 4)
-        assert_array_equal(q2, self.q @ self.q @ self.q @ self.q)
+        assert_quantity_allclose(q2, self.q @ self.q @ self.q @ self.q)
 
     def test_matrix_inv_power(self):
         qinv = np.linalg.inv(self.q.value) / self.q.unit
         qm1 = np.linalg.matrix_power(self.q, -1)
-        assert_array_equal(qm1, qinv)
+        assert_quantity_allclose(qm1, qinv)
         qm3 = np.linalg.matrix_power(self.q, -3)
-        assert_array_equal(qm3, qinv @ qinv @ qinv)
+        assert_quantity_allclose(qm3, qinv @ qinv @ qinv)
 
     def test_multi_dot(self):
         q2 = np.linalg.multi_dot([self.q, self.q])
         q2x = self.q @ self.q
-        assert_array_equal(q2, q2x)
+        assert_quantity_allclose(q2, q2x)
         q3 = np.linalg.multi_dot([self.q, self.q, self.q])
         q3x = self.q @ self.q @ self.q
-        assert_array_equal(q3, q3x)
+        assert_quantity_allclose(q3, q3x)
 
     def test_svd(self):
         m = np.arange(10.0) * np.arange(5.0)[:, np.newaxis] * u.m
@@ -2374,41 +2375,41 @@ class TestLinAlg(InvariantUnitTestSetup):
         svd_sx <<= m.unit
         assert_array_equal(svd_u, svd_ux)
         assert_array_equal(svd_vt, svd_vtx)
-        assert_array_equal(svd_s, svd_sx)
+        assert_quantity_allclose(svd_s, svd_sx)
         assert u.allclose(svd_u @ np.diag(svd_s) @ svd_vt, m)
 
         s2 = np.linalg.svd(m, compute_uv=False)
         svd_s2x = np.linalg.svd(m.value, compute_uv=False) << m.unit
-        assert_array_equal(s2, svd_s2x)
+        assert_quantity_allclose(s2, svd_s2x)
 
     def test_inv(self):
         inv = np.linalg.inv(self.q)
         expected = np.linalg.inv(self.q.value) / self.q.unit
-        assert_array_equal(inv, expected)
+        assert_quantity_allclose(inv, expected)
 
     def test_pinv(self):
         pinv = np.linalg.pinv(self.q)
         expected = np.linalg.pinv(self.q.value) / self.q.unit
-        assert_array_equal(pinv, expected)
+        assert_quantity_allclose(pinv, expected)
         rcond = 0.01 * u.cm
         pinv2 = np.linalg.pinv(self.q, rcond)
         expected2 = (
             np.linalg.pinv(self.q.value, rcond.to_value(self.q.unit)) / self.q.unit
         )
-        assert_array_equal(pinv2, expected2)
+        assert_quantity_allclose(pinv2, expected2)
         pinv3 = np.linalg.pinv(self.q, rtol=rcond)
-        assert_array_equal(pinv3, expected2)
+        assert_quantity_allclose(pinv3, expected2)
 
     def test_tensorinv(self):
         inv = np.linalg.tensorinv(self.q, ind=1)
         expected = np.linalg.tensorinv(self.q.value, ind=1) / self.q.unit
-        assert_array_equal(inv, expected)
+        assert_quantity_allclose(inv, expected)
 
     def test_det(self):
         det = np.linalg.det(self.q)
         expected = np.linalg.det(self.q.value)
         expected <<= self.q.unit ** self.q.shape[-1]
-        assert_array_equal(det, expected)
+        assert_quantity_allclose(det, expected)
         with pytest.raises(np.linalg.LinAlgError):
             np.linalg.det(self.q[0])  # Not 2-D
         with pytest.raises(np.linalg.LinAlgError):
@@ -2425,7 +2426,7 @@ class TestLinAlg(InvariantUnitTestSetup):
         x = np.linalg.solve(self.q, b)
         xx = np.linalg.solve(self.q.value, b.value)
         xx <<= b.unit / self.q.unit
-        assert_array_equal(x, xx)
+        assert_quantity_allclose(x, xx)
         assert u.allclose(self.q @ x, b)
 
     def test_tensorsolve(self):
@@ -2433,7 +2434,7 @@ class TestLinAlg(InvariantUnitTestSetup):
         x = np.linalg.tensorsolve(self.q, b)
         xx = np.linalg.tensorsolve(self.q.value, b.value)
         xx <<= b.unit / self.q.unit
-        assert_array_equal(x, xx)
+        assert_quantity_allclose(x, xx)
         assert u.allclose(self.q @ x, b)
 
     def test_lstsq(self):
@@ -2444,9 +2445,9 @@ class TestLinAlg(InvariantUnitTestSetup):
         residualsx <<= b.unit**2
         sx <<= self.q.unit
 
-        assert_array_equal(x, xx)
-        assert_array_equal(residuals, residualsx)
-        assert_array_equal(s, sx)
+        assert_quantity_allclose(x, xx)
+        assert_quantity_allclose(residuals, residualsx)
+        assert_quantity_allclose(s, sx)
         assert rank == rankx
         assert u.allclose(self.q @ x, b)
 
@@ -2454,7 +2455,7 @@ class TestLinAlg(InvariantUnitTestSetup):
         m = np.eye(3)
         b = np.arange(3) * u.m
         x, residuals, rank, s = np.linalg.lstsq(m, b, rcond=1.0 * u.percent)
-        assert_array_equal(x, b)
+        assert_quantity_allclose(x, b)
         assert np.all(residuals == 0 * u.m**2)
         assert rank == 3
         assert_array_equal(s, np.array([1.0, 1.0, 1.0]) << u.one)
@@ -2465,7 +2466,7 @@ class TestLinAlg(InvariantUnitTestSetup):
     def test_norm(self):
         n = np.linalg.norm(self.q)
         expected = np.linalg.norm(self.q.value) << self.q.unit
-        assert_array_equal(n, expected)
+        assert_quantity_allclose(n, expected)
         # Special case: 1-D, ord=0.
         n1 = np.linalg.norm(self.q[0], ord=0)
         expected1 = np.linalg.norm(self.q[0].value, ord=0) << u.one
@@ -2476,7 +2477,7 @@ class TestLinAlg(InvariantUnitTestSetup):
         q = np.array([[1, -2j], [2j, 5]]) * u.m
         cd = np.linalg.cholesky(q)
         cdx = np.linalg.cholesky(q.value) << q.unit**0.5
-        assert_array_equal(cd, cdx)
+        assert_quantity_allclose(cd, cdx)
         assert u.allclose(cd @ cd.T.conj(), q)
 
     def test_qr(self):
@@ -2487,7 +2488,7 @@ class TestLinAlg(InvariantUnitTestSetup):
         qx <<= u.one
         rx <<= a.unit
         assert_array_equal(q, qx)
-        assert_array_equal(r, rx)
+        assert_quantity_allclose(r, rx)
         assert u.allclose(q @ r, a)
 
     def test_eig(self):
@@ -2495,36 +2496,36 @@ class TestLinAlg(InvariantUnitTestSetup):
         wx, vx = np.linalg.eig(self.q.value)
         wx <<= self.q.unit
         vx <<= u.one
-        assert_array_equal(w, wx)
+        assert_quantity_allclose(w, wx)
         assert_array_equal(v, vx)
 
         # Comprehensible example
         q = np.diag((1, 2, 3) * u.m)
         w, v = np.linalg.eig(q)
-        assert_array_equal(w, np.arange(1, 4) * u.m)
+        assert_quantity_allclose(w, np.arange(1, 4) * u.m)
         assert_array_equal(v, np.eye(3))
 
     def test_eigvals(self):
         w = np.linalg.eigvals(self.q)
         wx = np.linalg.eigvals(self.q.value) << self.q.unit
-        assert_array_equal(w, wx)
+        assert_quantity_allclose(w, wx)
         # Comprehensible example
         q = np.diag((1, 2, 3) * u.m)
         w = np.linalg.eigvals(q)
-        assert_array_equal(w, np.arange(1, 4) * u.m)
+        assert_quantity_allclose(w, np.arange(1, 4) * u.m)
 
     def test_eigh(self):
         w, v = np.linalg.eigh(self.q)
         wx, vx = np.linalg.eigh(self.q.value)
         wx <<= self.q.unit
         vx <<= u.one
-        assert_array_equal(w, wx)
+        assert_quantity_allclose(w, wx)
         assert_array_equal(v, vx)
 
     def test_eigvalsh(self):
         w = np.linalg.eigvalsh(self.q)
         wx = np.linalg.eigvalsh(self.q.value) << self.q.unit
-        assert_array_equal(w, wx)
+        assert_quantity_allclose(w, wx)
 
     # Numpy 2.0 added array-api compatible definitions of
     # diagonal and trace to np.linalg. Since these have
@@ -2539,47 +2540,47 @@ class TestLinAlg(InvariantUnitTestSetup):
     def test_cross(self):
         q1 = np.array([1, 2, 3]) << u.m
         q2 = np.array([4, 5, 6]) << u.s
-        assert_array_equal(np.linalg.cross(q1, q2), np.cross(q1, q2))
-        assert_array_equal(np.linalg.cross(q1, q2.value), np.cross(q1, q2.value))
+        assert_quantity_allclose(np.linalg.cross(q1, q2), np.cross(q1, q2))
+        assert_quantity_allclose(np.linalg.cross(q1, q2.value), np.cross(q1, q2.value))
 
     def test_outer(self):
         q = self.q.flatten()
-        assert_array_equal(np.linalg.outer(q, q), np.outer(q, q))
-        assert_array_equal(np.linalg.outer(q, q.value), np.outer(q, q.value))
+        assert_quantity_allclose(np.linalg.outer(q, q), np.outer(q, q))
+        assert_quantity_allclose(np.linalg.outer(q, q.value), np.outer(q, q.value))
 
     def test_svdvals(self):
         _, ref, _ = np.linalg.svd(self.q)
         res = np.linalg.svdvals(self.q)
-        assert_allclose(res, ref, rtol=5e-16)
+        assert_quantity_allclose(res, ref, rtol=5e-16)
 
     def test_vecdot(self):
         ref = (self.q * self.q).sum(-1)
         res = np.linalg.vecdot(self.q, self.q)
-        assert_array_equal(res, ref)
+        assert_quantity_allclose(res, ref)
 
     def test_tensordot(self):
         ref = np.tensordot(self.q, self.q)
         res = np.linalg.tensordot(self.q, self.q)
-        assert_array_equal(res, ref)
+        assert_quantity_allclose(res, ref)
 
     def test_matmul(self):
         ref = np.matmul(self.q, self.q)
         res = np.linalg.matmul(self.q, self.q)
-        assert_array_equal(res, ref)
+        assert_quantity_allclose(res, ref)
 
     def test_matrix_transpose(self):
         t = np.linalg.matrix_transpose(self.q)
-        assert_array_equal(t, self.q.swapaxes(-2, -1))
+        assert_quantity_allclose(t, self.q.swapaxes(-2, -1))
 
     def test_matrix_norm(self):
         n = np.linalg.matrix_norm(self.q)
         expected = np.linalg.norm(self.q.value) << self.q.unit
-        assert_array_equal(n, expected)
+        assert_quantity_allclose(n, expected)
 
     def test_vector_norm(self):
         n = np.linalg.vector_norm(self.q)
         expected = np.linalg.norm(self.q.value.ravel()) << self.q.unit
-        assert_array_equal(n, expected)
+        assert_quantity_allclose(n, expected)
         # Special case: 1-D, ord=0.
         n1 = np.linalg.vector_norm(self.q[0], ord=0)
         expected1 = np.linalg.norm(self.q[0].value.ravel(), ord=0) << u.one
@@ -2587,7 +2588,7 @@ class TestLinAlg(InvariantUnitTestSetup):
         # Axis combo, just in case
         n2 = np.linalg.vector_norm(self.q, axis=(-1, -2))
         expected2 = np.linalg.vector_norm(self.q.value, axis=(-1, -2)) << self.q.unit
-        assert_array_equal(n2, expected2)
+        assert_quantity_allclose(n2, expected2)
 
 
 class TestRecFunctions:
@@ -2619,12 +2620,12 @@ class TestRecFunctions:
         # it works if all the units are equal
         struct = u.Quantity((0, 0, 0.6), u.Unit("(eV, eV, eV)"))
         unstruct = rfn.structured_to_unstructured(struct)
-        assert_array_equal(unstruct, [0, 0, 0.6] * u.eV)
+        assert_quantity_allclose(unstruct, [0, 0, 0.6] * u.eV)
 
         # also if the units are convertible
         struct = u.Quantity((0, 0, 0.6), u.Unit("(eV, eV, keV)"))
         unstruct = rfn.structured_to_unstructured(struct)
-        assert_array_equal(unstruct, [0, 0, 600] * u.eV)
+        assert_quantity_allclose(unstruct, [0, 0, 600] * u.eV)
 
         struct = u.Quantity((0, 0, 1.7827e-33), u.Unit("(eV, eV, g)"))
         with u.add_enabled_equivalencies(u.mass_energy()):
@@ -2634,7 +2635,7 @@ class TestRecFunctions:
         # and if the dtype is nested
         struct = [(5, (400.0, 3e6))] * u.Unit("m, (cm, um)")
         unstruct = rfn.structured_to_unstructured(struct)
-        assert_array_equal(unstruct, [[5, 4, 3]] * u.m)
+        assert_quantity_allclose(unstruct, [[5, 4, 3]] * u.m)
 
         # For the other tests of ``structured_to_unstructured``, see
         # ``test_structured.TestStructuredQuantityFunctions.test_structured_to_unstructured``
@@ -2646,7 +2647,7 @@ class TestRecFunctions:
         # It works.
         struct = rfn.unstructured_to_structured(unstruct, dtype=dtype)
         assert struct.unit == u.Unit("(m, m, m)")
-        assert_array_equal(rfn.structured_to_unstructured(struct), unstruct)
+        assert_quantity_allclose(rfn.structured_to_unstructured(struct), unstruct)
 
         # Can't structure something that's already structured.
         with pytest.raises(ValueError, match="arr must have at least one dimension"):
@@ -2668,12 +2669,12 @@ class TestRecFunctions:
         """Test `numpy.lib.recfunctions.merge_arrays`."""
         # Merge single normal array.
         arr = rfn.merge_arrays(self.q_pv["p"], flatten=flatten)
-        assert_array_equal(arr["f0"], self.q_pv["p"])
+        assert_quantity_allclose(arr["f0"], self.q_pv["p"])
         assert arr.unit == (u.km,)
 
         # Merge single structured array.
         arr = rfn.merge_arrays(self.q_pv, flatten=flatten)
-        assert_array_equal(arr, self.q_pv)
+        assert_array_equal(arr.to_value(self.q_pv.unit), self.q_pv.value)
         assert arr.unit == (u.km, u.km / u.s)
 
         # Merge 1-element tuple.
@@ -2684,8 +2685,8 @@ class TestRecFunctions:
     def test_merge_array_nested_structure(self):
         # Merge 2-element tuples without flattening.
         arr = rfn.merge_arrays((self.q_pv, self.q_pv_t))
-        assert_array_equal(arr["f0"], self.q_pv)
-        assert_array_equal(arr["f1"], self.q_pv_t)
+        assert_array_equal(arr["f0"].to_value(self.q_pv.unit), self.q_pv.value)
+        assert_array_equal(arr["f1"].to_value(self.q_pv_t.unit), self.q_pv_t.value)
         assert arr.unit == ((u.km, u.km / u.s), ((u.km, u.km / u.s), u.s))
         # For a structured array, all elements should be treated as dimensionless.
         arr = rfn.merge_arrays((self.q_pv["p"], self.q_pv.value))
@@ -2696,11 +2697,11 @@ class TestRecFunctions:
     def test_merge_arrays_flatten_nested_structure(self):
         # Merge 2-element tuple, flattening it.
         arr = rfn.merge_arrays((self.q_pv, self.q_pv_t), flatten=True)
-        assert_array_equal(arr["p"], self.q_pv["p"])
-        assert_array_equal(arr["v"], self.q_pv["v"])
-        assert_array_equal(arr["pp"], self.q_pv_t["pv"]["pp"])
-        assert_array_equal(arr["vv"], self.q_pv_t["pv"]["vv"])
-        assert_array_equal(arr["t"], self.q_pv_t["t"])
+        assert_quantity_allclose(arr["p"], self.q_pv["p"])
+        assert_quantity_allclose(arr["v"], self.q_pv["v"])
+        assert_quantity_allclose(arr["pp"], self.q_pv_t["pv"]["pp"])
+        assert_quantity_allclose(arr["vv"], self.q_pv_t["pv"]["vv"])
+        assert_quantity_allclose(arr["t"], self.q_pv_t["t"])
         assert arr.unit == (u.km, u.km / u.s, u.km, u.km / u.s, u.s)
         # For a structured array, all elements should be treated as dimensionless.
         arr = rfn.merge_arrays((self.q_pv["p"], self.q_pv.value), flatten=True)

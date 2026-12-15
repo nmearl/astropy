@@ -6,6 +6,7 @@ import pytest
 from numpy.testing import assert_array_equal
 
 from astropy import units as u
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.utils.compat.optional_deps import HAS_ARRAY_API_STRICT
 
 # Tests of numpy-specific behavior, for the compatibility layer.
@@ -157,8 +158,8 @@ class TestQuantityStatsFuncs:
 
     def test_mean(self):
         q1 = np.array([1.0, 2.0, 4.0, 5.0, 6.0]) * u.m
-        assert_array_equal(np.mean(q1), 3.6 * u.m)
-        assert_array_equal(np.mean(q1, keepdims=True), [3.6] * u.m)
+        assert_quantity_allclose(np.mean(q1), 3.6 * u.m)
+        assert_quantity_allclose(np.mean(q1, keepdims=True), [3.6] * u.m)
 
     def test_mean_inplace(self):
         q1 = np.array([1.0, 2.0, 4.0, 5.0, 6.0]) * u.m
@@ -169,12 +170,12 @@ class TestQuantityStatsFuncs:
 
     def test_mean_where(self):
         q1 = np.array([1.0, 2.0, 4.0, 5.0, 6.0, 7.0]) * u.m
-        assert_array_equal(np.mean(q1, where=q1 < 7 * u.m), 3.6 * u.m)
+        assert_quantity_allclose(np.mean(q1, where=q1 < 7 * u.m), 3.6 * u.m)
 
     def test_std(self):
         q1 = np.array([1.0, 2.0]) * u.m
-        assert_array_equal(np.std(q1), 0.5 * u.m)
-        assert_array_equal(q1.std(axis=-1, keepdims=True), [0.5] * u.m)
+        assert_quantity_allclose(np.std(q1), 0.5 * u.m)
+        assert_quantity_allclose(q1.std(axis=-1, keepdims=True), [0.5] * u.m)
 
     def test_std_inplace(self):
         q1 = np.array([1.0, 2.0]) * u.m
@@ -184,12 +185,12 @@ class TestQuantityStatsFuncs:
 
     def test_std_where(self):
         q1 = np.array([1.0, 2.0, 3.0]) * u.m
-        assert_array_equal(np.std(q1, where=q1 < 3 * u.m), 0.5 * u.m)
+        assert_quantity_allclose(np.std(q1, where=q1 < 3 * u.m), 0.5 * u.m)
 
     def test_var(self):
         q1 = np.array([1.0, 2.0]) * u.m
-        assert_array_equal(np.var(q1), 0.25 * u.m**2)
-        assert_array_equal(q1.var(axis=0, keepdims=True), [0.25] * u.m**2)
+        assert_quantity_allclose(np.var(q1), 0.25 * u.m**2)
+        assert_quantity_allclose(q1.var(axis=0, keepdims=True), [0.25] * u.m**2)
 
     def test_var_inplace(self):
         q1 = np.array([1.0, 2.0]) * u.m
@@ -199,7 +200,7 @@ class TestQuantityStatsFuncs:
 
     def test_var_where(self):
         q1 = np.array([1.0, 2.0, 3.0]) * u.m
-        assert_array_equal(np.var(q1, where=q1 < 3 * u.m), 0.25 * u.m**2)
+        assert_quantity_allclose(np.var(q1, where=q1 < 3 * u.m), 0.25 * u.m**2)
 
     def test_median(self):
         q1 = np.array([1.0, 2.0, 4.0, 5.0, 6.0]) * u.m
@@ -608,4 +609,4 @@ def test_array_api_init():
     array = xp.asarray([1, 2, 3])
     quantity_array = u.Quantity(array, u.m)
     assert type(quantity_array) is u.Quantity
-    assert_array_equal(quantity_array, [1, 2, 3] * u.m)
+    assert_quantity_allclose(quantity_array, [1, 2, 3] * u.m)

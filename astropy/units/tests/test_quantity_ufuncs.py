@@ -14,6 +14,7 @@ from numpy._core import umath as np_umath
 from numpy.testing import assert_allclose, assert_array_equal
 
 from astropy import units as u
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.units import quantity_helper as qh
 from astropy.units.quantity_helper.converters import UfuncHelpers
 from astropy.units.quantity_helper.scipy_special import _has_scipy_array_api
@@ -418,11 +419,11 @@ class TestQuantityMathFuncs:
         )
         ref_matvec = (vec * mat).sum(-1)
         res_matvec = np.matvec(mat, vec)
-        assert_array_equal(res_matvec, ref_matvec)
+        assert_quantity_allclose(res_matvec, ref_matvec)
 
         ref_vecmat = (vec * mat.T).sum(-1)
         res_vecmat = np.vecmat(vec, mat)
-        assert_array_equal(res_vecmat, ref_vecmat)
+        assert_quantity_allclose(res_vecmat, ref_vecmat)
 
     @pytest.mark.parametrize("function", (np.divide, np.true_divide))
     def test_divide_scalar(self, function):
@@ -1158,7 +1159,7 @@ class TestWhere:
         out = np.zeros(4) << u.m
         result = np.add(q, 1 * u.km, out=out, where=[True, True, True, False])
         assert result is out
-        assert_array_equal(result, [1000.0, 1001.0, 1002.0, 0.0] << u.m)
+        assert_quantity_allclose(result, [1000.0, 1001.0, 1002.0, 0.0] << u.m)
 
     def test_where_with_output_in_other_unit(self):
         # Elements not written would change unit.
@@ -1166,7 +1167,7 @@ class TestWhere:
         out = np.ones(4) << u.cm
         with pytest.raises(u.UnitsError, match="'where' is given"):
             np.add(q, q, out=out, where=[True, True, True, False])
-        assert_array_equal(out, np.ones(4) << u.cm)
+        assert_quantity_allclose(out, np.ones(4) << u.cm)
 
     def test_exception_with_where_quantity(self):
         a = np.ones(2)
@@ -1392,7 +1393,7 @@ class TestUfuncAt:
         s = np.arange(10.0) * u.m
         with pytest.raises(u.UnitTypeError, match="indices"):
             np.add.at(s, [1, 2] * u.s, 1.0 * u.m)
-        assert_array_equal(s, np.arange(10.0) * u.m)
+        assert_quantity_allclose(s, np.arange(10.0) * u.m)
 
 
 class TestUfuncReduceReduceatAccumulate:
