@@ -163,34 +163,30 @@ class TestQuantityCreation:
             assert q4.dtype == np.float128
 
     def test_copy(self):
-        # By default, a new quantity is constructed, but not if copy=False
+        # By default, the values are copied, but not if copy=False
 
         a = np.arange(10.0)
 
         q0 = u.Quantity(a, unit=u.m / u.s)
-        assert q0.base is not a
+        assert not np.shares_memory(q0.value, a)
 
         q1 = u.Quantity(a, unit=u.m / u.s, copy=False)
-        assert q1.base is a
+        assert np.shares_memory(q1.value, a)
 
         q2 = u.Quantity(q0)
-        assert q2 is not q0
-        assert q2.base is not q0.base
+        assert not np.shares_memory(q2.value, q0.value)
 
         q2 = u.Quantity(q0, copy=False)
-        assert q2 is q0
-        assert q2.base is q0.base
+        assert np.shares_memory(q2.value, q0.value)
 
         q3 = u.Quantity(q0, q0.unit, copy=False)
-        assert q3 is q0
-        assert q3.base is q0.base
+        assert np.shares_memory(q3.value, q0.value)
 
         q4 = u.Quantity(q0, u.cm / u.s, copy=False)
-        assert q4 is not q0
-        assert q4.base is not q0.base
+        assert not np.shares_memory(q4.value, q0.value)
 
-    def test_subok(self):
-        """Test subok can be used to keep class, or to insist on Quantity"""
+    def test_from_subclass(self):
+        """Test that quantities created from instances of subclasses are Quantity"""
 
         class MyQuantitySubclass(u.Quantity):
             pass
@@ -198,49 +194,7 @@ class TestQuantityCreation:
         myq = MyQuantitySubclass(np.arange(10.0), u.m)
         # try both with and without changing the unit
         assert type(u.Quantity(myq)) is u.Quantity
-        assert type(u.Quantity(myq, subok=True)) is MyQuantitySubclass
         assert type(u.Quantity(myq, u.km)) is u.Quantity
-        assert type(u.Quantity(myq, u.km, subok=True)) is MyQuantitySubclass
-
-    def test_order(self):
-        """Test that order is correctly propagated to np.array"""
-        ac = np.array(np.arange(10.0), order="C")
-        qcc = u.Quantity(ac, u.m, order="C")
-        assert qcc.flags["C_CONTIGUOUS"]
-        qcf = u.Quantity(ac, u.m, order="F")
-        assert qcf.flags["F_CONTIGUOUS"]
-        qca = u.Quantity(ac, u.m, order="A")
-        assert qca.flags["C_CONTIGUOUS"]
-        # check it works also when passing in a quantity
-        assert u.Quantity(qcc, order="C").flags["C_CONTIGUOUS"]
-        assert u.Quantity(qcc, order="A").flags["C_CONTIGUOUS"]
-        assert u.Quantity(qcc, order="F").flags["F_CONTIGUOUS"]
-
-        af = np.array(np.arange(10.0), order="F")
-        qfc = u.Quantity(af, u.m, order="C")
-        assert qfc.flags["C_CONTIGUOUS"]
-        qff = u.Quantity(ac, u.m, order="F")
-        assert qff.flags["F_CONTIGUOUS"]
-        qfa = u.Quantity(af, u.m, order="A")
-        assert qfa.flags["F_CONTIGUOUS"]
-        assert u.Quantity(qff, order="C").flags["C_CONTIGUOUS"]
-        assert u.Quantity(qff, order="A").flags["F_CONTIGUOUS"]
-        assert u.Quantity(qff, order="F").flags["F_CONTIGUOUS"]
-
-    def test_ndmin(self):
-        """Test that ndmin is correctly propagated to np.array"""
-        a = np.arange(10.0)
-        q1 = u.Quantity(a, u.m, ndmin=1)
-        assert q1.ndim == 1 and q1.shape == (10,)
-        q2 = u.Quantity(a, u.m, ndmin=2)
-        assert q2.ndim == 2 and q2.shape == (1, 10)
-        # check it works also when passing in a quantity
-        q3 = u.Quantity(q1, u.m, ndmin=3)
-        assert q3.ndim == 3 and q3.shape == (1, 1, 10)
-
-        # see github issue #10063
-        assert u.Quantity(u.Quantity(1, "m"), "m", ndmin=1).ndim == 1
-        assert u.Quantity(u.Quantity(1, "cm"), "m", ndmin=1).ndim == 1
 
     def test_non_quantity_with_unit(self):
         """Test that unit attributes in objects get recognized."""
@@ -702,13 +656,16 @@ class TestQuantityOperations:
         assert exc.value.args[0] == index_err_msg
 
     def test_array_converters(self):
-        # Scalar quantity
-        q = u.Quantity(1.23, u.m)
-        assert np.all(np.array(q) == np.array([1.23]))
+        # Dimensionless quantities give their values without scale
+        q = u.Quantity([1.0, 2.0, 3.0], u.m / u.km)
+        assert np.all(np.array(q) == np.array([0.001, 0.002, 0.003]))
 
-        # Array quantity
-        q = u.Quantity([1.0, 2.0, 3.0], u.m)
-        assert np.all(np.array(q) == np.array([1.0, 2.0, 3.0]))
+        # Other quantities have no array without a unit
+        with pytest.raises(TypeError, match="would drop the unit"):
+            np.array(u.Quantity(1.23, u.m))
+
+        with pytest.raises(TypeError, match="would drop the unit"):
+            np.array(u.Quantity([1.0, 2.0, 3.0], u.m))
 
     def test_index(self):
         val = 123
@@ -1688,20 +1645,6 @@ def test_copy():
     assert q1.dtype == q2.dtype
     assert q1.value is not q2.value
 
-    q3 = q1.copy(order="F")
-    assert q3.flags["F_CONTIGUOUS"]
-    assert np.all(q1.value == q3.value)
-    assert q1.unit == q3.unit
-    assert q1.dtype == q3.dtype
-    assert q1.value is not q3.value
-
-    q4 = q1.copy(order="C")
-    assert q4.flags["C_CONTIGUOUS"]
-    assert np.all(q1.value == q4.value)
-    assert q1.unit == q4.unit
-    assert q1.dtype == q4.dtype
-    assert q1.value is not q4.value
-
 
 def test_deepcopy():
     q1 = u.Quantity(np.array([1.0, 2.0, 3.0]), unit=u.m)
@@ -1956,7 +1899,9 @@ def test_repr_array_of_quantity():
     https://github.com/astropy/astropy/issues/3777
     """
 
-    a = np.array([1 * u.m, 2 * u.s], dtype=object)
+    a = np.empty(2, dtype=object)
+    a[0] = 1 * u.m
+    a[1] = 2 * u.s
     assert repr(a) == "array([<Quantity 1. m>, <Quantity 2. s>], dtype=object)"
     assert str(a) == "[<Quantity 1. m> <Quantity 2. s>]"
 
@@ -1991,20 +1936,6 @@ class TestSpecificTypeQuantity:
 
         with pytest.raises(u.UnitTypeError):
             self.Length3(np.arange(10.0))
-
-    def test_view(self):
-        l = (np.arange(5.0) * u.km).view(self.Length)
-        assert type(l) is self.Length
-        with pytest.raises(u.UnitTypeError):
-            (np.arange(5.0) * u.s).view(self.Length)
-
-        v = np.arange(5.0).view(self.Length)
-        assert type(v) is self.Length
-        assert v._unit is None
-
-        l3 = np.ones((2, 2)).view(self.Length3)
-        assert type(l3) is self.Length3
-        assert l3.unit is self.Length3._unit
 
     def test_operation_precedence_and_fallback(self):
         l = self.Length(np.arange(5.0) * u.cm)
@@ -2085,13 +2016,10 @@ class TestQuantityMimics:
             u.Quantity(mimic)
 
 
-def test_masked_quantity_str_repr():
-    """Ensure we don't break masked Quantity representation."""
-    # Really, masked quantities do not work well, but at least let the
-    # basics work.
-    masked_quantity = np.ma.array([1, 2, 3, 4] * u.kg, mask=[True, False, True, False])
-    str(masked_quantity)
-    repr(masked_quantity)
+def test_numpy_masked_array_of_quantity():
+    """numpy masked arrays hold no units; astropy.utils.masked has masked quantities."""
+    with pytest.raises(TypeError, match="would drop the unit"):
+        np.ma.array([1, 2, 3, 4] * u.kg, mask=[True, False, True, False])
 
 
 class TestQuantitySubclassAboveAndBelow:
