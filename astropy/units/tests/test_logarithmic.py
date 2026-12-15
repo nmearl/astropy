@@ -1115,7 +1115,6 @@ class TestLogQuantityMethods:
             "min",
             "max",
             "round",
-            "trace",
             "std",
             "var",
             "diff",
@@ -1143,13 +1142,13 @@ class TestLogQuantityMethods:
             mag.clip(2.0 * mag.unit, 4.0 * mag.unit).value == mag.value.clip(2.0, 4.0)
         )
 
-    @pytest.mark.parametrize("method", ("sum", "cumsum"))
+    @pytest.mark.parametrize("method", ("sum", "cumsum", "trace"))
     def test_ok_if_dimensionless(self, method):
         res = getattr(m1, method)()
         assert np.all(res.value == getattr(m1, method)().value)
         assert res.unit == m1.unit
 
-    @pytest.mark.parametrize("method", ("sum", "cumsum"))
+    @pytest.mark.parametrize("method", ("sum", "cumsum", "trace"))
     def test_not_ok_if_not_dimensionless(self, method):
         with pytest.raises(TypeError):
             getattr(mJy, method)()

@@ -214,7 +214,7 @@ def _dimensionless(function):
         out = arguments.pop("out", None)
 
         rule = _rule_for(function.__name__, (a.unit,), dimensionless_to_dimensionless)
-        (conv,), unit = plan(rule, (a.unit,))
+        (conv,), unit = plan(rule, (a.unit,), (("name", function.__name__),))
 
         if "initial" in arguments:
             arguments["initial"] = a._to_own_unit(
@@ -553,6 +553,8 @@ FUNCTION_UNIT_RULES = {
     np.nanvar: "var",
     np.diff: "diff",
     np.ediff1d: "diff",
+    np.trace: "sum",
+    np.linalg.trace: "sum",
 }
 
 
@@ -1245,6 +1247,116 @@ class NumpyCompatMixin:
     def __round__(self, ndigits=0):
         return self.round(decimals=ndigits)
 
+    def prod(
+        self,
+        axis=None,
+        *,
+        dtype=None,
+        keepdims=False,
+        out=None,
+        initial=None,
+        where=None,
+    ):
+        """The product of the elements, with the unit to the power of their number.
+
+        ``out``, ``initial`` and ``where`` are as for `numpy.prod`, and need a
+        quantity with a numpy array as value.
+        """
+        if numpy_only := _given(out=out, initial=initial, where=where):
+            return np.prod(
+                self, axis=axis, dtype=dtype, keepdims=keepdims, **numpy_only
+            )
+
+        return super().prod(axis=axis, dtype=dtype, keepdims=keepdims)
+
+    def cumsum(self, axis=None, dtype=None, out=None):
+        """The cumulative sum along ``axis``, with the same unit.
+
+        ``out`` is as for `numpy.cumsum`, and needs a quantity with a numpy array
+        as value.
+        """
+        if out is not None:
+            return np.cumsum(self, axis=axis, dtype=dtype, out=out)
+
+        return super().cumsum(axis=axis, dtype=dtype)
+
+    def cumprod(self, axis=None, dtype=None, out=None):
+        """The cumulative product along ``axis``, for dimensionless quantities.
+
+        ``out`` is as for `numpy.cumprod`, and needs a quantity with a numpy array
+        as value.
+        """
+        if out is not None:
+            return np.cumprod(self, axis=axis, dtype=dtype, out=out)
+
+        return super().cumprod(axis=axis, dtype=dtype)
+
+    def argmax(self, axis=None, out=None, *, keepdims=False):
+        """The indices of the maximum along ``axis``, as a plain array.
+
+        ``out`` is as for `numpy.argmax`, and needs a quantity with a numpy array
+        as value.
+        """
+        if out is not None:
+            return np.argmax(self, axis=axis, out=out, keepdims=keepdims)
+
+        return super().argmax(axis=axis, keepdims=keepdims)
+
+    def argmin(self, axis=None, out=None, *, keepdims=False):
+        """The indices of the minimum along ``axis``, as a plain array.
+
+        ``out`` is as for `numpy.argmin`, and needs a quantity with a numpy array
+        as value.
+        """
+        if out is not None:
+            return np.argmin(self, axis=axis, out=out, keepdims=keepdims)
+
+        return super().argmin(axis=axis, keepdims=keepdims)
+
+    def clip(self, min=None, max=None, out=None):
+        """The quantity clipped to ``min`` and ``max``.
+
+        ``out`` is as for `numpy.clip`, and needs a quantity with a numpy array
+        as value.
+        """
+        if out is not None:
+            return np.clip(self, min, max, out=out)
+
+        return super().clip(min, max)
+
+    def ediff1d(self, to_end=None, to_begin=None):
+        """The differences between consecutive elements of the flattened quantity.
+
+        ``to_end`` and ``to_begin`` are as for `numpy.ediff1d`, and need a
+        quantity with a numpy array as value.
+        """
+        if numpy_only := _given(to_end=to_end, to_begin=to_begin):
+            return np.ediff1d(self, **numpy_only)
+
+        return super().ediff1d()
+
+    def trace(self, offset=0, axis1=0, axis2=1, dtype=None, out=None):
+        """The sum along the diagonal over ``axis1`` and ``axis2``, with the same unit.
+
+        ``out`` is as for `numpy.trace`, and needs a quantity with a numpy array
+        as value.
+        """
+        if out is not None:
+            return np.trace(self, offset, axis1, axis2, dtype=dtype, out=out)
+
+        return super().trace(offset, axis1, axis2, dtype=dtype)
+
+    def dot(self, b, out=None):
+        """The dot product with ``b``, as for numpy arrays.
+
+        ``out`` is as for `numpy.dot`, and needs a quantity with a numpy array as
+        value.
+        """
+        if out is not None:
+            return np.dot(self, b, out=out)
+
+        return super().dot(b)
+
     def take(self, indices, axis=None, *, mode="raise"):
         """The elements at ``indices`` along ``axis``, with the same unit.
 
@@ -1255,3 +1367,14 @@ class NumpyCompatMixin:
             return np.take(self, indices, axis=axis, mode=mode)
 
         return super().take(indices, axis=axis)
+
+    def compress(self, condition, axis=None, out=None):
+        """The elements where ``condition`` is true along ``axis``, with the same unit.
+
+        ``out`` is as for `numpy.compress`, and needs a quantity with a numpy array
+        as value.
+        """
+        if out is not None:
+            return np.compress(condition, self, axis=axis, out=out)
+
+        return super().compress(condition, axis=axis)

@@ -1465,6 +1465,90 @@ class TestMethods:
 
         assert b.squeeze().shape == (2,)
 
+    def test_prod(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+
+        assert_quantity(a.prod(), 24.0, u.m**4, xp)
+        assert_quantity(a.prod(axis=1), [2.0, 12.0], u.m**2, xp)
+
+    def test_cumsum(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+
+        # As for numpy arrays, the sum is over the flattened quantity by default.
+        assert_quantity(a.cumsum(), [1.0, 3.0, 6.0, 10.0], u.m, xp)
+        assert_quantity(a.cumsum(axis=0), [[1.0, 2.0], [4.0, 6.0]], u.m, xp)
+
+    def test_cumprod(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.one)
+
+        assert_quantity(a.cumprod(), [1.0, 2.0, 6.0, 24.0], u.one, xp)
+        assert_quantity(a.cumprod(axis=1), [[1.0, 2.0], [3.0, 12.0]], u.one, xp)
+
+        with pytest.raises(u.UnitTypeError):
+            q(xp, [1.0, 2.0], u.m).cumprod()
+
+    def test_argmax_argmin(self, xp):
+        a = q(xp, [[6.0, 2.0], [4.0, 5.0]], u.m)
+
+        assert int(a.argmax()) == 0
+        assert int(a.argmin()) == 1
+        assert to_numpy(a.argmax(axis=0)).tolist() == [0, 1]
+        assert to_numpy(a.argmin(axis=0, keepdims=True)).tolist() == [[1, 0]]
+
+    def test_clip(self, xp):
+        a = q(xp, [1.0, 2.0, 4.0, 6.0], u.m)
+
+        # The bounds are converted to the unit of the quantity.
+        assert_quantity(a.clip(200 * u.cm, 5 * u.m), [2.0, 2.0, 4.0, 5.0], u.m, xp)
+        assert_quantity(a.clip(max=5 * u.m), [1.0, 2.0, 4.0, 5.0], u.m, xp)
+
+    def test_conj(self, xp):
+        a = Quantity(xp.asarray([1.0 + 2.0j, 3.0 - 4.0j]), u.m)
+
+        result = a.conj()
+
+        assert result.unit == u.m
+        assert to_numpy(result.value).tolist() == [1.0 - 2.0j, 3.0 + 4.0j]
+
+    def test_diff_ediff1d(self, xp):
+        a = q(xp, [[1.0, 2.0], [4.0, 8.0]], u.m)
+
+        assert_quantity(a.diff(), [[1.0], [4.0]], u.m, xp)
+        assert_quantity(a.diff(axis=0), [[3.0, 6.0]], u.m, xp)
+        assert_quantity(a.diff(n=2, axis=0), np.zeros((0, 2)), u.m, xp)
+        # ediff1d is over the flattened quantity.
+        assert_quantity(a.ediff1d(), [1.0, 2.0, 4.0], u.m, xp)
+
+    def test_trace(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+
+        assert_quantity(a.trace(), 5.0, u.m, xp)
+        assert_quantity(a.trace(offset=1), 2.0, u.m, xp)
+
+    def test_dot(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+        b = q(xp, [1.0, 10.0], u.s)
+
+        assert_quantity(b.dot(b), 101.0, u.s**2, xp)
+        assert_quantity(a.dot(b), [21.0, 43.0], u.m * u.s, xp)
+        assert_quantity(a.dot(a), [[7.0, 10.0], [15.0, 22.0]], u.m**2, xp)
+        assert_quantity(a.dot(2.0), [[2.0, 4.0], [6.0, 8.0]], u.m, xp)
+
+    def test_repeat(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+
+        # As for numpy arrays, the quantity is flattened by default.
+        assert_quantity(a.repeat(2), [1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0], u.m, xp)
+        assert_quantity(
+            a.repeat(2, axis=0), [[1.0, 2.0]] * 2 + [[3.0, 4.0]] * 2, u.m, xp
+        )
+
+    def test_compress(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+
+        assert_quantity(a.compress([True, False, False, True]), [1.0, 4.0], u.m, xp)
+        assert_quantity(a.compress([False, True], axis=1), [[2.0], [4.0]], u.m, xp)
+
 
 class TestUnitFromArguments:
     def test_pow(self, xp, ns):
