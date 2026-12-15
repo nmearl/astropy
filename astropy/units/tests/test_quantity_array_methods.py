@@ -57,26 +57,6 @@ class TestQuantityArrayCopy:
         q2[10, 0] = -9 * u.m / u.s
         assert np.all(q2.flatten() == q)
 
-    def test_flat(self):
-        q = u.Quantity(np.arange(9.0).reshape(3, 3), "m/s")
-        q_flat = q.flat
-        # check that a single item is a quantity (with the right value)
-        assert q_flat[8] == 8.0 * u.m / u.s
-        # and that getting a range works as well
-        assert np.all(q_flat[0:2] == np.arange(2.0) * u.m / u.s)
-        # as well as getting items via iteration
-        q_flat_list = list(q.flat)
-        assert np.all(u.Quantity(q_flat_list) == u.Quantity(list(q.value.flat), q.unit))
-        # check that flat works like a view of the real array
-        q_flat[8] = -1.0 * u.km / u.s
-        assert q_flat[8] == -1.0 * u.km / u.s
-        assert q[2, 2] == -1.0 * u.km / u.s
-        # while if one goes by an iterated item, a copy is made
-        q_flat_list[8] = -2 * u.km / u.s
-        assert q_flat_list[8] == -2.0 * u.km / u.s
-        assert q_flat[8] == -1.0 * u.km / u.s
-        assert q[2, 2] == -1.0 * u.km / u.s
-
 
 class TestQuantityReshapeFuncs:
     """Test different ndarray methods that alter the array shape
@@ -125,30 +105,6 @@ class TestQuantityReshapeFuncs:
         assert isinstance(q_swapaxes, u.Quantity)
         assert q_swapaxes.unit == q.unit
         assert np.all(q_swapaxes.value == q.value.swapaxes(0, 2))
-
-    def test_flat_attributes(self):
-        """While ``flat`` doesn't make a copy, it changes the shape."""
-        q = np.arange(6.0).reshape(3, 1, 2) * u.m
-        qf = q.flat
-        # flat shape is same as before reshaping
-        assert len(qf) == 6
-        # see TestQuantityArrayCopy.test_flat for tests of iteration
-        # and slicing and setting. Here we test the properties and methods to
-        # match `numpy.ndarray.flatiter`
-        assert qf.base is q
-        # testing the indices -- flat and full -- into the array
-        assert qf.coords == (0, 0, 0)  # to start
-        assert qf.index == 0
-        # now consume the iterator
-        endindices = [(qf.index, qf.coords) for x in qf][-2]  # next() oversteps
-        assert endindices[0] == 5
-        assert endindices[1] == (2, 0, 1)  # shape of q - 1
-
-        # also check q_flat copies properly
-        q_flat_copy = qf.copy()
-        assert all(q_flat_copy == q.flatten())
-        assert isinstance(q_flat_copy, u.Quantity)
-        assert not np.may_share_memory(q_flat_copy, q)
 
 
 class TestQuantityStatsFuncs:
@@ -352,11 +308,10 @@ class TestQuantityStatsFuncs:
         assert np.all(q2 == qi)
 
     def test_prod(self):
+        # The unit is to the power of the number of elements.
         q1 = np.array([1, 2, 6]) * u.m
-        with pytest.raises(u.UnitsError) as exc:
-            q1.prod()
-        with pytest.raises(u.UnitsError) as exc:
-            np.prod(q1)
+        assert q1.prod() == 12.0 * u.m**3
+        assert np.prod(q1) == 12.0 * u.m**3
 
         q2 = np.array([3.0, 4.0, 5.0]) * u.Unit(1)
         assert q2.prod() == 60.0 * u.Unit(1)
@@ -441,14 +396,10 @@ class TestArrayConversion:
         with pytest.raises(TypeError):
             q1[1] = 1.5 * u.m / u.km
 
-    def test_take_put(self):
+    def test_take(self):
         q1 = np.array([1, 2, 3]) * u.m / u.km
         assert q1.take(1) == 2 * u.m / u.km
         assert all(q1.take((0, 2)) == np.array([1, 3]) * u.m / u.km)
-        q1.put((1, 2), (3, 4))
-        assert np.all(q1.take((1, 2)) == np.array([3000, 4000]) * q1.unit)
-        q1.put(0, 500 * u.cm / u.km)
-        assert q1.item(0) == 5 * u.m / u.km
 
     def test_slice(self):
         """Test that setitem changes the unit if needed (or ignores it for
@@ -525,24 +476,22 @@ class TestArrayConversion:
             i == q1.to(u.dimensionless_unscaled).value.searchsorted([1500, 2500])
         )
 
-    def test_not_implemented(self):
+    def test_numpy_only_methods(self):
+        # Methods of numpy arrays with no counterpart in the Array API standard
+        # are not defined.
         q1 = np.array([1, 2, 3]) * u.m / u.km
-
-        with pytest.raises(NotImplementedError):
-            q1.choose([0, 0, 1])
-
-        with pytest.raises(NotImplementedError):
-            q1.tolist()
-        with pytest.raises(NotImplementedError):
-            q1.tostring()
-        with pytest.raises(NotImplementedError):
-            q1.tobytes()
-        with pytest.raises(NotImplementedError):
-            q1.tofile(0)
-        with pytest.raises(NotImplementedError):
-            q1.dump("a.a")
-        with pytest.raises(NotImplementedError):
-            q1.dumps()
+        numpy_only = {
+            "choose",
+            "dump",
+            "dumps",
+            "flat",
+            "put",
+            "tobytes",
+            "tofile",
+            "tolist",
+            "tostring",
+        }
+        assert numpy_only.isdisjoint(dir(q1))
 
 
 class TestStructuredArray:
