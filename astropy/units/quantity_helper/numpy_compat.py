@@ -815,10 +815,7 @@ def _arbitrary(x, unit):
     if unit is not None:
         return unit
 
-    try:
-        return ARBITRARY if can_have_arbitrary_unit(x) else None
-    except TypeError:
-        return None
+    return ARBITRARY if can_have_arbitrary_unit(x) else None
 
 
 def _converters_and_unit(function, method, inputs):
@@ -858,7 +855,15 @@ def _converters_and_unit(function, method, inputs):
     except UnitConversionError:
         # As for any number, plain arrays of 0, inf or nan can have any unit,
         # e.g. for comparisons like np.less(q, np.zeros(3)).
-        arbitrary = tuple(_arbitrary(x, unit) for x, unit in zip(inputs, units))
+        try:
+            arbitrary = tuple(_arbitrary(x, unit) for x, unit in zip(inputs, units))
+        except TypeError:
+            # Inputs that cannot be compared with 0 (e.g. objects that are not
+            # numbers or arrays) are not supported.
+            raise TypeError(
+                f"Unsupported operand type(s) for ufunc {function.__name__}: "
+                f"'{','.join(type(x).__name__ for x in inputs)}'"
+            ) from None
 
         if arbitrary == units:
             raise
