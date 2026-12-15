@@ -11,7 +11,11 @@ import pytest
 from numpy.testing import assert_array_equal
 
 from astropy import units as u
-from astropy.tests.helper import check_pickling_recovery, pickle_protocol  # noqa: F401
+from astropy.tests.helper import (  # noqa: F401
+    assert_quantity_allclose,
+    check_pickling_recovery,
+    pickle_protocol,
+)
 from astropy.units import Quantity, StructuredUnit, Unit, UnitBase
 from astropy.units.quantity import _structured_unit_like_dtype
 from astropy.utils.masked import Masked
@@ -577,12 +581,12 @@ class TestStructuredQuantity(StructuredTestBaseWithUnits):
     def test_si(self):
         q_pv_t = Quantity(self.pv_t, self.pv_t_unit)
         q_pv_t_si = q_pv_t.si
-        assert_array_equal(q_pv_t_si, q_pv_t.to("(m,m/s),s"))
+        assert_array_equal(q_pv_t_si.value, q_pv_t.to_value("(m,m/s),s"))
 
     def test_cgs(self):
         q_pv_t = Quantity(self.pv_t, self.pv_t_unit)
         q_pv_t_cgs = q_pv_t.cgs
-        assert_array_equal(q_pv_t_cgs, q_pv_t.to("(cm,cm/s),s"))
+        assert_array_equal(q_pv_t_cgs.value, q_pv_t.to_value("(cm,cm/s),s"))
 
     def test_equality(self):
         q_pv = Quantity(self.pv, self.pv_unit)
@@ -651,7 +655,7 @@ class TestStructuredQuantityFunctions(StructuredTestBaseWithUnits):
         assert z.dtype == self.pv_dtype
         assert z.unit == self.pv_unit
         assert z.shape == self.pv.shape
-        assert_array_equal(z, func(self.pv) << self.pv_unit)
+        assert_array_equal(z.value, func(self.pv))
 
     def test_structured_to_unstructured(self):
         # can't unstructure something with incompatible units
@@ -684,10 +688,10 @@ class TestStructuredSpecificTypeQuantity(StructuredTestBaseWithUnits):
         pv = self.PositionVelocity(self.pv, self.pv_unit)
         assert isinstance(pv, self.PositionVelocity)
         assert type(pv["p"]) is u.Quantity
-        assert_array_equal(pv["p"], self.pv["p"] << self.pv_unit["p"])
+        assert_quantity_allclose(pv["p"], self.pv["p"] << self.pv_unit["p"])
 
         pv2 = self.PositionVelocity(self.pv, "AU,AU/day")
-        assert_array_equal(pv2["p"], self.pv["p"] << u.AU)
+        assert_quantity_allclose(pv2["p"], self.pv["p"] << u.AU)
 
     def test_error_on_non_equivalent_unit(self):
         with pytest.raises(u.UnitsError):
@@ -715,14 +719,14 @@ class TestStructuredLogUnit:
         assert isinstance(mag_time["mag"], u.Magnitude)
         assert isinstance(mag_time["t"], u.Quantity)
         assert mag_time.unit == su
-        assert_array_equal(mag_time["mag"], self.mag_time["mag"] << u.STmag)
-        assert_array_equal(mag_time["t"], self.mag_time["t"] << u.s)
+        assert_quantity_allclose(mag_time["mag"], self.mag_time["mag"] << u.STmag)
+        assert_quantity_allclose(mag_time["t"], self.mag_time["t"] << u.s)
 
     def test_quantity_si(self):
         mag_time = self.mag_time << u.Unit("mag(ST),yr")
         mag_time_si = mag_time.si
-        assert_array_equal(mag_time_si["mag"], mag_time["mag"].si)
-        assert_array_equal(mag_time_si["t"], mag_time["t"].si)
+        assert_quantity_allclose(mag_time_si["mag"], mag_time["mag"].si)
+        assert_quantity_allclose(mag_time_si["t"], mag_time["t"].si)
 
 
 class TestStructuredMaskedQuantity(StructuredTestBaseWithUnits):

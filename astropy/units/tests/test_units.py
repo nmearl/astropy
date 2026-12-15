@@ -13,6 +13,7 @@ from numpy.testing import assert_allclose
 
 from astropy import constants as c
 from astropy import units as u
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.units import cds, imperial, utils
 from astropy.units.required_by_vounit import GsolLum, ksolMass, nsolRad
 from astropy.utils.compat.optional_deps import HAS_DASK
@@ -930,9 +931,9 @@ def test_fractional_powers():
     x = (c.G**2 * m**2 * tH) ** (1.0 / 3.0) / vc
     v4 = x.to("pc")
 
-    assert_allclose(v1, v2)
-    assert_allclose(v2, v3)
-    assert_allclose(v3, v4)
+    assert_quantity_allclose(v1, v2)
+    assert_quantity_allclose(v2, v3)
+    assert_quantity_allclose(v3, v4)
 
     x = u.m ** (1.0 / 101.0)
     assert isinstance(x.powers[0], float)

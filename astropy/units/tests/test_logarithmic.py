@@ -743,25 +743,25 @@ class TestLogQuantityArithmetic:
 
         lq_sf = fac * other
         assert lq_sf.unit.physical_unit == other.unit.physical_unit**fac
-        assert_allclose(lq_sf.physical, other.physical**fac)
+        assert_quantity_allclose(lq_sf.physical, other.physical**fac)
 
         lq_sf = other * fac
         assert lq_sf.unit.physical_unit == other.unit.physical_unit**fac
-        assert_allclose(lq_sf.physical, other.physical**fac)
+        assert_quantity_allclose(lq_sf.physical, other.physical**fac)
 
         lq_sf = other / fac
         assert lq_sf.unit.physical_unit**fac == other.unit.physical_unit
-        assert_allclose(lq_sf.physical**fac, other.physical)
+        assert_quantity_allclose(lq_sf.physical**fac, other.physical)
 
         lq_sf = other.copy()
         lq_sf *= fac
         assert lq_sf.unit.physical_unit == other.unit.physical_unit**fac
-        assert_allclose(lq_sf.physical, other.physical**fac)
+        assert_quantity_allclose(lq_sf.physical, other.physical**fac)
 
         lq_sf = other.copy()
         lq_sf /= fac
         assert lq_sf.unit.physical_unit**fac == other.unit.physical_unit
-        assert_allclose(lq_sf.physical**fac, other.physical)
+        assert_quantity_allclose(lq_sf.physical**fac, other.physical)
 
     def test_more_multiplication_division(self):
         """Check that multiplication/division with other quantities is only
@@ -829,7 +829,7 @@ class TestLogQuantityArithmetic:
         t = tf / (50.0 * u.cm)
         # now we essentially have the same quantity but with a prefactor of 2
         assert t.unit.is_equivalent(lq2.unit.function_unit)
-        assert_allclose(t.to(lq2.unit.function_unit), lq2._function_view * 2)
+        assert_quantity_allclose(t.to(lq2.unit.function_unit), lq2._function_view * 2)
 
     def test_multiplication_division_dimensionless_scaled(self):
         # Scaled dimensionless can also be dealt with.
@@ -923,16 +923,16 @@ class TestLogQuantityArithmetic:
         )
 
         lq_sf = lq + other
-        assert_allclose(lq_sf.physical, lq.physical * other_physical)
+        assert_quantity_allclose(lq_sf.physical, lq.physical * other_physical)
 
         lq_sr = other + lq
-        assert_allclose(lq_sr.physical, lq.physical * other_physical)
+        assert_quantity_allclose(lq_sr.physical, lq.physical * other_physical)
 
         lq_df = lq - other
-        assert_allclose(lq_df.physical, lq.physical / other_physical)
+        assert_quantity_allclose(lq_df.physical, lq.physical / other_physical)
 
         lq_dr = other - lq
-        assert_allclose(lq_dr.physical, other_physical / lq.physical)
+        assert_quantity_allclose(lq_dr.physical, other_physical / lq.physical)
 
     @pytest.mark.parametrize("other", pu_sample)
     def test_inplace_addition_subtraction_unit_checks(self, other):
@@ -973,11 +973,11 @@ class TestLogQuantityArithmetic:
         )
         lq_sf = lq.copy()
         lq_sf += other
-        assert_allclose(lq_sf.physical, lq.physical * other_physical)
+        assert_quantity_allclose(lq_sf.physical, lq.physical * other_physical)
 
         lq_df = lq.copy()
         lq_df -= other
-        assert_allclose(lq_df.physical, lq.physical / other_physical)
+        assert_quantity_allclose(lq_df.physical, lq.physical / other_physical)
 
     def test_complicated_addition_subtraction(self):
         """For fun, a more complicated example of addition and subtraction."""
