@@ -17,6 +17,7 @@ from astropy.utils.compat.array_api import array_namespace, default_floating_dty
 
 from .rules import (
     ARBITRARY,
+    ARITHMETIC_REDUCTIONS,
     BINARY_RULES,
     PASSTHROUGH,
     REDUCTION_PLAIN,
@@ -117,8 +118,12 @@ def _source(args):
     return source
 
 
-def _wrap(result, unit, args=()):
-    """Attach ``unit`` to ``result``, as a result created from ``args``."""
+def _wrap(result, unit, args=(), arithmetic=None):
+    """Attach ``unit`` to ``result``, as a result created from ``args``.
+
+    For results of the arithmetic function named ``arithmetic``, the quantity
+    the result is created from can change it with ``_arithmetic_result``.
+    """
     if not _is_quantity_unit(unit):
         return result
 
@@ -127,7 +132,12 @@ def _wrap(result, unit, args=()):
     if source is None:
         return _quantity._quantity_class(unit)._new(result, unit)
 
-    return source._new_like(result, unit)
+    result = source._new_like(result, unit)
+
+    if arithmetic is not None:
+        result = source._arithmetic_result(arithmetic, result)
+
+    return result
 
 
 def apply_converter(value, conv):
@@ -221,7 +231,7 @@ def _elementwise(xp, f, name, rule):
     # The standard defines no keyword arguments for element-wise functions.
     def func(*args):
         values, unit = _converted(xp, name, args, rule)
-        return _wrap(f(*values), unit, args)
+        return _wrap(f(*values), unit, args, name)
 
     return func
 
@@ -255,7 +265,9 @@ def _reduction(xp, f, name):
         _check_arguments(name, args, kwargs)
         (value,), unit = _converted(xp, name, (x,), invariant)
 
-        return _wrap(f(value, *args, **kwargs), unit, (x,))
+        arithmetic = name if name in ARITHMETIC_REDUCTIONS else None
+
+        return _wrap(f(value, *args, **kwargs), unit, (x,), arithmetic)
 
     return func
 

@@ -44,6 +44,7 @@ from .namespace import (
 )
 from .rules import (
     ARBITRARY,
+    ARITHMETIC_REDUCTIONS,
     BINARY_RULES,
     UNARY_RULES,
     array_power,
@@ -902,10 +903,10 @@ def _output_value(output, unit, inputs, function):
     return output._value
 
 
-def _result(result, unit, output, inputs):
+def _result(result, unit, output, inputs, arithmetic=None):
     """The result with ``unit``, in ``output`` if given."""
     if output is None:
-        return _wrap(result, unit, inputs)
+        return _wrap(result, unit, inputs, arithmetic)
 
     if isinstance(output, _quantity.Quantity):
         output._set_unit(unit)
@@ -914,12 +915,14 @@ def _result(result, unit, output, inputs):
 
 
 def _defers(x):
-    """Whether ``x`` has an override that numpy should try instead."""
-    return getattr(type(x), "__array_ufunc__", None) not in (
-        None,
-        np.ndarray.__array_ufunc__,
-        _quantity.Quantity.__array_ufunc__,
-    )
+    """Whether ``x`` has an override that numpy should try instead.
+
+    Quantities, including those of subclasses that override
+    ``__array_ufunc__``, do not.
+    """
+    return not isinstance(x, _quantity.Quantity) and getattr(
+        type(x), "__array_ufunc__", None
+    ) not in (None, np.ndarray.__array_ufunc__)
 
 
 def array_ufunc(function, method, *inputs, **kwargs):
@@ -973,11 +976,17 @@ def array_ufunc(function, method, *inputs, **kwargs):
 
     outputs = outputs or (None,) * function.nout
 
+    # Element-wise calls and sums are arithmetic.
+    arithmetic = (
+        function.__name__ if method == "__call__" or function is np.add else None
+    )
+
     if function.nout == 1:
-        return _result(result, unit, outputs[0], inputs)
+        return _result(result, unit, outputs[0], inputs, arithmetic)
 
     return tuple(
-        _result(r, u, out, inputs) for r, u, out in zip(result, units, outputs)
+        _result(r, u, out, inputs, arithmetic)
+        for r, u, out in zip(result, units, outputs)
     )
 
 
@@ -1026,14 +1035,23 @@ def array_function(source, function, types, args, kwargs):
     if out is not None:
         return _result(result, unit, out, ())
 
-    return _function_result(source, result, unit, propagate_info=function in KEEP_INFO)
+    rule_name = FUNCTION_UNIT_RULES.get(function)
+
+    return _function_result(
+        source,
+        result,
+        unit,
+        propagate_info=function in KEEP_INFO,
+        arithmetic=rule_name if rule_name in ARITHMETIC_REDUCTIONS else None,
+    )
 
 
-def _function_result(source, result, unit, propagate_info=False):
+def _function_result(source, result, unit, propagate_info=False, arithmetic=None):
     """The result of a numpy function, with ``unit`` if it is not None.
 
     For a tuple or list of results, ``unit`` is a unit for all of them, or a tuple with
-    a unit for each.
+    a unit for each. For arithmetic functions, ``arithmetic`` is the name of the
+    function of the namespace.
     """
     if unit is None or result is None:
         return result
@@ -1047,11 +1065,16 @@ def _function_result(source, result, unit, propagate_info=False):
         units = unit if isinstance(unit, (tuple, list)) else [unit] * len(result)
 
         return make(
-            _function_result(source, r, u, propagate_info)
+            _function_result(source, r, u, propagate_info, arithmetic)
             for r, u in zip(result, units)
         )
 
-    return source._new_like(result, unit, propagate_info=propagate_info)
+    result = source._new_like(result, unit, propagate_info=propagate_info)
+
+    if arithmetic is not None:
+        result = source._arithmetic_result(arithmetic, result)
+
+    return result
 
 
 def _ddof_as_correction(ddof, correction):

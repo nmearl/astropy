@@ -376,6 +376,10 @@ REJECT_QUANTITY = frozenset(
 
 # Reductions and statistics.
 REDUCTION_SAME = frozenset(["sum", "mean", "max", "min", "std", "cumulative_sum"])
+
+# The reductions that are arithmetic, like the element-wise functions.
+ARITHMETIC_REDUCTIONS = frozenset(["sum", "cumulative_sum"])
+
 REDUCTION_PLAIN = frozenset(["argmax", "argmin", "all", "any", "count_nonzero"])
 
 # Shape manipulation, etc.: f(x, ...) has the unit of x, and other arguments
