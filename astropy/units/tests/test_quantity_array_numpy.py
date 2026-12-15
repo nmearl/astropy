@@ -18,6 +18,13 @@ class MyQuantity(Quantity):
     pass
 
 
+class Position(Quantity):
+    """A quantity whose arithmetic gives plain quantities."""
+
+    def _arithmetic_result(self, function, result):
+        return Quantity._new(result.value, result.unit)
+
+
 class Length(Quantity):
     """A quantity that only holds lengths."""
 
@@ -3498,6 +3505,22 @@ class TestResultClass:
         result = np.add(MyQuantity([1.0, 2.0], u.m), Quantity(1.0, u.m))
 
         assert type(result) is MyQuantity
+
+    def test_arithmetic_results(self):
+        a = Position([1.0, 2.0], u.m)
+
+        assert type(np.add(a, a)) is Quantity
+        assert type(np.add.reduce(a)) is Quantity
+        assert type(np.add.accumulate(a)) is Quantity
+        assert type(np.sum(a)) is Quantity
+        assert type(np.cumsum(a)) is Quantity
+
+        # Other results keep the class.
+        assert type(np.minimum.reduce(a)) is Position
+        assert type(np.min(a)) is Position
+        assert type(np.mean(a)) is Position
+        assert type(np.concatenate([a, a])) is Position
+        assert type(np.add(a, a, out=Position([0.0, 0.0], u.m))) is Position
 
     def test_numpy_quantity_class(self):
         # Results have the Array API class, whatever the order.

@@ -21,7 +21,13 @@ from astropy import config as _config
 from astropy.utils.compat.array_api import array_namespace, default_floating_dtype
 from astropy.utils.data_info import ParentDtypeInfo
 
-from .core import CompositeUnit, Unit, UnitBase, dimensionless_unscaled
+from .core import (
+    CompositeUnit,
+    Unit,
+    UnitBase,
+    dimensionless_unscaled,
+    get_current_unit_registry,
+)
 from .errors import UnitConversionError, UnitsError, UnitTypeError
 from .format import Base, Latex
 from .quantity_helper import array_methods as _array_methods
@@ -443,6 +449,9 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
     _default_unit = dimensionless_unscaled
 
+    # Whether the values in other units are attributes (e.g. angle.degree).
+    _include_easy_conversion_members = False
+
     # A __dict__ for info and attributes of subclasses, and __weakref__ for info.
     __slots__ = ("__dict__", "__weakref__", "_unit", "_value")
 
@@ -645,6 +654,16 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         Overridden by subclasses with such attributes (e.g. the wrap angle of
         a longitude).
         """
+
+    def _arithmetic_result(self, function, result):
+        """The result of the arithmetic function named ``function``.
+
+        Arithmetic functions are the element-wise functions (e.g. ``add``),
+        and sums. ``result`` is created from this quantity with ``_new_like``.
+        Overridden by subclasses whose class depends on the function (e.g.
+        sums of latitudes are angles).
+        """
+        return result
 
     def _new_like(self, value, unit=None, *, propagate_info=False):
         """A result with ``value`` and ``unit``, created from this quantity.
@@ -944,6 +963,34 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
         raise TypeError(
             "only integer dimensionless scalar quantities can be converted to an index"
+        )
+
+    def __dir__(self):
+        if not self._include_easy_conversion_members:
+            return super().__dir__()
+
+        # The names of units of the same physical type, for completion.
+        names = set(super().__dir__())
+
+        for unit in self._unit._get_units_with_same_physical_type():
+            names.update(unit.names)
+
+        return sorted(names)
+
+    def __getattr__(self, attr):
+        """The value in the unit named ``attr``, for subclasses that enable it.
+
+        For instance, ``angle.degree`` is the value of an angle in degrees.
+        """
+        if self._include_easy_conversion_members:
+            unit = get_current_unit_registry().registry.get(attr)
+
+            if unit is not None:
+                with contextlib.suppress(UnitsError):
+                    return self._unit.to(unit, self._value)
+
+        raise AttributeError(
+            f"'{type(self).__name__}' object has no attribute '{attr}'"
         )
 
     def to(self, unit, equivalencies=[], copy=True):

@@ -75,6 +75,19 @@ class Length(Quantity):
         super()._set_unit(unit)
 
 
+class Height(Length):
+    """A length with its values in other units as attributes."""
+
+    _include_easy_conversion_members = True
+
+
+class Position(Quantity):
+    """A quantity whose arithmetic gives plain quantities."""
+
+    def _arithmetic_result(self, function, result):
+        return Quantity._new(result.value, result.unit)
+
+
 class Tagged(Quantity):
     """A quantity with an attribute."""
 
@@ -385,6 +398,7 @@ def test_class_defines_only_the_standard_and_units():
 
     assert defined - standard == {
         "__class_getitem__",
+        "__getattr__",
         "__jax_array__",
         "__quantity_subclass__",
         "cgs",
@@ -1824,9 +1838,37 @@ class TestSubclasses:
         assert type(a / u.s) is Quantity
         assert type(ns.sqrt(a)) is Quantity
 
+    def test_class_of_arithmetic_results(self, xp, ns):
+        a = Position(xp.asarray([1.0, 2.0]), u.m)
+
+        assert type(-a) is Quantity
+        assert type(a + a) is Quantity
+        assert type(a * 2) is Quantity
+        assert type(ns.sum(a)) is Quantity
+        assert type(ns.cumulative_sum(a)) is Quantity
+
+        # Other results keep the class.
+        assert type(a[:1]) is Position
+        assert type(a * u.one) is Position
+        assert type(ns.max(a)) is Position
+        assert type(ns.mean(a)) is Position
+        assert type(ns.concat([a, a])) is Position
+
     def test_unit_is_checked(self):
         with pytest.raises(u.UnitTypeError, match="units of length"):
             Length(1.0, u.s)
+
+    def test_values_in_other_units_as_attributes(self, xp):
+        a = Height(xp.asarray([1.0, 2.0]), u.m)
+
+        assert_allclose(to_numpy(a.cm), [100.0, 200.0])
+        assert "cm" in dir(a)
+
+        with pytest.raises(AttributeError):
+            a.s
+
+        with pytest.raises(AttributeError):
+            Length(xp.asarray([1.0, 2.0]), u.m).cm
 
     def test_metadata_is_copied(self, xp, ns):
         a = Tagged(xp.asarray([1.0, 2.0]), u.m, tag="x")
