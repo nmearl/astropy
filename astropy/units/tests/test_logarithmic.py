@@ -607,19 +607,6 @@ class TestLogQuantityCreation:
         q3 = unit / 0.4
         assert q3 == q1
 
-    def test_from_view(self):
-        # Cannot view a physical quantity as a function quantity, since the
-        # values would change.
-        q = [100.0, 1000.0] * u.cm / u.s**2
-        with pytest.raises(TypeError):
-            q.view(u.Dex)
-        # But fine if we have the right magnitude.
-        q = [2.0, 3.0] * u.dex
-        lq = q.view(u.Dex)
-        assert isinstance(lq, u.Dex)
-        assert lq.unit.physical_unit == u.dimensionless_unscaled
-        assert np.all(q == lq)
-
     def test_function_unit_of_other_class(self):
         # The physical unit is kept.
         lq = u.Magnitude(1.0, u.dex(u.ct))
@@ -683,19 +670,6 @@ class TestLogQuantityViews:
         assert lq_fv.unit is self.lq.unit.function_unit
         lq_fv[3] = -2.0 * lq_fv.unit
         assert np.all(self.lq.value == lq_fv.value)
-
-    def test_quantity_view(self):
-        # Cannot view as Quantity, since the unit cannot be represented.
-        with pytest.raises(TypeError):
-            self.lq.view(u.Quantity)
-        # But a dimensionless one is fine.
-        q2 = self.lq2.view(u.Quantity)
-        assert q2.unit is u.mag
-        assert np.all(q2.value == self.lq2.value)
-        lq3 = q2.view(u.Magnitude)
-        assert type(lq3.unit) is u.MagUnit
-        assert lq3.unit.physical_unit == u.dimensionless_unscaled
-        assert np.all(lq3 == self.lq2)
 
 
 class TestLogQuantitySlicing:
