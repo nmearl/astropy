@@ -1544,7 +1544,7 @@ class DuckQuantity3(DuckQuantity2):
         kwargs = kwargs_copy
 
         for inp in inputs:
-            if isinstance(inp, np.ndarray):
+            if isinstance(inp, u.Quantity):
                 result = inp.__array_ufunc__(function, method, *inputs, **kwargs)
                 if result is not NotImplemented:
                     if out is None:
