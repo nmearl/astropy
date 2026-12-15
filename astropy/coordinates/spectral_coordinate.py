@@ -51,7 +51,8 @@ def _apply_relativistic_doppler_shift(scoord, velocity):
     """
     # NOTE: we deliberately don't keep sub-classes of SpectralQuantity intact
     # since we can't guarantee that their metadata would be correct/consistent.
-    squantity = scoord.view(SpectralQuantity)
+    squantity = SpectralQuantity._new(scoord.value, scoord.unit)
+    squantity._copy_metadata(scoord)
 
     beta = (velocity / c).to_value(u.dimensionless_unscaled)
     doppler_factor = np.sqrt((1.0 + beta) / (1.0 - beta))
@@ -174,8 +175,8 @@ class SpectralCoord(SpectralQuantity):
     """
 
     @u.quantity_input(radial_velocity=u.km / u.s)
-    def __new__(  # ruff: ignore[PLR0917]
-        cls,
+    def __init__(  # ruff: ignore[PLR0917]
+        self,
         value,
         unit=None,
         observer=None,
@@ -184,7 +185,7 @@ class SpectralCoord(SpectralQuantity):
         redshift=None,
         **kwargs,
     ):
-        obj = super().__new__(cls, value, unit=unit, **kwargs)
+        super().__init__(value, unit=unit, **kwargs)
 
         # There are two main modes of operation in this class. Either the
         # observer and target are both defined, in which case the radial
@@ -228,17 +229,15 @@ class SpectralCoord(SpectralQuantity):
             if radial_velocity is None:
                 radial_velocity = getattr(value, "radial_velocity", None)
 
-        obj._radial_velocity = radial_velocity
-        obj._observer = cls._validate_coordinate(observer, label="observer")
-        obj._target = cls._validate_coordinate(target, label="target")
+        self._radial_velocity = radial_velocity
+        self._observer = self._validate_coordinate(observer, label="observer")
+        self._target = self._validate_coordinate(target, label="target")
 
-        return obj
-
-    def __array_finalize__(self, obj):
-        super().__array_finalize__(obj)
-        self._radial_velocity = getattr(obj, "_radial_velocity", None)
-        self._observer = getattr(obj, "_observer", None)
-        self._target = getattr(obj, "_target", None)
+    def _copy_metadata(self, source):
+        super()._copy_metadata(source)
+        self._radial_velocity = getattr(source, "_radial_velocity", None)
+        self._observer = getattr(source, "_observer", None)
+        self._target = getattr(source, "_target", None)
 
     @staticmethod
     def _validate_coordinate(coord, label=""):
@@ -393,7 +392,6 @@ class SpectralCoord(SpectralQuantity):
     def quantity(self):
         """
         Convert the ``SpectralCoord`` to a `~astropy.units.Quantity`.
-        Equivalent to ``self.view(u.Quantity)``.
 
         Returns
         -------
@@ -401,7 +399,7 @@ class SpectralCoord(SpectralQuantity):
             This object viewed as a `~astropy.units.Quantity`.
 
         """
-        return self.view(u.Quantity)
+        return u.Quantity(self, copy=False)
 
     @property
     def observer(self):
@@ -776,7 +774,7 @@ class SpectralCoord(SpectralQuantity):
             repr_items.append(f"    doppler_rest={self.doppler_rest}")
             repr_items.append(f"    doppler_convention={self.doppler_convention}")
 
-        arrstr = np.array2string(self.view(np.ndarray), separator=", ", prefix="  ")
+        arrstr = np.array2string(self.value, separator=", ", prefix="  ")
 
         if len(repr_items) == 1:
             repr_items[0] += f"{arrstr}{self._unitstr:s}"

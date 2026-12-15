@@ -143,7 +143,9 @@ class Angle(SpecificTypeQuantity):
     _equivalent_unit = u.radian
     _include_easy_conversion_members = True
 
-    def __new__(cls, angle, unit=None, dtype=np.inexact, copy=True, **kwargs):
+    def __init__(self, angle, unit=None, dtype=np.inexact, copy=True, **kwargs):
+        cls = type(self)
+
         if not isinstance(angle, u.Quantity):
             unit = cls._convert_unit_to_angle_unit(unit)
 
@@ -188,7 +190,7 @@ class Angle(SpecificTypeQuantity):
             elif np.iterable(angle):
                 angle = [cls(x, unit, copy=None) for x in angle]
 
-        return super().__new__(cls, angle, unit, dtype=dtype, copy=copy, **kwargs)
+        super().__init__(angle, unit, dtype=dtype, copy=copy, **kwargs)
 
     @staticmethod
     @functools.cache
@@ -402,7 +404,7 @@ class Angle(SpecificTypeQuantity):
         # than Quantity objects for speed.
         a360 = u.degree.to(self.unit, 360.0)
         wrap_angle = wrap_angle.to_value(self.unit)
-        self_angle = self.view(np.ndarray)
+        self_angle = self._value
         # Use explicit float to ensure casting to self_angle.dtype (NEP 50).
         wrap_angle = float(wrap_angle)
         wrap_angle_floor = wrap_angle - a360
@@ -535,7 +537,10 @@ def _no_angle_subclass(obj):
     if isinstance(obj, tuple):
         return tuple(_no_angle_subclass(_obj) for _obj in obj)
 
-    return obj.view(Angle) if isinstance(obj, (Latitude, Longitude)) else obj
+    if isinstance(obj, (Latitude, Longitude)):
+        return Angle._new(obj._value, obj._unit)
+
+    return obj
 
 
 class Latitude(Angle):
@@ -585,15 +590,14 @@ class Latitude(Angle):
         If the angle parameter is an instance of :class:`~astropy.coordinates.Longitude`.
     """
 
-    def __new__(cls, angle, unit=None, **kwargs):
+    def __init__(self, angle, unit=None, **kwargs):
         # Forbid creating a Lat from a Long.
         if isinstance(angle, Longitude) or (
             isinstance(angle, str) and angle.endswith(("E", "W"))
         ):
             raise TypeError("A Latitude angle cannot be created from a Longitude angle")
-        self = super().__new__(cls, angle, unit=unit, **kwargs)
+        super().__init__(angle, unit=unit, **kwargs)
         self._validate_angles()
-        return self
 
     def _validate_angles(self, angles=None):
         """Check that angles are between -90 and 90 degrees.
@@ -616,9 +620,8 @@ class Latitude(Angle):
         else:
             limit = u.degree.to(angles.unit, 90.0)
 
-        angles_view = angles.view(np.ndarray)
-        if np.any(np.abs(angles_view) > limit):
-            if np.size(angles) < 5:
+        if np.any(np.abs(angles.value) > limit):
+            if angles.size < 5:
                 raise ValueError(
                     "Latitude angle(s) must be within -90 deg <= angle "
                     f"<= 90 deg, got {angles.to(u.degree)}"
@@ -639,10 +642,9 @@ class Latitude(Angle):
             self._validate_angles(value)
         super().__setitem__(item, value)
 
-    # Any calculation should drop to Angle
-    def __array_ufunc__(self, *args, **kwargs):
-        results = super().__array_ufunc__(*args, **kwargs)
-        return _no_angle_subclass(results)
+    def _arithmetic_result(self, function, result):
+        # Any calculation should drop to Angle
+        return _no_angle_subclass(result)
 
 
 class LongitudeInfo(u.QuantityInfo):
@@ -707,7 +709,7 @@ class Longitude(Angle):
     _default_wrap_angle = Angle(360 * u.deg)
     info = LongitudeInfo()
 
-    def __new__(cls, angle, unit=None, wrap_angle=None, **kwargs):
+    def __init__(self, angle, unit=None, wrap_angle=None, **kwargs):
         # Forbid creating a Long from a Lat.
         if isinstance(angle, Latitude) or (
             isinstance(angle, str) and angle.endswith(("N", "S"))
@@ -715,11 +717,10 @@ class Longitude(Angle):
             raise TypeError(
                 "A Longitude angle cannot be created from a Latitude angle."
             )
-        self = super().__new__(cls, angle, unit=unit, **kwargs)
+        super().__init__(angle, unit=unit, **kwargs)
         if wrap_angle is None:
             wrap_angle = getattr(angle, "wrap_angle", self._default_wrap_angle)
         self.wrap_angle = wrap_angle  # angle-like b/c property setter
-        return self
 
     def __setitem__(self, item, value):
         # Forbid assigning a Lat to a Long.
@@ -737,11 +738,9 @@ class Longitude(Angle):
         self._wrap_angle = Angle(value, copy=False)
         self._wrap_at(self.wrap_angle)
 
-    def __array_finalize__(self, obj):
-        super().__array_finalize__(obj)
-        self._wrap_angle = getattr(obj, "_wrap_angle", self._default_wrap_angle)
+    def _copy_metadata(self, source):
+        self._wrap_angle = getattr(source, "_wrap_angle", self._default_wrap_angle)
 
-    # Any calculation should drop to Angle
-    def __array_ufunc__(self, *args, **kwargs):
-        results = super().__array_ufunc__(*args, **kwargs)
-        return _no_angle_subclass(results)
+    def _arithmetic_result(self, function, result):
+        # Any calculation should drop to Angle
+        return _no_angle_subclass(result)

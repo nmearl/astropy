@@ -230,6 +230,14 @@ class EarthLocation(u.Quantity):
                 )
         return self
 
+    def __init__(self, *args, **kwargs):
+        # __new__ sets everything up.
+        pass
+
+    def __reduce__(self):
+        # Unpickling skips __new__, which needs coordinates.
+        return object.__new__, (type(self),), self.__getstate__()
+
     @classmethod
     def from_geocentric(cls, x, y, z, unit=None):
         """
@@ -278,10 +286,11 @@ class EarthLocation(u.Quantity):
         except u.UnitsError:
             raise u.UnitsError("Geocentric coordinate units should all be consistent.")
 
-        x, y, z = np.broadcast_arrays(x, y, z, subok=True)
+        unit = x.unit
+        x, y, z = np.broadcast_arrays(x.value, y.to_value(unit), z.to_value(unit))
         struct = np.empty_like(x, dtype=cls._location_dtype)
         struct["x"], struct["y"], struct["z"] = x, y, z
-        return super().__new__(cls, struct, unit, copy=False)
+        return cls._new(struct, unit)
 
     @classmethod
     def from_geodetic(cls, lon, lat, height=0.0, ellipsoid=None):
@@ -326,7 +335,8 @@ class EarthLocation(u.Quantity):
         # get geocentric coordinates.
         geodetic = ELLIPSOIDS[ellipsoid](lon, lat, height, copy=False)
         xyz = geodetic.to_cartesian().get_xyz(xyz_axis=-1) << height.unit
-        self = xyz.view(cls._location_dtype, cls).reshape(geodetic.shape)
+        value = xyz.value.view(cls._location_dtype).reshape(geodetic.shape)
+        self = cls._new(value, xyz.unit)
         self._ellipsoid = ellipsoid
         return self
 
@@ -600,7 +610,7 @@ class EarthLocation(u.Quantity):
         ``gc2gd`` is used.  See https://github.com/liberfa/erfa
         """
         ellipsoid = _check_ellipsoid(ellipsoid, default=self.ellipsoid)
-        xyz = self.view(self._array_dtype, u.Quantity)
+        xyz = u.Quantity._new(self._value.view(self._array_dtype), self._unit)
         llh = CartesianRepresentation(xyz, xyz_axis=-1, copy=False).represent_as(
             ELLIPSOIDS[ellipsoid]
         )
@@ -659,7 +669,7 @@ class EarthLocation(u.Quantity):
         # Broadcast for a single position at multiple times, but don't attempt
         # to be more general here.
         if obstime and self.size == 1 and obstime.shape:
-            self = np.broadcast_to(self, obstime.shape, subok=True)
+            self = np.broadcast_to(self, obstime.shape)
 
         # do this here to prevent a series of complicated circular imports
         from .builtin_frames import ITRS
@@ -859,15 +869,21 @@ class EarthLocation(u.Quantity):
 
     def __getitem__(self, item):
         result = super().__getitem__(item)
-        if result.dtype is self.dtype:
-            return result.view(self.__class__)
-        else:
-            return result.view(u.Quantity)
 
-    def __array_finalize__(self, obj):
-        super().__array_finalize__(obj)
-        if hasattr(obj, "_ellipsoid"):
-            self._ellipsoid = obj._ellipsoid
+        if result.dtype is self.dtype:
+            return result
+
+        # Fields (e.g. "x") are plain quantities, with the same info.
+        field = u.Quantity._new(result._value, result._unit)
+
+        if "info" in result.__dict__:
+            field.info = result.info
+
+        return field
+
+    def _copy_metadata(self, source):
+        if hasattr(source, "_ellipsoid"):
+            self._ellipsoid = source._ellipsoid
 
     def __len__(self):
         if self.shape == ():
@@ -879,8 +895,6 @@ class EarthLocation(u.Quantity):
         # Conversion to another unit in both ``to`` and ``to_value`` goes
         # via this routine. To make the regular quantity routines work, we
         # temporarily turn the structured array into a regular one.
-        array_view = self.view(self._array_dtype, np.ndarray)
-        if equivalencies == []:
-            equivalencies = self._equivalencies
+        array_view = self._value.view(self._array_dtype)
         new_array = self.unit.to(unit, array_view, equivalencies=equivalencies)
         return new_array.view(self.dtype).reshape(self.shape)

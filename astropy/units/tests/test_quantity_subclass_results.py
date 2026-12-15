@@ -212,8 +212,6 @@ class TestLatitudeAndLongitude:
             x - x,
             np.minimum(x, x),
             np.add.reduce(x),
-            np.min(x),
-            x.min(),
             np.sum(x),
         ]
         for result in results:
@@ -223,6 +221,8 @@ class TestLatitudeAndLongitude:
         x = cls([1.0, 2.0], u.deg)
         results = [
             x * u.one,
+            np.min(x),
+            x.min(),
             np.mean(x),
             np.concatenate([x, x]),
             np.stack([x, x]),
@@ -392,13 +392,17 @@ class TestEarthLocation:
 
     def test_field(self):
         result = self.el["x"]
+
         assert type(result) is u.Quantity
         assert result.unit == u.m
         assert result.info.name == "el"
 
-    def test_lshift_unsupported(self):
-        with pytest.raises(TypeError):
-            self.el << u.m
+    def test_lshift(self):
+        result = self.el << u.km
+
+        assert type(result) is EarthLocation
+        assert result.unit == u.km
+        assert result.ellipsoid == "GRS80"
 
 
 class TestMixedClasses:
@@ -453,11 +457,10 @@ class TestMixedClasses:
 class TestOutput:
     """With ``out``, the output's class is checked and can decide the result."""
 
-    def test_ufunc_result_is_not_output(self):
+    def test_ufunc_result_is_output(self):
         out = Longitude([0.0, 0.0], u.deg)
         result = np.add(Latitude([1.0, 2.0], u.deg), longitude(), out=out)
-        assert type(result) is Angle
-        assert result is not out
+        assert result is out
 
     def test_output_decides_implementation(self):
         result = np.add(1 * u.dex, 2 * u.dex, out=u.Dex(0.0))

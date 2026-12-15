@@ -1,5 +1,3 @@
-import numpy as np
-
 from astropy.units import Unit, si
 from astropy.units import equivalencies as eq
 from astropy.units.decorators import quantity_input
@@ -50,10 +48,10 @@ class SpectralQuantity(SpecificTypeQuantity):
 
     _include_easy_conversion_members = True
 
-    def __new__(
-        cls, value, unit=None, doppler_rest=None, doppler_convention=None, **kwargs
+    def __init__(
+        self, value, unit=None, doppler_rest=None, doppler_convention=None, **kwargs
     ):
-        obj = super().__new__(cls, value, unit=unit, **kwargs)
+        super().__init__(value, unit=unit, **kwargs)
 
         # If we're initializing from an existing SpectralQuantity, keep any
         # parameters that aren't being overridden
@@ -62,52 +60,20 @@ class SpectralQuantity(SpecificTypeQuantity):
         if doppler_convention is None:
             doppler_convention = getattr(value, "doppler_convention", None)
 
-        obj._doppler_rest = doppler_rest
-        obj._doppler_convention = doppler_convention
+        self._doppler_rest = doppler_rest
+        self._doppler_convention = doppler_convention
 
-        return obj
+    def _copy_metadata(self, source):
+        self._doppler_rest = getattr(source, "_doppler_rest", None)
+        self._doppler_convention = getattr(source, "_doppler_convention", None)
 
-    def __array_finalize__(self, obj):
-        super().__array_finalize__(obj)
-        self._doppler_rest = getattr(obj, "_doppler_rest", None)
-        self._doppler_convention = getattr(obj, "_doppler_convention", None)
+    def _arithmetic_result(self, function, result):
+        # Scaling by numbers keeps the class. Other calculations, such as
+        # sums of two instances, give a Quantity.
+        if function in ("multiply", "divide") and result.unit == self.unit:
+            return result
 
-    def __quantity_subclass__(self, unit):
-        # Always default to just returning a Quantity, unless we explicitly
-        # choose to return a SpectralQuantity - even if the units match, we
-        # want to avoid doing things like adding two SpectralQuantity instances
-        # together and getting a SpectralQuantity back
-        if unit is self.unit:
-            return SpectralQuantity, True
-        else:
-            return Quantity, False
-
-    def __array_ufunc__(self, function, method, *inputs, **kwargs):
-        # We always return Quantity except in a few specific cases
-        result = super().__array_ufunc__(function, method, *inputs, **kwargs)
-        if (
-            (
-                function is np.multiply
-                or (function is np.true_divide and inputs[0] is self)
-            )
-            and result.unit == self.unit
-        ) or (
-            function in (np.minimum, np.maximum, np.fmax, np.fmin)
-            and method in ("reduce", "reduceat")
-        ):
-            result = result.view(self.__class__)
-            result.__array_finalize__(self)
-        else:
-            if result is self:
-                raise TypeError(
-                    "Cannot store the result of this operation in"
-                    f" {self.__class__.__name__}"
-                )
-            if result.dtype.kind == "b":
-                result = result.view(np.ndarray)
-            else:
-                result = result.view(Quantity)
-        return result
+        return Quantity._new(result.value, result.unit)
 
     @property
     def doppler_rest(self):
@@ -189,7 +155,15 @@ class SpectralQuantity(SpecificTypeQuantity):
         self._doppler_convention = value
 
     @quantity_input(doppler_rest=SPECTRAL_UNITS)
-    def to(self, unit, equivalencies=[], doppler_rest=None, doppler_convention=None):
+    def to(
+        self,
+        unit,
+        equivalencies=[],
+        doppler_rest=None,
+        doppler_convention=None,
+        *,
+        copy=True,
+    ):
         """
         Return a new `~astropy.coordinates.SpectralQuantity` object with the specified unit.
 
@@ -217,6 +191,9 @@ class SpectralQuantity(SpecificTypeQuantity):
             The Doppler convention used when converting to/from velocities.
             This will also be set at an attribute on the output
             `~astropy.coordinates.SpectralQuantity`.
+        copy : bool, optional
+            If `True` (default), the value is copied. Otherwise, a copy is
+            only made if necessary.
 
         Returns
         -------
@@ -229,10 +206,7 @@ class SpectralQuantity(SpecificTypeQuantity):
         # If equivalencies is explicitly set to None, we should just use the
         # default Quantity.to with equivalencies also set to None
         if equivalencies is None:
-            result = super().to(unit, equivalencies=None)
-            result = result.view(self.__class__)
-            result.__array_finalize__(self)
-            return result
+            return super().to(unit, equivalencies=None, copy=copy)
 
         # FIXME: need to consider case where doppler equivalency is passed in
         # equivalencies list, or is u.spectral equivalency is already passed
@@ -260,10 +234,7 @@ class SpectralQuantity(SpecificTypeQuantity):
                 raise ValueError("Original doppler_rest not set")
 
             if doppler_rest is None and doppler_convention is None:
-                result = super().to(unit, equivalencies=equivalencies)
-                result = result.view(self.__class__)
-                result.__array_finalize__(self)
-                return result
+                return super().to(unit, equivalencies=equivalencies, copy=copy)
 
             elif (doppler_rest is None) is not (doppler_convention is None):
                 raise ValueError(
@@ -279,7 +250,7 @@ class SpectralQuantity(SpecificTypeQuantity):
 
             vel_equiv2 = DOPPLER_CONVENTIONS[doppler_convention](doppler_rest)
 
-            result = freq.to(unit, equivalencies=equivalencies + vel_equiv2)
+            result = Quantity.to(freq, unit, equivalencies=equivalencies + vel_equiv2)
 
         else:
             additional_equivalencies = eq.spectral()
@@ -301,16 +272,10 @@ class SpectralQuantity(SpecificTypeQuantity):
                 )
 
             result = super().to(
-                unit, equivalencies=equivalencies + additional_equivalencies
+                unit, equivalencies=equivalencies + additional_equivalencies, copy=copy
             )
 
-        # Since we have to explicitly specify when we want to keep this as a
-        # SpectralQuantity, we need to convert it back from a Quantity to
-        # a SpectralQuantity here. Note that we don't use __array_finalize__
-        # here since we might need to set the output doppler convention and
-        # rest based on the parameters passed to 'to'
-        result = result.view(self.__class__)
-        result.__array_finalize__(self)
+        # The output doppler convention and rest can be given as arguments.
         result._doppler_convention = doppler_convention
         result._doppler_rest = doppler_rest
 
@@ -318,6 +283,6 @@ class SpectralQuantity(SpecificTypeQuantity):
 
     def to_value(self, unit=None, *args, **kwargs):
         if unit is None:
-            return self.view(np.ndarray)
+            return self._value
 
         return self.to(unit, *args, **kwargs).value
