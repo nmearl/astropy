@@ -56,11 +56,7 @@ class Distance(u.SpecificTypeQuantity):
         See `~astropy.units.Quantity`.
     copy : bool, optional
         See `~astropy.units.Quantity`.
-    order : {'C', 'F', 'A'}, optional
-        See `~astropy.units.Quantity`.
     subok : bool, optional
-        See `~astropy.units.Quantity`.
-    ndmin : int, optional
         See `~astropy.units.Quantity`.
     allow_negative : bool, optional
         Whether to allow negative distances (which are possible in some
@@ -100,8 +96,8 @@ class Distance(u.SpecificTypeQuantity):
     _equivalent_unit = u.m
     _include_easy_conversion_members = True
 
-    def __new__(  # ruff: ignore[PLR0917]
-        cls,
+    def __init__(  # ruff: ignore[PLR0917]
+        self,
         value=None,
         unit=None,
         z=None,
@@ -110,9 +106,7 @@ class Distance(u.SpecificTypeQuantity):
         parallax=None,
         dtype=np.inexact,
         copy=True,
-        order=None,
         subok=False,
-        ndmin=0,
         allow_negative=False,
     ):
         n_not_none = sum(x is not None for x in [value, z, distmod, parallax])
@@ -147,11 +141,11 @@ class Distance(u.SpecificTypeQuantity):
             )
 
         elif distmod is not None:
-            value = cls._distmod_to_pc(distmod)
+            value = self._distmod_to_pc(distmod)
             if unit is None:
                 # if the output unit is not specified, convert `value`
                 # based on the mean of the log of the distance.
-                # Leaving `unit=None` is fine for the `super().__new__()` call below.
+                # Leaving `unit=None` is fine for the `super().__init__()` call below.
                 meanlogval = np.log10(value.value).mean()
                 if meanlogval > 6:
                     value <<= u.Mpc
@@ -161,7 +155,7 @@ class Distance(u.SpecificTypeQuantity):
                     value <<= u.AU
 
         elif parallax is not None:
-            parallax = u.Quantity(parallax, copy=None, subok=True)
+            parallax = u.Quantity(parallax, copy=None)
             value = parallax.to(unit or u.pc, equivalencies=u.parallax())
 
             if np.any(parallax < 0):
@@ -183,24 +177,13 @@ class Distance(u.SpecificTypeQuantity):
             allow_negative = True  # No need to check twice.
 
         # now we have arguments like for a Quantity, so let it do the work
-        distance = super().__new__(
-            cls,
-            value,
-            unit,
-            dtype=dtype,
-            copy=copy,
-            order=order,
-            subok=subok,
-            ndmin=ndmin,
-        )
+        super().__init__(value, unit, dtype=dtype, copy=copy, subok=subok)
 
-        if not allow_negative and np.any(distance.value < 0):
+        if not allow_negative and np.any(self.value < 0):
             raise ValueError(
                 "distance must be >= 0. Use the argument "
                 "`allow_negative=True` to allow negative values."
             )
-
-        return distance
 
     @property
     def z(self):
