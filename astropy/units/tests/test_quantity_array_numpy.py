@@ -737,8 +737,8 @@ class TestFunctions:
         ):
             assert type(result) is Quantity
             assert result.unit is u.m
-            # As for the current Quantity class, results of functions without
-            # calculation keep info, also when they are copies.
+            # Results of functions without calculation keep info, also when
+            # they are copies.
             assert result.info.name == "x"
 
     def test_trim_zeros(self):
@@ -1012,7 +1012,7 @@ class TestFunctions:
         assert result.unit is u.rad
         assert_allclose(result.value, [np.pi / 4, np.pi])
 
-        # The current Quantity class gives rad here.
+        # Earlier versions gave rad here.
         result = np.angle(a, deg=True)
 
         assert result.unit is u.deg
@@ -1233,7 +1233,7 @@ class TestFunctions:
         assert s.unit is u.m
         assert_allclose(s.value, [np.sqrt(2.0)])
 
-        # As for the current Quantity class, rcond is in the unit of the matrix.
+        # rcond is in the unit of the matrix.
         a = Quantity([[1.0, 0.0], [0.0, 4.0]], u.m)
         rcond = Quantity(50.0, u.cm)
 
@@ -1579,7 +1579,7 @@ class TestFunctions:
         assert isinstance(description, str)
 
     def test_linspace(self):
-        # As for the current Quantity class, the result is in the unit of stop.
+        # The result is in the unit of stop.
         result = np.linspace(Quantity(1.0, u.m), Quantity(300.0, u.cm), 3)
 
         assert type(result) is Quantity
@@ -1791,7 +1791,7 @@ class TestFunctions:
         with pytest.raises(u.UnitConversionError):
             np.full_like(a, 5.0)
 
-        # The current Quantity class ignores subok given by position.
+        # Earlier versions ignored subok given by position.
         result = np.full_like(a, Quantity(3.0, u.cm), None, "K", False)
 
         assert type(result) is np.ndarray
@@ -1819,7 +1819,7 @@ class TestFunctions:
         assert_allclose(result.value, [[100.0, 200.0], [300.0, 400.0]])
 
     def test_apply_along_axis_plain_results(self):
-        # The current Quantity class gives these the unit of the array.
+        # Earlier versions gave these the unit of the array.
         a = Quantity([[1.0, 3.0], [2.0, 0.0]], u.m)
 
         result = np.apply_along_axis(np.argmax, 0, a)
@@ -2883,7 +2883,7 @@ class TestFunctions:
         with pytest.raises(u.UnitConversionError):
             np.nan_to_num(a, nan=Quantity(1.0, u.s))
 
-        # As for the current Quantity class, the input is never changed.
+        # The input is never changed.
         result = np.nan_to_num(a, copy=False)
 
         assert result is not a
@@ -3314,7 +3314,7 @@ class TestNonNumericValues:
             Quantity(np.array(["a"]), u.m)
 
     def test_python_numbers_in_object_arrays(self):
-        # As for the current Quantity class, these become floats.
+        # These become floats.
         result = Quantity(np.array([1, 2], dtype=object), u.m)
 
         assert result.dtype == np.float64
