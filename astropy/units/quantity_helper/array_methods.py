@@ -17,8 +17,8 @@ class ArrayMethodsMixin:
     The Array API standard defines these operations as functions. Each method
     calls the function of the array library of the value, or of the namespace
     of the quantity where the unit is involved, with the arguments that the
-    standard defines. The mixin also gives ``len()``, iteration, and
-    ``divmod()``.
+    standard defines. The mixin also gives ``len()``, iteration, ``divmod()``,
+    and ``copy.copy()``.
     """
 
     __slots__ = ()
@@ -94,6 +94,10 @@ class ArrayMethodsMixin:
         value = array_namespace(self._value).asarray(self._value, copy=True)
 
         return self._new_like(value, propagate_info=True)
+
+    def __copy__(self):
+        # As for numpy arrays, copy.copy copies the values.
+        return self.copy()
 
     def astype(self, dtype, *, copy=True):
         """A copy of the quantity with values of type ``dtype``, with the same unit."""

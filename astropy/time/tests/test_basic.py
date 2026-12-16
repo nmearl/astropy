@@ -214,12 +214,12 @@ class TestBasic:
         t6 = t4[4:6]
         assert np.all(t6.location == t4.location[4:6])
         # check it is a view
-        # (via ndarray, since quantity setter problematic for structured array)
+        # (via the values, since quantity setter problematic for structured array)
         allzeros = np.array((0.0, 0.0, 0.0), dtype=t4.location.dtype)
-        assert t6.location.view(np.ndarray)[-1] != allzeros
-        assert t4.location.view(np.ndarray)[5] != allzeros
-        t6.location.view(np.ndarray)[-1] = allzeros
-        assert t4.location.view(np.ndarray)[5] == allzeros
+        assert t6.location.value[-1] != allzeros
+        assert t4.location.value[5] != allzeros
+        t6.location.value[-1] = allzeros
+        assert t4.location.value[5] == allzeros
         # Test subscription also works for two-dimensional arrays.
         frac = np.arange(0.0, 0.999, 0.2)
         t7 = Time(

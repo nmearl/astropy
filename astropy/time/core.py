@@ -528,7 +528,7 @@ class TimeBase(MaskableShapedLikeNDArray):
         if val2 is not None:
             val2 = _make_array(val2, copy)
             try:
-                np.broadcast(val, val2)
+                np.broadcast_shapes(np.shape(val), np.shape(val2))
             except ValueError:
                 raise ValueError(
                     "Input val and val2 have inconsistent shape; "
@@ -741,7 +741,7 @@ class TimeBase(MaskableShapedLikeNDArray):
         try:
             loc = getattr(self, "location", None)
             if loc is not None:
-                loc = loc.x.to_value(u.m), loc.y.to_value(u.m), loc.z.to_value(u.m)
+                loc = tuple(float(c.to_value(u.m)) for c in (loc.x, loc.y, loc.z))
 
             return hash((self.jd1, self.jd2, self.scale, loc))
 
@@ -922,6 +922,11 @@ class TimeBase(MaskableShapedLikeNDArray):
             val = getattr(obj, attr, None)
             if val is None or val.size <= 1:
                 continue
+
+            if isinstance(val, u.Quantity):
+                # The array of the quantity is reshaped in place.
+                val = val.value
+
             try:
                 if NUMPY_LT_2_5:
                     val.shape = shape
@@ -3145,7 +3150,7 @@ class TimeDelta(TimeBase):
         """Division by `TimeDelta` objects of numbers/arrays."""
         # Here, we do not have to worry about returning NotImplemented,
         # since other has already had a chance to look at us.
-        return other / self.to(u.day)
+        return np.true_divide(other, self.to(u.day))
 
     def to(self, unit, equivalencies=[]):
         """
@@ -3358,7 +3363,11 @@ def _make_array(val, copy=None):
     else:
         dtype = None
 
-    val = np.array(val, copy=copy, subok=True, dtype=dtype)
+    if isinstance(val, u.Quantity):
+        # The time formats convert quantities to their own units.
+        val = val.copy() if copy else val
+    else:
+        val = np.array(val, copy=copy, subok=True, dtype=dtype)
 
     # Allow only float64, string or object arrays as input
     # (object is for datetime, maybe add more specific test later?)
@@ -3368,7 +3377,7 @@ def _make_array(val, copy=None):
     elif val.dtype.kind in "OSUMaV":
         pass
     else:
-        val = np.asanyarray(val, dtype=np.float64)
+        val = val.astype(np.float64, copy=False)
 
     return val
 

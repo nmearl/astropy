@@ -1,6 +1,7 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 """Tests of the Array API quantity and its namespace, for all back-ends."""
 
+import copy
 import pickle
 import types
 from typing import Annotated
@@ -1141,11 +1142,10 @@ class TestMethods:
         a = q(xp, [1.0, 2.0], u.m)
         a.info.name = "x"
 
-        result = a.copy()
-
-        assert_quantity(result, [1.0, 2.0], u.m, xp)
-        assert result.info.name == "x"
-        assert result.value is not a.value
+        for result in [a.copy(), copy.copy(a)]:
+            assert_quantity(result, [1.0, 2.0], u.m, xp)
+            assert result.info.name == "x"
+            assert result.value is not a.value
 
     def test_sum(self, xp):
         a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
