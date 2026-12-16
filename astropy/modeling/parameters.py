@@ -35,7 +35,10 @@ class ParameterDefinitionError(ParameterError):
 
 def _tofloat(value):
     """Convert a parameter to float or float array."""
-    if np.iterable(value):
+    if isinstance(value, Quantity):
+        # Quantities are fine as is
+        pass
+    elif np.iterable(value):
         try:
             value = np.asanyarray(value, dtype=float)
         except (TypeError, ValueError):
@@ -44,9 +47,6 @@ def _tofloat(value):
             raise InputParameterError(
                 f"Parameter of {type(value)} could not be converted to float"
             )
-    elif isinstance(value, Quantity):
-        # Quantities are fine as is
-        pass
     elif isinstance(value, np.ndarray):
         # A scalar/dimensionless array
         value = float(value.item())
@@ -731,12 +731,7 @@ class Parameter:
 
     def __array__(self, dtype=None, copy=None):
         # Make np.asarray(self) work a little more straightforwardly
-        arr = np.asarray(self.value, dtype=dtype)
-
-        if self.unit is not None:
-            arr = Quantity(arr, self.unit, copy=copy, subok=True)
-
-        return arr
+        return np.asarray(self.value, dtype=dtype)
 
     def __bool__(self):
         return bool(np.all(self.value))

@@ -14,6 +14,8 @@ import numpy as np
 
 from astropy.units import Quantity, UnitBase
 
+from .utils import quantity_asanyarray
+
 __all__ = ["CompoundBoundingBox", "ModelBoundingBox"]
 
 
@@ -82,7 +84,7 @@ class _Interval(_BaseInterval):
     @classmethod
     def _validate_bounds(cls, lower, upper):
         """Validate the bounds are reasonable and construct an interval from them."""
-        if (np.asanyarray(lower) > np.asanyarray(upper)).all():
+        if np.all(quantity_asanyarray(lower) > quantity_asanyarray(upper)):
             warnings.warn(
                 f"Invalid interval: upper bound {upper} "
                 f"is strictly less than lower bound {lower}.",

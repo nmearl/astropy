@@ -900,7 +900,7 @@ class Model(metaclass=_ModelMeta):
             eshape = self._param_metrics[attr]["shape"]
             if eshape == ():
                 eshape = (1,)
-            vshape = np.array(value).shape
+            vshape = np.shape(value)
             if vshape == ():
                 vshape = (1,)
             esize = self._param_metrics[attr]["size"]
@@ -2109,7 +2109,7 @@ class Model(metaclass=_ModelMeta):
             model_set_axis = self.model_set_axis
 
         params = [getattr(self, name) for name in self.param_names]
-        inputs = [np.asanyarray(_input, dtype=float) for _input in inputs]
+        inputs = [quantity_asanyarray(_input, dtype=float) for _input in inputs]
 
         self._validate_input_shapes(inputs, self.inputs, model_set_axis)
 
@@ -2843,7 +2843,7 @@ class Model(metaclass=_ModelMeta):
                 else:
                     unit = param.unit
                 if unit is not None:
-                    value = Quantity(value, unit, subok=True)
+                    value = value * unit
 
             values.append(value)
 
@@ -2857,7 +2857,10 @@ class Model(metaclass=_ModelMeta):
             # arrays.  There's not much reason to do this over returning a list
             # except for consistency
             psets = np.empty(len(values), dtype=object)
-            psets[:] = values
+
+            for i, value in enumerate(values):
+                psets[i] = value
+
             return psets
 
         return np.array(values)
