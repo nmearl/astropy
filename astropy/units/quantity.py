@@ -219,14 +219,13 @@ class QuantityInfo(QuantityInfoBase):
         Return a list of arrays which can be lexically sorted to represent
         the order of the parent column.
 
-        For Quantity this is just the quantity itself.
-
+        For Quantity this is its value, which sorts in the same order.
 
         Returns
         -------
         arrays : list of ndarray
         """
-        return [self._parent]
+        return [self._parent.value]
 
 
 # For parsing a string with a number or list of numbers and a unit.  The first
