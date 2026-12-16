@@ -1003,12 +1003,13 @@ class TestInplaceUfuncs:
         s /= 2.0
         assert check is s
         assert np.all(check.value == value / 2.0)
+        # A new unit gives a new quantity.
         s /= u.s
-        assert check is s
-        assert check.unit == u.cycle / u.s
+        assert check is not s
+        assert check.unit == u.cycle
+        assert s.unit == u.cycle / u.s
         s *= 2.0 * u.s
-        assert check is s
-        assert np.all(check == value * u.cycle)
+        assert np.all(s == value * u.cycle)
 
     @pytest.mark.parametrize("value", [1.0, np.arange(10.0)])
     def test_two_argument_ufunc_inplace_2(self, value):

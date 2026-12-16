@@ -258,12 +258,11 @@ class TestQuantityCreation:
         assert np.all(q4.value == a2)
         with pytest.raises(u.UnitsError):
             q2 << u.s
-        # But one can do an in-place unit change.
+        # A unit change in an augmented assignment gives a new quantity.
         a2_copy = a2.copy()
         q2 <<= u.mm / u.s
         assert q2.unit == u.mm / u.s
-        # Of course, this changes a2 as well.
-        assert np.all(q2.value == a2)
+        assert np.all(a2 == a2_copy)
         # Sanity check on the values.
         assert np.all(q2.value == a2_copy * 1000.0)
         a2[8] = -1.0

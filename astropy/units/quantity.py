@@ -413,6 +413,35 @@ def _binary_op(op_name, name, reflected=False):
     return op
 
 
+def _augmented_op(op_name, binary_op_name):
+    """The augmented operator ``op_name``, for the operator ``binary_op_name``.
+
+    Results with the class and unit of the quantity are written into it, for
+    array libraries whose arrays can be changed. Other results (e.g. of
+    ``q *= u.s``) replace the quantity.
+    """
+
+    def op(self, other):
+        result = getattr(self, binary_op_name)(other)
+
+        if (
+            result is NotImplemented
+            or type(result) is not type(self)
+            or result._unit != self._unit
+            or not array_api_compat.is_writeable_array(self._value)
+        ):
+            return result
+
+        self[...] = result
+
+        return self
+
+    op.__name__ = op_name
+    op.__qualname__ = f"Quantity.{op_name}"
+
+    return op
+
+
 class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin):
     """An array with a unit, for any array that follows the Array API standard.
 
@@ -886,6 +915,14 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             return NotImplemented
 
         return _operator_namespace(self, other).divide(other, self)
+
+    __iadd__ = _augmented_op("__iadd__", "__add__")
+    __isub__ = _augmented_op("__isub__", "__sub__")
+    __imul__ = _augmented_op("__imul__", "__mul__")
+    __itruediv__ = _augmented_op("__itruediv__", "__truediv__")
+    __ifloordiv__ = _augmented_op("__ifloordiv__", "__floordiv__")
+    __imod__ = _augmented_op("__imod__", "__mod__")
+    __ipow__ = _augmented_op("__ipow__", "__pow__")
 
     def __eq__(self, other):
         if _directly_comparable(self, other):

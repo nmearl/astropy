@@ -94,11 +94,11 @@ class TestQuantityInfo:
         q2 = u.s / self.q
         assert_no_info(q)
 
-    def test_inplace_unit_change(self):
-        # Not sure if it is logical to keep info here!
+    def test_augmented_unit_change(self):
+        # A new unit gives a new quantity, as for other computations.
         q = self.q.copy()
         q *= u.s
-        assert_info_equal(q, self.q, ignore={"unit"})
+        assert_no_info(q)
 
     def test_inplace_info_name_change(self):
         # see https://github.com/astropy/astropy/issues/17449

@@ -102,13 +102,37 @@ class TestSameQuantity:
             assert_metadata_kept(result, x)
             assert "info" not in result.__dict__
 
-    def test_augmented_assignments_keep_info(self, original, other_unit):
+    def test_lshift_assignment_keeps_info(self, original, other_unit):
         x = copy.deepcopy(original)
         x.info.name = "x"
-        x *= 2
-        assert x.info.name == "x"
         x <<= other_unit
+        assert type(x) is type(original)
+        assert_metadata_kept(x, original)
         assert x.info.name == "x"
+
+
+# Arithmetic keeps the class of these.
+IN_PLACE = [
+    "Quantity",
+    "Angle",
+    "Distance",
+    "SpectralQuantity",
+    "SpectralCoord",
+    "Magnitude",
+]
+
+
+@pytest.mark.parametrize(
+    "original, other_unit", [param for param in SUBCLASSES if param.id in IN_PLACE]
+)
+def test_augmented_assignment_in_place(original, other_unit):
+    x = copy.deepcopy(original)
+    x.info.name = "x"
+    alias = x
+    x *= 2
+    assert x is alias
+    assert np.all(x.value == 2 * original.value)
+    assert x.info.name == "x"
 
 
 class TestQuantity:
@@ -147,10 +171,13 @@ class TestQuantity:
         assert type(self.q < self.q) is np.ndarray
 
     def test_augmented_assignment_changing_unit(self):
+        # A new unit gives a new quantity, as for other computations.
         q = self.q.copy()
+        alias = q
         q *= u.s
         assert q.unit == u.m * u.s
-        assert q.info.name == "q"
+        assert alias.unit == u.m
+        assert "info" not in q.__dict__
 
     def test_subclass_without_overrides(self):
         class MyQuantity(u.Quantity):
@@ -193,8 +220,9 @@ class TestAngleAndDistance:
 
     def test_augmented_assignment_with_other_physical_type(self, x):
         y = x.copy()
-        with pytest.raises(u.UnitTypeError):
-            y *= u.s
+        y *= u.s
+        assert type(y) is u.Quantity
+        assert y.unit == x.unit * u.s
 
 
 @pytest.mark.parametrize("cls", [Latitude, Longitude])
@@ -239,8 +267,8 @@ class TestLatitudeAndLongitude:
         x += cls([1.0, 2.0], u.deg)
         assert type(x) is Angle
         x = cls([1.0, 2.0], u.deg)
-        with pytest.raises(u.UnitTypeError):
-            x *= u.s
+        x *= u.s
+        assert type(x) is u.Quantity
 
 
 def test_longitude_keeps_wrap_angle():
@@ -286,11 +314,11 @@ class TestSpectral:
 
     def test_augmented_assignment(self, x):
         y = x.copy()
-        with pytest.raises(u.UnitTypeError):
-            y *= u.s
+        y *= u.s
+        assert type(y) is u.Quantity
         y = x.copy()
-        with pytest.raises(TypeError):
-            y += x
+        y += x
+        assert type(y) is u.Quantity
 
 
 class TestMagnitude:
