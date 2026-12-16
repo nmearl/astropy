@@ -4,6 +4,7 @@
 Functions, including ufuncs, are tested in test_functions.py
 """
 
+import copy
 import operator
 import sys
 
@@ -373,6 +374,32 @@ class TestMaskedQuantityInitialization(TestMaskedArrayInitialization, QuantitySe
         assert isinstance(mq, self.MQ)
         assert_array_equal(mq.unmasked, u.Quantity([self.a, self.a << u.km]))
         assert_array_equal(mq.mask, np.array([self.mask_a, self.mask_a]))
+
+    def test_quantity_of_masked_values(self):
+        ma = Masked([1.0, 2.0], mask=[True, False])
+
+        for mq in [Quantity(ma, u.m), ma * u.m, ma << u.m]:
+            assert isinstance(mq, self.MQ)
+            assert mq.unit == u.m
+            assert_array_equal(mq.mask, [True, False])
+
+    def test_masked_values_give_masked_results(self):
+        mq = Quantity([1.0, 2.0], u.m) + Masked([1.0, 2.0], mask=[True, False]) * u.cm
+
+        assert isinstance(mq, self.MQ)
+        assert_array_equal(mq.mask, [True, False])
+        assert type(mq.unmasked) is Quantity
+        assert type(mq.unmasked * 2) is Quantity
+
+    def test_copy(self):
+        mq = Masked([1.0, 2.0], mask=[True, False]) * u.m
+
+        for mq2 in [mq.copy(), copy.copy(mq)]:
+            mq2[1] = np.ma.masked
+
+            assert isinstance(mq2, self.MQ)
+            assert_array_equal(mq2.mask, [True, True])
+            assert_array_equal(mq.mask, [True, False])
 
 
 class TestMaskSetting(ArraySetup):

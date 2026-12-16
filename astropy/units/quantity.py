@@ -20,6 +20,7 @@ import numpy as np
 from astropy import config as _config
 from astropy.utils.compat.array_api import array_namespace, default_floating_dtype
 from astropy.utils.data_info import ParentDtypeInfo
+from astropy.utils.masked import Masked
 
 from .core import (
     CompositeUnit,
@@ -501,6 +502,13 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
     # Quantities are mutable, and == gives an array.
     __hash__ = None
 
+    def __new__(cls, *args, **kwargs):
+        # Quantities with masked values are instances of the masked class.
+        if args and isinstance(args[0], Masked) and not issubclass(cls, Masked):
+            return Masked(cls)(*args, **kwargs)
+
+        return super().__new__(cls)
+
     def __init__(
         self,
         value,
@@ -741,6 +749,10 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
                 if subok:
                     cls = type(self)
+
+        # Masked values go with masked classes.
+        if isinstance(value, Masked) != issubclass(cls, Masked):
+            cls = Masked(cls) if isinstance(value, Masked) else cls._data_cls
 
         result = cls._new(value, unit)
         result._copy_metadata(self)

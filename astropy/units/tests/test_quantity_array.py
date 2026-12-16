@@ -27,6 +27,7 @@ from astropy.units.quantity_helper.numpy_compat import NumpyCompatMixin
 from astropy.units.quantity_helper.rules import PASSTHROUGH
 from astropy.utils.compat.array_api import array_namespace
 from astropy.utils.compat.optional_deps import HAS_ARRAY_API_STRICT
+from astropy.utils.masked import Masked
 
 
 @pytest.fixture
@@ -2100,3 +2101,13 @@ class TestDevices:
         assert a.dtype == array_api_strict.float32
         assert a.to(u.km).dtype == array_api_strict.float32
         assert a.to(u.km).device == device
+
+
+@pytest.mark.skipif(not HAS_ARRAY_API_STRICT, reason="tests array_api_strict")
+def test_masked_quantities_need_numpy_values():
+    import array_api_strict
+
+    a = Quantity(array_api_strict.asarray([1.0, 2.0]), u.m)
+
+    with pytest.raises(TypeError, match="numpy arrays"):
+        Masked(a, mask=[True, False])
