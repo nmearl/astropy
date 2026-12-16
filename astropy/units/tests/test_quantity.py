@@ -1776,7 +1776,7 @@ def test_quantity_to_view():
 
 
 def test_quantity_tuple_power():
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         (5.0 * u.m) ** (1, 2)
 
 

@@ -98,7 +98,7 @@ def test_b_wien():
 
     t = 5778 * u.K
     w = (b_wien / t).to(u.nm)
-    assert round(w.value) == 502
+    assert round(float(w.value)) == 502
 
 
 def test_unit():
