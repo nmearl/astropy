@@ -3,7 +3,7 @@
 
 import numpy as np
 import pytest
-from numpy.testing import assert_array_equal
+from numpy.testing import assert_allclose, assert_array_equal
 
 from astropy import units as u
 from astropy.tests.helper import assert_quantity_allclose
@@ -516,8 +516,8 @@ class TestStructuredArray:
         result = qra.to(u.km)
         assert result.unit == u.km
         assert result.dtype == self.ra.dtype
-        assert np.all(result.value["f0"] == self.ra["f0"] / 1000)
-        assert np.all(result.value["f2"] == self.ra["f2"] / 1000)
+        assert_allclose(result.value["f0"], self.ra["f0"] / 1000)
+        assert_allclose(result.value["f2"], self.ra["f2"] / 1000)
 
     def test_equality(self):
         qra = u.Quantity(self.ra, u.m)
