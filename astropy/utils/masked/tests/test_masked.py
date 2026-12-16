@@ -13,7 +13,7 @@ import pytest
 from numpy.testing import assert_array_equal
 
 from astropy import units as u
-from astropy.coordinates import Longitude
+from astropy.coordinates import Angle, Longitude
 from astropy.units import Quantity
 from astropy.utils.compat import NUMPY_LT_2_1, NUMPY_LT_2_2, NUMPY_LT_2_3
 from astropy.utils.compat.optional_deps import HAS_PLT
@@ -390,6 +390,14 @@ class TestMaskedQuantityInitialization(TestMaskedArrayInitialization, QuantitySe
         assert_array_equal(mq.mask, [True, False])
         assert type(mq.unmasked) is Quantity
         assert type(mq.unmasked * 2) is Quantity
+
+    def test_masked_longitude_arithmetic(self):
+        ml = Masked(Longitude([1.0, 2.0], u.deg), mask=[True, False])
+
+        result = ml + Longitude([3.0, 4.0], u.deg)
+
+        assert type(result) is Masked(Angle)
+        assert_array_equal(result.mask, [True, False])
 
     def test_copy(self):
         mq = Masked([1.0, 2.0], mask=[True, False]) * u.m
@@ -1257,7 +1265,7 @@ class TestMaskedArrayMethods(MaskedArraySetup):
     @pytest.mark.parametrize("kth", [1, 3])
     def test_argpartition(self, kth):
         ma = self.ma.ravel()
-        ma_argpartition = ma.argpartition(kth)
+        ma_argpartition = np.argpartition(ma, kth)
         partitioned = ma[ma_argpartition]
         assert (partitioned[:kth] < partitioned[kth]).all()
         assert (partitioned[kth:] >= partitioned[kth]).all()
@@ -1268,8 +1276,7 @@ class TestMaskedArrayMethods(MaskedArraySetup):
 
     @pytest.mark.parametrize("kth", [1, 3])
     def test_partition(self, kth):
-        partitioned = self.ma.flatten()
-        partitioned.partition(kth)
+        partitioned = np.partition(self.ma.flatten(), kth)
         assert (partitioned[:kth] < partitioned[kth]).all()
         assert (partitioned[kth:] >= partitioned[kth]).all()
         if partitioned[kth].mask:

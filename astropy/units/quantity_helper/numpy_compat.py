@@ -1221,6 +1221,17 @@ class NumpyCompatMixin:
 
         return super().argmin(axis=axis, keepdims=keepdims)
 
+    def argsort(self, axis=-1, kind=None, order=None, *, descending=False, stable=True):
+        """The indices that would sort the quantity along ``axis``, as a plain array.
+
+        ``kind`` and ``order`` are as for `numpy.argsort`, and need a quantity
+        with a numpy array as value.
+        """
+        if numpy_only := _given(kind=kind, order=order):
+            return np.argsort(self, axis=axis, **numpy_only)
+
+        return super().argsort(axis=axis, descending=descending, stable=stable)
+
     def clip(self, min=None, max=None, out=None):
         """The quantity clipped to ``min`` and ``max``.
 
