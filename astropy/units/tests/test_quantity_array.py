@@ -524,6 +524,36 @@ class TestSetitem:
         assert a.unit == u.km * u.s
         assert b.unit is u.km
 
+    def test_augmented_assignment_in_place(self, xp):
+        if xp.__name__ == "jax.numpy":
+            pytest.skip("JAX arrays are immutable.")
+
+        a = q(xp, [1.0, 2.0], u.m)
+        a.info.name = "x"
+        b = a
+        a += q(xp, [100.0, 200.0], u.cm)
+        a *= 2
+
+        assert a is b
+        assert_quantity(a, [4.0, 8.0], u.m, xp)
+        assert a.info.name == "x"
+
+        c = Quantity(xp.asarray([1, 2]), u.m, dtype=None)
+
+        # The values cannot be stored as integers.
+        with pytest.raises(TypeError):
+            c += q(xp, 5.0, u.mm)
+
+    def test_augmented_assignment_of_immutable_arrays(self):
+        jnp = pytest.importorskip("jax.numpy")
+        a = Quantity(jnp.asarray([1.0, 2.0]), u.m)
+        b = a
+        a += Quantity(jnp.asarray([100.0, 200.0]), u.cm)
+
+        assert a is not b
+        assert_quantity(a, [2.0, 4.0], u.m, jnp)
+        assert_quantity(b, [1.0, 2.0], u.m, jnp)
+
     def test_not_hashable(self):
         with pytest.raises(TypeError):
             hash(Quantity(1.0, u.m))
