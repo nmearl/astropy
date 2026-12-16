@@ -590,11 +590,16 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
     def _new(cls, value, unit):
         """Create a quantity from an array and a unit, without any checks.
 
+        A masked array gives an instance of the masked version of the class.
         Results of operations should be created with ``_new_like``.
         """
         if isinstance(value, np.generic):
             # Scalars are 0-d arrays.
             value = np.asarray(value)
+
+        # Masked values go with masked classes.
+        if isinstance(value, Masked) != issubclass(cls, Masked):
+            cls = Masked(cls) if isinstance(value, Masked) else cls._data_cls
 
         self = object.__new__(cls)
         self._value = value
@@ -749,10 +754,6 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
                 if subok:
                     cls = type(self)
-
-        # Masked values go with masked classes.
-        if isinstance(value, Masked) != issubclass(cls, Masked):
-            cls = Masked(cls) if isinstance(value, Masked) else cls._data_cls
 
         result = cls._new(value, unit)
         result._copy_metadata(self)
