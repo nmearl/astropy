@@ -405,6 +405,13 @@ def _directly_comparable(quantity, other):
     )
 
 
+def _is_structured(quantity):
+    """Whether ``quantity`` has a structured unit or a structured numpy array."""
+    return isinstance(quantity._unit, StructuredUnit) or (
+        isinstance(quantity._value, np.ndarray) and quantity._value.dtype.names
+    )
+
+
 def _is_integral(value):
     """Whether ``value`` has an integer data type."""
     # Faster than isdtype for numpy arrays.
@@ -970,7 +977,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         if not _is_operand(other):
             return NotImplemented
 
-        if isinstance(self._unit, StructuredUnit):
+        if _is_structured(self):
             return self._structured_comparison(other, operator.eq)
 
         try:
@@ -985,7 +992,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         if not _is_operand(other):
             return NotImplemented
 
-        if isinstance(self._unit, StructuredUnit):
+        if _is_structured(self):
             return self._structured_comparison(other, operator.ne)
 
         try:
@@ -1004,8 +1011,9 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         except (UnitsError, ValueError):
             return op is operator.ne
 
-        # numpy compares records only if their field names agree.
-        return op(self._value, np.asarray(other).astype(self.dtype, copy=False))
+        # numpy compares records only if their field names agree. Masked
+        # arrays are kept, to compare their masks as well.
+        return op(self._value, np.asanyarray(other).astype(self.dtype, copy=False))
 
     def __bool__(self):
         raise ValueError(
