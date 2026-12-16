@@ -570,7 +570,7 @@ class SphericalRepresentation(BaseRepresentation):
         """
         # We need to convert Distance to Quantity to allow negative values.
         if isinstance(self.distance, Distance):
-            d = self.distance.view(u.Quantity)
+            d = u.Quantity(self.distance, copy=False)
         else:
             d = self.distance
 
@@ -719,7 +719,7 @@ class PhysicsSphericalRepresentation(BaseRepresentation):
             )
 
         if self._r.unit.physical_type == "length":
-            self._r = self._r.view(Distance)
+            self._r = Distance(self._r, copy=False, allow_negative=True)
 
     @property
     def phi(self):
@@ -826,7 +826,7 @@ class PhysicsSphericalRepresentation(BaseRepresentation):
         """
         # We need to convert Distance to Quantity to allow negative values.
         if isinstance(self.r, Distance):
-            d = self.r.view(u.Quantity)
+            d = u.Quantity(self.r, copy=False)
         else:
             d = self.r
 

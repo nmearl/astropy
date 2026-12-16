@@ -1088,8 +1088,8 @@ class SkyCoord(MaskableShapedLikeNDArray):
         aframe = self.skyoffset_frame()
         acoord = tocoord.transform_to(aframe)
 
-        dlon = acoord.spherical.lon.view(Angle)
-        dlat = acoord.spherical.lat.view(Angle)
+        dlon = Angle(acoord.spherical.lon)
+        dlat = Angle(acoord.spherical.lat)
         return dlon, dlat
 
     def spherical_offsets_by(self, d_lon, d_lat):
