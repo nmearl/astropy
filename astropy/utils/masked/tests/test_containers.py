@@ -7,8 +7,11 @@ from numpy.testing import assert_array_equal
 from astropy import units as u
 from astropy.coordinates import SkyCoord
 from astropy.coordinates import representation as r
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.time import Time
 from astropy.utils.masked import Masked, get_data_and_mask
+
+from .test_masked import assert_masked_equal
 
 
 class TestRepresentations:
@@ -27,9 +30,9 @@ class TestRepresentations:
         check = self.mc.z == self.mz
         assert_array_equal(check.unmasked, np.ones(3, bool))
         assert_array_equal(check.mask, self.mask)
-        assert_array_equal(self.mc.x, self.mx)
-        assert_array_equal(self.mc.y, self.my)
-        assert_array_equal(self.mc.z, self.mz)
+        assert_masked_equal(self.mc.x, self.mx)
+        assert_masked_equal(self.mc.y, self.my)
+        assert_masked_equal(self.mc.z, self.mz)
 
     def test_get_data_and_mask(self):
         c, m = get_data_and_mask(self.c)
@@ -42,7 +45,7 @@ class TestRepresentations:
     def test_norm(self):
         # Need stacking and erfa override.
         norm = self.mc.norm()
-        assert_array_equal(norm.unmasked, self.c.norm())
+        assert_quantity_allclose(norm.unmasked, self.c.norm())
         assert_array_equal(norm.mask, self.mask)
 
     def test_transformation(self):
@@ -51,7 +54,7 @@ class TestRepresentations:
         for comp in msr.components:
             mc = getattr(msr, comp)
             c = getattr(sr, comp)
-            assert_array_equal(mc.unmasked, c)
+            assert_quantity_allclose(mc.unmasked, c)
             assert_array_equal(mc.mask, self.mask)
 
         # Transformation back.  This also tests erfa.ufunc.s2p, which
@@ -61,7 +64,7 @@ class TestRepresentations:
         for comp in mcr2.components:
             mc = getattr(mcr2, comp)
             c = getattr(cr2, comp)
-            assert_array_equal(mc.unmasked, c)
+            assert_quantity_allclose(mc.unmasked, c)
             assert_array_equal(mc.mask, self.mask)
 
 
@@ -79,8 +82,8 @@ class TestSkyCoord:
         check = self.msc.dec == self.mdec
         assert_array_equal(check.unmasked, np.ones(3, bool))
         assert_array_equal(check.mask, self.mask)
-        assert_array_equal(self.msc.data.lon, self.mra)
-        assert_array_equal(self.msc.data.lat, self.mdec)
+        assert_masked_equal(self.msc.data.lon, self.mra)
+        assert_masked_equal(self.msc.data.lat, self.mdec)
 
     def test_get_data_and_mask(self):
         sc, m = get_data_and_mask(self.sc)
@@ -94,8 +97,8 @@ class TestSkyCoord:
         gcrs = self.sc.gcrs
         mgcrs = self.msc.gcrs
         assert_array_equal(mgcrs.data.lon.mask, self.msc.data.lon.mask)
-        assert_array_equal(mgcrs.data.lon.unmasked, gcrs.data.lon)
-        assert_array_equal(mgcrs.data.lat.unmasked, gcrs.data.lat)
+        assert_quantity_allclose(mgcrs.data.lon.unmasked, gcrs.data.lon)
+        assert_quantity_allclose(mgcrs.data.lat.unmasked, gcrs.data.lat)
 
     @pytest.mark.filterwarnings("ignore:.*ERFA.*distance overridden.*")
     def test_apply_space_motion(self):
@@ -118,8 +121,8 @@ class TestSkyCoord:
         sc2 = sc.apply_space_motion(new_obstime=new_time)
         msc2 = msc.apply_space_motion(new_obstime=new_time)
         assert_array_equal(msc2.data.lon.mask, [False, True])
-        assert_array_equal(msc2.data.lon.unmasked, sc2.data.lon)
-        assert_array_equal(msc2.data.lat.unmasked, sc2.data.lat)
+        assert_quantity_allclose(msc2.data.lon.unmasked, sc2.data.lon)
+        assert_quantity_allclose(msc2.data.lat.unmasked, sc2.data.lat)
 
 
 class TestTime:

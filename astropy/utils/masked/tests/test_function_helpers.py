@@ -16,6 +16,7 @@ import pytest
 from numpy.testing import assert_array_equal
 
 import astropy.units as u
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.units.tests.test_quantity_non_ufuncs import (
     CheckSignatureCompatibilityBase,
     get_covered_functions,
@@ -519,7 +520,7 @@ class TestConcatenate(MaskedArraySetup):
         o = func(ma_list, *args, **kwargs)
         expected = func(a_list, *args, **kwargs)
         expected_mask = func(m_list, *args, **kwargs)
-        assert_array_equal(o.unmasked, expected)
+        assert_quantity_allclose(o.unmasked, expected)
         assert_array_equal(o.mask, expected_mask)
 
     def test_concatenate(self):

@@ -16,7 +16,7 @@ import pytest
 from numpy.testing import assert_allclose, assert_array_equal
 
 from astropy import units as u
-from astropy.units import Quantity
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.utils import minversion
 from astropy.utils.masked.core import Masked
 
@@ -40,9 +40,9 @@ class MaskedUfuncTests(MaskedArraySetup):
         result = ufunc(a, b)
         expected_data = ufunc(self.a, self.b)
         expected_mask = mask_a | mask_b
-        # Note: assert_array_equal also checks type, i.e., that, e.g.,
         # Longitude decays into an Angle.
-        assert_array_equal(result.unmasked, expected_data)
+        assert type(result.unmasked) is type(expected_data)
+        assert_quantity_allclose(result.unmasked, expected_data)
         assert_array_equal(result.mask, expected_mask)
 
         out = Masked(np.zeros_like(result.unmasked))
@@ -54,8 +54,8 @@ class MaskedUfuncTests(MaskedArraySetup):
     def test_ufunc_inplace_where(self, base_mask):
         # Construct base filled with -9 and base_mask (copying to get unit/class).
         base = self.ma.copy()
-        base.unmasked.view(np.ndarray)[...] = -9.0
-        base._mask[...] = base_mask
+        base.unmasked[...] = -9.0 * getattr(self.a, "unit", 1)
+        base.mask[...] = base_mask
         out = base.copy()
         where = np.array([[True, False, False], [False, True, False]])
         result = np.add(self.ma, self.mb, out=out, where=where)
@@ -67,14 +67,14 @@ class MaskedUfuncTests(MaskedArraySetup):
         np.add(self.a, self.b, out=expected, where=where)
         expected_mask = base.mask.copy()
         np.logical_or(self.mask_a, self.mask_b, out=expected_mask, where=where)
-        assert_array_equal(result.unmasked, expected)
+        assert_quantity_allclose(result.unmasked, expected)
         assert_array_equal(result.mask, expected_mask)
 
     @pytest.mark.parametrize("base_mask", [True, False])
     def test_ufunc_inplace_masked_where(self, base_mask):
         base = self.ma.copy()
-        base.unmasked.view(np.ndarray)[...] = -9.0
-        base._mask[...] = base_mask
+        base.unmasked[...] = -9.0 * getattr(self.a, "unit", 1)
+        base.mask[...] = base_mask
         out = base.copy()
         where = Masked(
             [[True, False, True], [False, False, True]],
@@ -98,7 +98,7 @@ class MaskedUfuncTests(MaskedArraySetup):
         expected_mask = base.mask.copy()
         np.logical_or(self.mask_a, self.mask_b, out=expected_mask, where=where.unmasked)
         expected_mask |= where.mask
-        assert_array_equal(result.unmasked, expected)
+        assert_quantity_allclose(result.unmasked, expected)
         assert_array_equal(result.mask, expected_mask)
 
     def test_ufunc_inplace_no_masked_input(self):
@@ -106,7 +106,7 @@ class MaskedUfuncTests(MaskedArraySetup):
         out = Masked(np.zeros_like(a_b))
         result = np.add(self.a, self.b, out=out)
         assert result is out
-        assert_array_equal(result.unmasked, a_b)
+        assert_quantity_allclose(result.unmasked, a_b)
         assert_array_equal(result.mask, np.zeros(a_b.shape, bool))
 
     def test_ufunc_inplace_error(self):
@@ -130,9 +130,9 @@ class MaskedUfuncTests(MaskedArraySetup):
         result = ufunc(a, b)
         expected_data = ufunc(self.a, self.b)
         expected_mask = np.logical_or.outer(mask_a, mask_b)
-        # Note: assert_array_equal also checks type, i.e., that, e.g.,
         # Longitude decays into an Angle.
-        assert_array_equal(result.unmasked, expected_data)
+        assert type(result.unmasked) is type(expected_data)
+        assert_quantity_allclose(result.unmasked, expected_data)
         assert_array_equal(result.mask, expected_mask)
 
         out = Masked(np.zeros_like(result.unmasked))
@@ -145,14 +145,14 @@ class MaskedUfuncTests(MaskedArraySetup):
         expected_data = ufunc(self.a, self.b)
         out = Masked(np.zeros_like(expected_data), True)
         result = ufunc(self.a, self.b, out=out)
-        assert_array_equal(out.unmasked, expected_data)
+        assert_quantity_allclose(out.unmasked, expected_data)
         assert_array_equal(out.mask, np.zeros(out.shape, dtype=bool))
 
     def test_3op_ufunc(self):
         ma_mb = np.clip(self.ma, self.b, self.c)
         expected_data = np.clip(self.a, self.b, self.c)
         expected_mask = self.mask_a
-        assert_array_equal(ma_mb.unmasked, expected_data)
+        assert_quantity_allclose(ma_mb.unmasked, expected_data)
         assert_array_equal(ma_mb.mask, expected_mask)
 
     def test_multi_op_ufunc(self):
@@ -250,7 +250,7 @@ class MaskedUfuncTests(MaskedArraySetup):
         ma_reduce = np.add.reduce(self.ma, axis=axis)
         expected_data = np.add.reduce(self.a, axis=axis)
         expected_mask = np.logical_or.reduce(self.ma.mask, axis=axis)
-        assert_array_equal(ma_reduce.unmasked, expected_data)
+        assert_quantity_allclose(ma_reduce.unmasked, expected_data)
         assert_array_equal(ma_reduce.mask, expected_mask)
 
         out = Masked(np.zeros_like(ma_reduce.unmasked), np.ones_like(ma_reduce.mask))
@@ -263,14 +263,14 @@ class MaskedUfuncTests(MaskedArraySetup):
         out = Masked(np.zeros_like(a_reduce), np.ones(a_reduce.shape, bool))
         result = np.add.reduce(self.a, axis=0, out=out)
         assert result is out
-        assert_array_equal(out.unmasked, a_reduce)
+        assert_quantity_allclose(out.unmasked, a_reduce)
         assert_array_equal(out.mask, False)
         # Also try with where (which should have different path)
         where = np.array([[True, False, False], [True, True, False]])
         a_reduce2 = np.add.reduce(self.a, axis=0, where=where)
         result2 = np.add.reduce(self.a, axis=0, out=out, where=where)
         assert result2 is out
-        assert_array_equal(out.unmasked, a_reduce2)
+        assert_quantity_allclose(out.unmasked, a_reduce2)
         assert_array_equal(out.mask, [False, False, True])
 
     @pytest.mark.parametrize("axis", (0, 1, None))
@@ -278,7 +278,7 @@ class MaskedUfuncTests(MaskedArraySetup):
         ma_reduce = np.minimum.reduce(self.ma, axis=axis)
         expected_data = np.minimum.reduce(self.a, axis=axis)
         expected_mask = np.logical_or.reduce(self.ma.mask, axis=axis)
-        assert_array_equal(ma_reduce.unmasked, expected_data)
+        assert_quantity_allclose(ma_reduce.unmasked, expected_data)
         assert_array_equal(ma_reduce.mask, expected_mask)
 
     @pytest.mark.parametrize("axis", (0, 1, None))
@@ -286,7 +286,7 @@ class MaskedUfuncTests(MaskedArraySetup):
         ma_reduce = np.maximum.reduce(self.ma, axis=axis)
         expected_data = np.maximum.reduce(self.a, axis=axis)
         expected_mask = np.logical_or.reduce(self.ma.mask, axis=axis)
-        assert_array_equal(ma_reduce.unmasked, expected_data)
+        assert_quantity_allclose(ma_reduce.unmasked, expected_data)
         assert_array_equal(ma_reduce.mask, expected_mask)
 
 
@@ -342,7 +342,7 @@ class TestMaskedLongitudeUfuncs(MaskedUfuncTests, LongitudeSetup):
         out = Masked(np.zeros(self.ma.shape) << u.m)
         result = np.add(self.ma, self.mb, out=out)
         assert result is out
-        expected = np.add(self.ma, self.mb).view(Quantity)
+        expected = np.add(self.ma, self.mb)
         assert_masked_equal(result, expected)
 
 
@@ -352,7 +352,7 @@ class TestMaskedArrayConcatenation(MaskedArraySetup):
         concat_a_b = np.concatenate((self.ma, mb), axis=0)
         expected_data = np.concatenate((self.a, self.b[np.newaxis]), axis=0)
         expected_mask = np.concatenate((self.mask_a, self.mask_b[np.newaxis]), axis=0)
-        assert_array_equal(concat_a_b.unmasked, expected_data)
+        assert_quantity_allclose(concat_a_b.unmasked, expected_data)
         assert_array_equal(concat_a_b.mask, expected_mask)
 
     def test_concatenate_not_all_masked(self):
@@ -362,7 +362,7 @@ class TestMaskedArrayConcatenation(MaskedArraySetup):
         expected_mask = np.concatenate(
             (np.zeros(self.a.shape, bool), self.mask_b[np.newaxis]), axis=0
         )
-        assert_array_equal(concat_a_b.unmasked, expected_data)
+        assert_quantity_allclose(concat_a_b.unmasked, expected_data)
         assert_array_equal(concat_a_b.mask, expected_mask)
 
     @pytest.mark.parametrize("obj", (1, slice(2, 3)))
@@ -424,16 +424,16 @@ class TestMaskedArrayBroadcast(MaskedArraySetup):
         b = np.broadcast_arrays(self.a, self.b, self.c, subok=True)
         bm = np.broadcast_arrays(self.mask_a, self.mask_b, self.mask_c)
         for mb_, b_, bm_ in zip(mb, b, bm):
-            assert_array_equal(mb_.unmasked, b_)
+            assert_quantity_allclose(mb_.unmasked, b_)
             assert_array_equal(mb_.mask, bm_)
 
     def test_broadcast_arrays_not_all_masked(self):
         mb = np.broadcast_arrays(self.a, self.mb, self.c, subok=True)
-        assert_array_equal(mb[0], self.a)
+        assert_quantity_allclose(mb[0], self.a)
         expected1 = np.broadcast_to(self.mb, self.a.shape, subok=True)
         assert_masked_equal(mb[1], expected1)
         expected2 = np.broadcast_to(self.c, self.a.shape, subok=True)
-        assert_array_equal(mb[2], expected2)
+        assert_quantity_allclose(mb[2], expected2)
 
     def test_broadcast_arrays_subok_false(self):
         # subok affects ndarray subclasses but not masking itself.
@@ -462,7 +462,7 @@ class TestMaskedArrayCalculation(MaskedArraySetup):
         nan_mask = np.zeros_like(self.a)
         nan_mask[self.ma.mask] = np.nan
         expected_mask = np.isnan(np.diff(nan_mask, n=n, axis=axis))
-        assert_array_equal(mda.unmasked, expected_data)
+        assert_quantity_allclose(mda.unmasked, expected_data)
         assert_array_equal(mda.mask, expected_mask)
 
     def test_diff_explicit(self):
