@@ -8,10 +8,27 @@ of all quantity classes on it (e.g. ``Masked(Angle)``).
 
 import numpy as np
 
-from astropy.units.quantity import Quantity
+from astropy.units.quantity import Quantity, QuantityInfo
 from astropy.utils.masked import Masked, get_data_and_mask
+from astropy.utils.masked.core import MaskedArraySubclassInfo
 
 __all__ = ["MaskedQuantity"]
+
+
+class MaskedQuantityInfo(MaskedArraySubclassInfo, QuantityInfo):
+    """Information about a masked quantity, as for a column of a table."""
+
+    attr_names = QuantityInfo.attr_names | {"serialize_method"}
+
+    def _represent_as_dict(self):
+        out = super()._represent_as_dict()
+        # The value is a masked array, which is serialized as given by
+        # serialize_method.
+        value = out["value"].view()
+        value.info.serialize_method = self.serialize_method
+        out["value"] = value
+
+        return out
 
 
 class MaskedQuantity(Quantity, Masked, base_cls=Quantity, data_cls=Quantity):
@@ -20,6 +37,8 @@ class MaskedQuantity(Quantity, Masked, base_cls=Quantity, data_cls=Quantity):
     Operations go to the namespace of the value, and the masked array carries
     the mask through them. Masked values are numpy arrays.
     """
+
+    info = MaskedQuantityInfo()
 
     def __new__(cls, *args, mask=None, copy=None, **kwargs):
         if not args and not kwargs and mask is None:
@@ -42,6 +61,18 @@ class MaskedQuantity(Quantity, Masked, base_cls=Quantity, data_cls=Quantity):
         # The masked versions of quantity classes are set up in __new__, also
         # where their data class has its own __init__.
         cls.__init__ = MaskedQuantity.__init__
+
+        if "info" not in cls.__dict__:
+            # The info of the data class, with the attributes of masked arrays.
+            data_info = type(cls._data_cls.info)
+            cls.info = type(
+                cls.__name__ + "Info",
+                (MaskedQuantityInfo, data_info),
+                {
+                    "attr_names": data_info.attr_names | {"serialize_method"},
+                    "__module__": cls.__module__,
+                },
+            )()
 
     def __init__(self, *args, **kwargs):
         pass
