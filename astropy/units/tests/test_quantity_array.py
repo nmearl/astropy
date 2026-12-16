@@ -139,12 +139,6 @@ class TestConstruction:
         assert Quantity(km).unit is u.km
         assert_array_equal(Quantity(km, u.m).value, [1000.0])
 
-    def test_from_legacy_quantity(self):
-        result = Quantity(u.Quantity([1.0, 2.0], u.km), u.m)
-
-        assert type(result.value) is np.ndarray
-        assert_array_equal(result.value, [1000.0, 2000.0])
-
     def test_from_strings(self):
         result = Quantity("1.5 m")
 
@@ -183,7 +177,7 @@ class TestConstruction:
         with pytest.raises(TypeError, match="could not be parsed as an astropy Unit"):
             Quantity(types.SimpleNamespace(unit=object()))
 
-    def test_list_of_legacy_quantities(self):
+    def test_list_of_numpy_quantities(self):
         # The elements are converted to the unit of the first one.
         result = Quantity([1.0 * u.m, 2.0 * u.cm])
 
@@ -228,7 +222,7 @@ class TestConstruction:
 
     def test_function_units(self, xp):
         # Function units with a dimensionless physical unit become the
-        # function unit, as for the current Quantity class.
+        # function unit.
         result = Quantity(xp.asarray([1.0, 2.0]), u.MagUnit())
 
         assert type(result) is Quantity
@@ -647,8 +641,6 @@ class TestOperators:
         assert_array_equal(to_numpy(c < a), [False, True])
         assert_array_equal(to_numpy(c == a), [True, False])
         assert_array_equal(to_numpy(a != c), [False, True])
-        # Also for quantities of the current class.
-        assert_quantity(a * u.Quantity(2.0, u.s), [4000.0, 8000.0], u.m * u.s, xp)
 
     def test_numpy_integer_scalars(self, xp):
         # Numpy integer scalar quantities stay numpy arrays, which numpy and
@@ -956,11 +948,6 @@ class TestMixedLookup:
         assert result.dtype == dtype
         assert_quantity(result, [2.0, 4.0], u.km * u.m, xp)
 
-    def test_legacy_quantity(self):
-        a = Quantity([1.0, 2.0], u.m)
-
-        assert array_namespace(np.ones(2) * u.cm, a) is a.__array_namespace__()
-
     @pytest.mark.skipif(not HAS_ARRAY_API_STRICT, reason="tests array_api_strict")
     @pytest.mark.parametrize("order", [1, -1])
     def test_different_backends(self, order):
@@ -1024,25 +1011,6 @@ class TestMixedLookup:
         assert type(ns.add(a, b)) is MyQuantity
         assert_quantity(ns.add(b, a), [200.0, 400.0], u.cm, xp)
         assert type(ns.add(b, a)) is MyQuantity
-
-    @pytest.mark.parametrize("cls", [Quantity, MyQuantity])
-    def test_legacy_quantities(self, cls):
-        legacy = np.asarray([100.0, 200.0]) * u.cm
-        a = cls([1.0, 2.0], u.m)
-        ns = array_namespace(legacy, a)
-
-        # The class of the result is that of the first new quantity.
-        result = ns.add(legacy, a)
-
-        assert type(result) is cls
-        assert result.unit == u.cm
-        assert_allclose(result.value, [200.0, 400.0])
-
-        result = ns.add(a, legacy)
-
-        assert type(result) is cls
-        assert result.unit == u.m
-        assert_allclose(result.value, [2.0, 4.0])
 
 
 class TestElementwise:

@@ -68,7 +68,7 @@ class TestCreation:
 
         assert_quantity(result, LogQuantity, [1.0, 2.0], u.LogUnit(u.ct / u.s), xp)
 
-    def test_from_current_class(self):
+    def test_from_same_class(self):
         result = Magnitude(u.Magnitude([1.0, 2.0], u.mag(u.ct)))
 
         assert type(result) is Magnitude
@@ -279,7 +279,7 @@ class TestAdditionSubtraction:
         with pytest.raises(u.UnitsError):
             flux - m
 
-    def test_current_quantity_class(self):
+    def test_namespace_of_numpy_values(self):
         m = Magnitude([1.0], u.mag(u.Jy))
         ns = m.__array_namespace__()
 
