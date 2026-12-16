@@ -326,11 +326,12 @@ class TestMagnitude:
         self.m = u.Magnitude([1.0, 2.0])
         self.m.info.name = "m"
 
-    def test_arithmetic_keeps_class_and_info(self):
+    def test_arithmetic_keeps_class(self):
         m = self.m
-        for result in [m * 2, 2 * m, m / 2, m * u.one, m + m, m - m]:
+        results = [m * 2, 2 * m, m / 2, m * np.ones(2), m + m, m - m, np.sum(m)]
+        for result in results:
             assert type(result) is u.Magnitude
-            assert result.info.name == "m"
+            assert "info" not in result.__dict__
 
     def test_selection_and_joining_keep_class(self):
         m = self.m
@@ -347,17 +348,16 @@ class TestMagnitude:
             assert "info" not in result.__dict__
 
     def test_computations_giving_quantity(self):
+        # Multiplying by a unit gives the product of the units (e.g. mag).
+        assert type(self.m * u.one) is u.Quantity
         assert type(self.m * u.s) is u.Quantity
-        assert type(np.sum(self.m)) is u.Quantity
         squared = self.m**2
         assert type(squared) is u.Quantity
-        assert squared.info.name == "m"
+        assert "info" not in squared.__dict__
 
     def test_unsupported_computations(self):
         with pytest.raises(u.UnitTypeError):
             -self.m
-        with pytest.raises(u.UnitTypeError):
-            np.add.reduce(self.m)
         with pytest.raises(u.UnitTypeError):
             np.minimum(self.m, self.m)
 
@@ -483,16 +483,12 @@ class TestMixedClasses:
 
 
 class TestOutput:
-    """With ``out``, the output's class is checked and can decide the result."""
+    """With ``out``, the output's class is checked."""
 
     def test_ufunc_result_is_output(self):
         out = Longitude([0.0, 0.0], u.deg)
         result = np.add(Latitude([1.0, 2.0], u.deg), longitude(), out=out)
         assert result is out
-
-    def test_output_decides_implementation(self):
-        result = np.add(1 * u.dex, 2 * u.dex, out=u.Dex(0.0))
-        assert type(result) is u.Dex
 
     def test_output_unit_checked(self):
         with pytest.raises(u.UnitTypeError):
@@ -501,6 +497,8 @@ class TestOutput:
             np.multiply(
                 Distance([1.0, 2.0], u.m), 2 * u.s, out=Distance([0.0, 0.0], u.m)
             )
+        with pytest.raises(u.UnitTypeError):
+            np.add(1 * u.dex, 2 * u.dex, out=u.Dex(0.0))
 
     def test_output_of_base_class(self):
         out = u.Quantity([0.0, 0.0], u.km)
