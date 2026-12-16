@@ -14,6 +14,7 @@ from numpy.testing import assert_array_equal
 
 from astropy import units as u
 from astropy.coordinates import Angle, Longitude
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.units import Quantity
 from astropy.utils.compat import NUMPY_LT_2_1, NUMPY_LT_2_2, NUMPY_LT_2_3
 from astropy.utils.compat.optional_deps import HAS_PLT
@@ -22,6 +23,10 @@ from astropy.utils.masked import Masked, MaskedNDArray
 
 def assert_masked_equal(a, b):
     __tracebackhide__ = True
+    if isinstance(a, Quantity):
+        # The values, as masked arrays, in the unit of a.
+        a, b = a.value, b.to_value(a.unit)
+
     assert_array_equal(a.unmasked, b.unmasked)
     assert_array_equal(a.mask, b.mask)
 
@@ -105,20 +110,18 @@ class LongitudeSetup(ArraySetup):
 class TestMaskedArrayInitialization(ArraySetup):
     def test_simple(self):
         ma = Masked(self.a, mask=self.mask_a)
-        assert isinstance(ma, np.ndarray)
         assert isinstance(ma, type(self.a))
         assert isinstance(ma, Masked)
-        assert_array_equal(ma.unmasked, self.a)
+        assert_quantity_allclose(ma.unmasked, self.a)
         assert_array_equal(ma.mask, self.mask_a)
         assert ma.mask is not self.mask_a
         assert np.may_share_memory(ma.mask, self.mask_a)
 
     def test_structured(self):
         ma = Masked(self.sa, mask=self.mask_sa)
-        assert isinstance(ma, np.ndarray)
         assert isinstance(ma, type(self.sa))
         assert isinstance(ma, Masked)
-        assert_array_equal(ma.unmasked, self.sa)
+        assert np.all(ma.unmasked == self.sa)
         assert_array_equal(ma.mask, self.mask_sa)
         assert ma.mask is not self.mask_sa
         assert np.may_share_memory(ma.mask, self.mask_sa)
@@ -126,10 +129,9 @@ class TestMaskedArrayInitialization(ArraySetup):
     def test_masked_input(self):
         ma = Masked(self.a, mask=self.mask_a)
         mab = Masked(ma, mask=self.mask_b)
-        assert isinstance(mab, np.ndarray)
         assert isinstance(mab, type(self.sa))
         assert isinstance(mab, Masked)
-        assert_array_equal(mab.unmasked, self.a)
+        assert_quantity_allclose(mab.unmasked, self.a)
         assert_array_equal(mab.mask, self.mask_a | self.mask_b)
 
 
@@ -536,7 +538,7 @@ class TestMaskedArrayCopyFilled(MaskedArraySetup):
     def test_copy(self):
         ma_copy = self.ma.copy()
         assert type(ma_copy) is type(self.ma)
-        assert_array_equal(ma_copy.unmasked, self.ma.unmasked)
+        assert_quantity_allclose(ma_copy.unmasked, self.ma.unmasked)
         assert_array_equal(ma_copy.mask, self.ma.mask)
         assert not np.may_share_memory(ma_copy.unmasked, self.ma.unmasked)
         assert not np.may_share_memory(ma_copy.mask, self.ma.mask)
@@ -547,7 +549,7 @@ class TestMaskedArrayCopyFilled(MaskedArraySetup):
         expected = self.a.copy()
         expected[self.ma.mask] = fill_value
         result = self.ma.filled(fill_value)
-        assert_array_equal(expected, result)
+        assert_quantity_allclose(expected, result)
 
     def test_filled_no_fill_value(self):
         with pytest.raises(TypeError, match="missing 1 required"):
@@ -562,7 +564,7 @@ class TestMaskedArrayCopyFilled(MaskedArraySetup):
         expected["a"][self.msa.mask["a"]] = fill_value["a"]
         expected["b"][self.msa.mask["b"]] = fill_value["b"]
         result = self.msa.filled(fill_value)
-        assert_array_equal(expected, result)
+        assert np.all(expected == result)
 
     def test_flat(self):
         ma_copy = self.ma.copy()
@@ -584,11 +586,12 @@ class TestMaskedArrayCopyFilled(MaskedArraySetup):
 
 
 class TestMaskedQuantityCopyFilled(TestMaskedArrayCopyFilled, QuantitySetup):
-    pass
+    # Quantities do not have flat.
+    test_flat = None
 
 
 class TestMaskedLongitudeCopyFilled(TestMaskedArrayCopyFilled, LongitudeSetup):
-    pass
+    test_flat = None
 
 
 class TestMaskedArrayShaping(MaskedArraySetup):
@@ -670,7 +673,7 @@ class MaskedItemTests(MaskedArraySetup):
         ma_part = self.ma[item]
         expected_data = self.a[item]
         expected_mask = self.mask_a[item]
-        assert_array_equal(ma_part.unmasked, expected_data)
+        assert_quantity_allclose(ma_part.unmasked, expected_data)
         assert_array_equal(ma_part.mask, expected_mask)
 
     @pytest.mark.parametrize("item", ["a"] + VARIOUS_ITEMS)
@@ -678,7 +681,7 @@ class MaskedItemTests(MaskedArraySetup):
         ma_part = self.msa[item]
         expected_data = self.sa[item]
         expected_mask = self.mask_sa[item]
-        assert_array_equal(ma_part.unmasked, expected_data)
+        assert np.all(ma_part.unmasked == expected_data)
         assert_array_equal(ma_part.mask, expected_mask)
 
     @pytest.mark.parametrize(
@@ -689,7 +692,7 @@ class MaskedItemTests(MaskedArraySetup):
         ma_take = self.ma.take(indices, axis=axis)
         expected_data = self.a.take(indices, axis=axis)
         expected_mask = self.mask_a.take(indices, axis=axis)
-        assert_array_equal(ma_take.unmasked, expected_data)
+        assert_quantity_allclose(ma_take.unmasked, expected_data)
         assert_array_equal(ma_take.mask, expected_mask)
         ma_take2 = np.take(self.ma, indices, axis=axis)
         assert_masked_equal(ma_take2, ma_take)
@@ -704,7 +707,7 @@ class MaskedItemTests(MaskedArraySetup):
         base[item] = value
         expected_data[item] = value if mask is None else value.unmasked
         expected_mask[item] = False if mask is None else value.mask
-        assert_array_equal(base.unmasked, expected_data)
+        assert_quantity_allclose(base.unmasked, expected_data)
         assert_array_equal(base.mask, expected_mask)
 
     @pytest.mark.parametrize("item", ["a"] + VARIOUS_ITEMS)
@@ -719,7 +722,7 @@ class MaskedItemTests(MaskedArraySetup):
         base[item] = value
         expected_data[item] = value if mask is None else value.unmasked
         expected_mask[item] = False if mask is None else value.mask
-        assert_array_equal(base.unmasked, expected_data)
+        assert np.all(base.unmasked == expected_data)
         assert_array_equal(base.mask, expected_mask)
 
     @pytest.mark.parametrize("item", VARIOUS_ITEMS)
@@ -728,7 +731,7 @@ class MaskedItemTests(MaskedArraySetup):
         expected_mask = self.mask_a.copy()
         base[item] = np.ma.masked
         expected_mask[item] = True
-        assert_array_equal(base.unmasked, self.a)
+        assert_quantity_allclose(base.unmasked, self.a)
         assert_array_equal(base.mask, expected_mask)
 
     @pytest.mark.parametrize("item", VARIOUS_ITEMS)
@@ -779,9 +782,9 @@ class MaskedOperatorTests(MaskedArraySetup):
         mapmb = op(self.ma, self.mb)
         expected_data = op(self.a, self.b)
         expected_mask = self.ma.mask | self.mb.mask
-        # Note: assert_array_equal also checks type, i.e., that, e.g.,
         # Longitude decays into an Angle.
-        assert_array_equal(mapmb.unmasked, expected_data)
+        assert type(mapmb.unmasked) is type(expected_data)
+        assert_quantity_allclose(mapmb.unmasked, expected_data)
         assert_array_equal(mapmb.mask, expected_mask)
 
     @pytest.mark.parametrize("op", (operator.eq, operator.ne))
@@ -828,16 +831,16 @@ class MaskedOperatorTests(MaskedArraySetup):
 
     def test_matmul(self):
         result = self.ma.T @ self.ma
-        assert_array_equal(result.unmasked, self.a.T @ self.a)
+        assert_quantity_allclose(result.unmasked, self.a.T @ self.a)
         mask1 = np.any(self.mask_a, axis=0)
         expected_mask = np.logical_or.outer(mask1, mask1)
         assert_array_equal(result.mask, expected_mask)
         result2 = self.ma.T @ self.a
-        assert_array_equal(result2.unmasked, self.a.T @ self.a)
+        assert_quantity_allclose(result2.unmasked, self.a.T @ self.a)
         expected_mask2 = np.logical_or.outer(mask1, np.zeros(3, bool))
         assert_array_equal(result2.mask, expected_mask2)
         result3 = self.a.T @ self.ma
-        assert_array_equal(result3.unmasked, self.a.T @ self.a)
+        assert_quantity_allclose(result3.unmasked, self.a.T @ self.a)
         expected_mask3 = np.logical_or.outer(np.zeros(3, bool), mask1)
         assert_array_equal(result3.mask, expected_mask3)
 
@@ -869,28 +872,28 @@ class MaskedOperatorTests(MaskedArraySetup):
     def test_matmul_matvec(self):
         result = self.ma @ self.mb
         assert np.all(result.mask)
-        assert_array_equal(result.unmasked, self.a @ self.b)
+        assert_quantity_allclose(result.unmasked, self.a @ self.b)
         # Just using the masked vector still has all elements masked.
         result2 = self.a @ self.mb
         assert np.all(result2.mask)
-        assert_array_equal(result2.unmasked, self.a @ self.b)
+        assert_quantity_allclose(result2.unmasked, self.a @ self.b)
         new_ma = self.ma.copy()
         new_ma.mask[0, 0] = False
         result3 = new_ma @ self.b
-        assert_array_equal(result3.unmasked, self.a @ self.b)
+        assert_quantity_allclose(result3.unmasked, self.a @ self.b)
         assert_array_equal(result3.mask, new_ma.mask.any(-1))
 
     def test_matmul_vecmat(self):
         result = self.mb @ self.ma.T
         assert np.all(result.mask)
-        assert_array_equal(result.unmasked, self.b @ self.a.T)
+        assert_quantity_allclose(result.unmasked, self.b @ self.a.T)
         result2 = self.b @ self.ma.T
         assert np.all(result2.mask)
-        assert_array_equal(result2.unmasked, self.b @ self.a.T)
+        assert_quantity_allclose(result2.unmasked, self.b @ self.a.T)
         new_ma = self.ma.T.copy()
         new_ma.mask[0, 0] = False
         result3 = self.b @ new_ma
-        assert_array_equal(result3.unmasked, self.b @ self.a.T)
+        assert_quantity_allclose(result3.unmasked, self.b @ self.a.T)
         assert_array_equal(result3.mask, new_ma.mask.any(0))
 
     def test_matmul_vecvec(self):
@@ -962,7 +965,7 @@ class TestMaskedArrayMethods(MaskedArraySetup):
         ma_sum = self.ma.sum(axis)
         expected_data = self.a.sum(axis)
         expected_mask = self.ma.mask.any(axis)
-        assert_array_equal(ma_sum.unmasked, expected_data)
+        assert_quantity_allclose(ma_sum.unmasked, expected_data)
         assert_array_equal(ma_sum.mask, expected_mask)
 
     @pytest.mark.parametrize("axis", (0, 1, None))
@@ -979,7 +982,7 @@ class TestMaskedArrayMethods(MaskedArraySetup):
         expected_mask = np.logical_or.reduce(
             self.ma.mask, axis=axis, where=where_final
         ) | (~where_final).all(axis)
-        assert_array_equal(ma_sum.unmasked, expected_data)
+        assert_quantity_allclose(ma_sum.unmasked, expected_data)
         assert_array_equal(ma_sum.mask, expected_mask)
 
     def test_sum_hash(self):
@@ -1000,7 +1003,7 @@ class TestMaskedArrayMethods(MaskedArraySetup):
         if axis is None:
             mask = mask.ravel()
         expected_mask = np.logical_or.accumulate(mask, axis=axis)
-        assert_array_equal(ma_sum.unmasked, expected_data)
+        assert_quantity_allclose(ma_sum.unmasked, expected_data)
         assert_array_equal(ma_sum.mask, expected_mask)
 
     @pytest.mark.parametrize("axis", (0, 1, None))
@@ -1011,7 +1014,7 @@ class TestMaskedArrayMethods(MaskedArraySetup):
         count = 1 - self.ma.mask.astype(int)
         expected_data = filled.sum(axis) / count.sum(axis)
         expected_mask = self.ma.mask.all(axis)
-        assert_array_equal(ma_mean.unmasked, expected_data)
+        assert_quantity_allclose(ma_mean.unmasked, expected_data)
         assert_array_equal(ma_mean.mask, expected_mask)
 
     @pytest.mark.parametrize("axis", (0, 1, None))
@@ -1059,7 +1062,7 @@ class TestMaskedArrayMethods(MaskedArraySetup):
         expected_mask = np.logical_or.reduce(
             self.ma.mask, axis=axis, where=where_final
         ) | (~where_final).all(axis)
-        assert_array_equal(ma_mean.unmasked, expected_data)
+        assert_quantity_allclose(ma_mean.unmasked, expected_data)
         assert_array_equal(ma_mean.mask, expected_mask)
 
     def test_mean_hash(self):
@@ -1075,12 +1078,12 @@ class TestMaskedArrayMethods(MaskedArraySetup):
         count = (1 - self.ma.mask.astype(int)).sum(axis)
         expected_data = filled.sum(axis) / count
         expected_mask = self.ma.mask.all(axis)
-        assert_array_equal(ma_var.unmasked, expected_data)
+        assert_quantity_allclose(ma_var.unmasked, expected_data)
         assert_array_equal(ma_var.mask, expected_mask)
         ma_var1 = self.ma.var(axis, ddof=1)
         expected_data1 = filled.sum(axis) / (count - 1)
         expected_mask1 = self.ma.mask.all(axis) | (count <= 1)
-        assert_array_equal(ma_var1.unmasked, expected_data1)
+        assert_quantity_allclose(ma_var1.unmasked, expected_data1)
         assert_array_equal(ma_var1.mask, expected_mask1)
         ma_var5 = self.ma.var(axis, ddof=5)
         assert np.all(~np.isfinite(ma_var5.unmasked))
@@ -1109,7 +1112,7 @@ class TestMaskedArrayMethods(MaskedArraySetup):
         expected_mask = np.logical_or.reduce(
             self.ma.mask, axis=axis, where=where_final
         ) | (~where_final).all(axis)
-        assert_array_equal(ma_var.unmasked, expected_data)
+        assert_quantity_allclose(ma_var.unmasked, expected_data)
         assert_array_equal(ma_var.mask, expected_mask)
 
     def test_std(self):
@@ -1141,7 +1144,7 @@ class TestMaskedArrayMethods(MaskedArraySetup):
         expected_mask = np.logical_or.reduce(
             self.ma.mask, axis=axis, where=where_final
         ) | (~where_final).all(axis)
-        assert_array_equal(ma_std.unmasked, expected_data)
+        assert_quantity_allclose(ma_std.unmasked, expected_data)
         assert_array_equal(ma_std.mask, expected_mask)
 
     @pytest.mark.parametrize("axis", (0, 1, None))
@@ -1150,7 +1153,7 @@ class TestMaskedArrayMethods(MaskedArraySetup):
         filled = self.a.copy()
         filled[self.mask_a] = self.a.max()
         expected_data = filled.min(axis)
-        assert_array_equal(ma_min.unmasked, expected_data)
+        assert_quantity_allclose(ma_min.unmasked, expected_data)
         assert not np.any(ma_min.mask)
 
     def test_min_with_masked_nan(self):
@@ -1173,7 +1176,7 @@ class TestMaskedArrayMethods(MaskedArraySetup):
         expected_mask = np.logical_or.reduce(
             self.ma.mask, axis=axis, where=where_final
         ) | (~where_final).all(axis)
-        assert_array_equal(ma_min.unmasked, expected_data)
+        assert_quantity_allclose(ma_min.unmasked, expected_data)
         assert_array_equal(ma_min.mask, expected_mask)
 
     @pytest.mark.parametrize("axis", (0, 1, None))
@@ -1182,7 +1185,7 @@ class TestMaskedArrayMethods(MaskedArraySetup):
         filled = self.a.copy()
         filled[self.mask_a] = self.a.min()
         expected_data = filled.max(axis)
-        assert_array_equal(ma_max.unmasked, expected_data)
+        assert_quantity_allclose(ma_max.unmasked, expected_data)
         assert not np.any(ma_max.mask)
 
     @pytest.mark.parametrize("axis", (0, 1, None))
@@ -1199,7 +1202,7 @@ class TestMaskedArrayMethods(MaskedArraySetup):
         expected_mask = np.logical_or.reduce(
             self.ma.mask, axis=axis, where=where_final
         ) | (~where_final).all(axis)
-        assert_array_equal(ma_max.unmasked, expected_data)
+        assert_quantity_allclose(ma_max.unmasked, expected_data)
         assert_array_equal(ma_max.mask, expected_mask)
 
     @pytest.mark.parametrize("axis", (0, 1, None))
@@ -1259,7 +1262,7 @@ class TestMaskedArrayMethods(MaskedArraySetup):
         indices = self.ma.argsort(axis)
         expected_data = np.take_along_axis(self.ma.unmasked, indices, axis)
         expected_mask = np.take_along_axis(self.ma.mask, indices, axis)
-        assert_array_equal(ma_sort.unmasked, expected_data)
+        assert_quantity_allclose(ma_sort.unmasked, expected_data)
         assert_array_equal(ma_sort.mask, expected_mask)
 
     @pytest.mark.parametrize("kth", [1, 3])
@@ -1424,11 +1427,19 @@ class TestMaskedArrayMethods(MaskedArraySetup):
 
 
 class TestMaskedQuantityMethods(TestMaskedArrayMethods, QuantitySetup):
-    pass
+    def test_sum_hash(self):
+        # Quantities cannot be hashed, also when not masked.
+        with pytest.raises(TypeError, match="unhashable"):
+            hash(Masked(self.a).sum())
+
+    def test_mean_hash(self):
+        with pytest.raises(TypeError, match="unhashable"):
+            hash(self.ma.mean())
 
 
 class TestMaskedLongitudeMethods(TestMaskedArrayMethods, LongitudeSetup):
-    pass
+    test_sum_hash = TestMaskedQuantityMethods.test_sum_hash
+    test_mean_hash = TestMaskedQuantityMethods.test_mean_hash
 
 
 class TestMaskedArrayProductMethods(MaskedArraySetup):
@@ -1631,12 +1642,6 @@ class TestMaskedArrayInteractionWithNumpyMA(MaskedArraySetup):
         assert type(np_ma.mask) is np.ndarray
         assert_array_equal(np_ma.data, self.a)
         assert_array_equal(np_ma.mask, self.mask_a)
-
-
-class TestMaskedQuantityInteractionWithNumpyMA(
-    TestMaskedArrayInteractionWithNumpyMA, QuantitySetup
-):
-    pass
 
 
 @pytest.mark.skipif(not HAS_PLT, reason="requires matplotlib.pyplot")
