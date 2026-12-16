@@ -43,6 +43,8 @@ from .structured import *
 from . import equivalencies, function
 from .equivalencies import *
 from .function import *
+from .quantity_helper import masked
+from .quantity_helper.masked import *
 
 __all__ = []
 __all__ += core.__all__
@@ -58,6 +60,7 @@ __all__ += misc.__all__
 __all__ += photometric.__all__
 __all__ += equivalencies.__all__
 __all__ += function.__all__
+__all__ += masked.__all__
 # We sort `__all__` for the docs. We use `globals` to avoid confusing any static
 # analysis tools.
 globals()["__all__"].sort()

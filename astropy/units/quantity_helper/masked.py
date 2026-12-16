@@ -1,0 +1,85 @@
+# Licensed under a 3-clause BSD style license - see LICENSE.rst
+"""Masked quantities, as quantities whose values are masked arrays.
+
+Importing this module registers `MaskedQuantity` with the
+`~astropy.utils.masked.Masked` factory, which then builds the masked versions
+of all quantity classes on it (e.g. ``Masked(Angle)``).
+"""
+
+import numpy as np
+
+from astropy.units.quantity import Quantity
+from astropy.utils.masked import Masked, get_data_and_mask
+
+__all__ = ["MaskedQuantity"]
+
+
+class MaskedQuantity(Quantity, Masked, base_cls=Quantity, data_cls=Quantity):
+    """A quantity whose value is a masked array.
+
+    Operations go to the namespace of the value, and the masked array carries
+    the mask through them. Masked values are numpy arrays.
+    """
+
+    def __new__(cls, *args, mask=None, copy=None, **kwargs):
+        if not args and not kwargs and mask is None:
+            # Unpickling creates an empty instance and then sets its state.
+            return object.__new__(cls)
+
+        if args:
+            value, value_mask = get_data_and_mask(args[0])
+            args = (value, *args[1:])
+
+            if value_mask is not None:
+                mask = value_mask if mask is None else mask | value_mask
+
+        data = cls._data_cls(*args, copy=copy, **kwargs)
+
+        return cls.from_unmasked(data, mask, copy=False)
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        # The masked versions of quantity classes are set up in __new__, also
+        # where their data class has its own __init__.
+        cls.__init__ = MaskedQuantity.__init__
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    @classmethod
+    def from_unmasked(cls, data, mask=None, copy=None):
+        if not isinstance(data, Quantity):
+            data = Quantity(data, copy=copy)
+
+        if not isinstance(data.value, np.ndarray):
+            raise TypeError("masked quantities need numpy arrays as values.")
+
+        value = Masked(data.value, mask=False if mask is None else mask, copy=copy)
+        result = cls._new(value, data.unit)
+        result._copy_metadata(data)
+
+        return result
+
+    def _get_mask(self):
+        return self._value.mask
+
+    def _set_mask(self, mask, copy=False):
+        self._value._set_mask(mask, copy=copy)
+
+    mask = property(_get_mask, _set_mask)
+
+    @property
+    def unmasked(self):
+        result = self._data_cls._new(self._value.unmasked, self._unit)
+        result._copy_metadata(self)
+
+        return result
+
+    def copy(self):
+        return self._new_like(self._value.copy(), propagate_info=True)
+
+    def __setitem__(self, item, value):
+        if value is np.ma.masked or value is np.ma.nomask:
+            self._value[item] = value
+        else:
+            super().__setitem__(item, value)
