@@ -238,7 +238,12 @@ class Pix2SkyProjection(Projection):
 
     def evaluate(self, x, y, *args, **kwargs):
         self._update_prj()
-        return self._prj.prjx2s(x, y)
+
+        # The projection takes values in degrees.
+        return self._prj.prjx2s(
+            u.Quantity(x, u.deg, copy=False).value,
+            u.Quantity(y, u.deg, copy=False).value,
+        )
 
     @property
     def inverse(self):
@@ -284,7 +289,12 @@ class Sky2PixProjection(Projection):
 
     def evaluate(self, phi, theta, *args, **kwargs):
         self._update_prj()
-        return self._prj.prjs2x(phi, theta)
+
+        # The projection takes values in degrees.
+        return self._prj.prjs2x(
+            u.Quantity(phi, u.deg, copy=False).value,
+            u.Quantity(theta, u.deg, copy=False).value,
+        )
 
     @property
     def inverse(self):
@@ -870,8 +880,8 @@ class Pix2Sky_PlateCarree(Pix2SkyProjection, Cylindrical):
     @staticmethod
     def evaluate(x, y):
         # The intermediate variables are only used here for clarity
-        phi = np.array(x)
-        theta = np.array(y)
+        phi = u.Quantity(x, u.deg).value
+        theta = u.Quantity(y, u.deg).value
         return phi, theta
 
 
@@ -889,8 +899,8 @@ class Sky2Pix_PlateCarree(Sky2PixProjection, Cylindrical):
     @staticmethod
     def evaluate(phi, theta):
         # The intermediate variables are only used here for clarity
-        x = np.array(phi)
-        y = np.array(theta)
+        x = u.Quantity(phi, u.deg).value
+        y = u.Quantity(theta, u.deg).value
         return x, y
 
 

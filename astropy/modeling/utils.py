@@ -328,6 +328,9 @@ def quantity_asanyarray(a: Sequence[u.Quantity]) -> u.Quantity: ...
 def quantity_asanyarray[DT: np.generic](
     a: Sequence[int] | Sequence[u.Quantity], dtype: DT | None = None
 ) -> NDArray[np.integer] | NDArray[DT] | u.Quantity:
+    if isinstance(a, u.Quantity):
+        return a if dtype is None else a.astype(dtype, copy=False)
+
     if (
         not isinstance(a, np.ndarray)
         and not np.isscalar(a)
