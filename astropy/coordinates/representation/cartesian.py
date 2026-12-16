@@ -50,7 +50,7 @@ class CartesianRepresentation(BaseRepresentation):
         self, x, y=None, z=None, unit=None, xyz_axis=None, differentials=None, copy=True
     ):
         if y is None and z is None:
-            if isinstance(x, np.ndarray) and x.dtype.kind not in "OV":
+            if isinstance(x, (np.ndarray, u.Quantity)) and x.dtype.kind not in "OV":
                 # Short-cut for 3-D array input.
                 x = u.Quantity(x, unit, copy=copy, subok=True)
                 # Keep a link to the array with all three coordinates
@@ -337,7 +337,7 @@ class CartesianDifferential(BaseDifferential):
 
     def __init__(self, d_x, d_y=None, d_z=None, unit=None, xyz_axis=None, copy=True):  # ruff: ignore[PLR0917]
         if d_y is None and d_z is None:
-            if isinstance(d_x, np.ndarray) and d_x.dtype.kind not in "OV":
+            if isinstance(d_x, (np.ndarray, u.Quantity)) and d_x.dtype.kind not in "OV":
                 # Short-cut for 3-D array input.
                 d_x = u.Quantity(d_x, unit, copy=copy, subok=True)
                 # Keep a link to the array with all three coordinates
