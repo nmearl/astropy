@@ -5,7 +5,7 @@ Helpers for overriding numpy functions in
 
 import numpy as np
 
-from astropy.units.quantity_helper.function_helpers import FunctionAssigner
+from astropy.utils.shapes import FunctionAssigner
 
 # TODO: Fill this in with functions that don't make sense for times
 UNSUPPORTED_FUNCTIONS = {}

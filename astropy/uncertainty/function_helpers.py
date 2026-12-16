@@ -12,7 +12,7 @@ are interpreted.
 
 import numpy as np
 
-from astropy.units.quantity_helper.function_helpers import FunctionAssigner
+from astropy.utils.shapes import FunctionAssigner
 
 # This module should not really be imported, but we define __all__
 # such that sphinx can typeset the functions with docstrings.
