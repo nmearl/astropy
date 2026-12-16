@@ -446,6 +446,9 @@ class TestSetitem:
         with pytest.raises(u.UnitConversionError):
             a[0] = Quantity(1.0, u.s)
 
+        with pytest.raises(TypeError, match="Unsupported type"):
+            a[0] = object()
+
     def test_integer_precision(self):
         a = Quantity([1, 2], u.m, dtype=np.int64)
         a[0] = Quantity(300.0, u.cm)

@@ -904,6 +904,7 @@ def close(a, b, rtol=1e-05, atol=1e-08, *args, **kwargs):
     (a, b), unit = _quantities2arrays(a, b, unit_from_first=True)
     # Allow number without a unit as having the unit.
     atol = _interpret_tol(atol, unit)
+    rtol = _interpret_tol(rtol, dimensionless_unscaled)
 
     return (a, b, rtol, atol) + args, kwargs, None, None
 

@@ -289,7 +289,12 @@ def _to_unit(value, unit):
         try:
             arbitrary = can_have_arbitrary_unit(value)
         except TypeError:
-            arbitrary = False
+            # Values that cannot be compared with 0 (i.e. object that are not
+            # numbers or arrays) are not supported.
+            raise TypeError(
+                f"Unsupported type for a quantity with unit '{unit}': "
+                f"'{type(value).__name__}'"
+            ) from None
 
         if not arbitrary:
             raise
