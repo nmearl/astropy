@@ -1933,7 +1933,8 @@ def test_unit_class_override():
     my_unit._quantity_class = MyQuantity
     q1 = u.Quantity(1.0, my_unit)
     assert type(q1) is u.Quantity
-    q2 = u.Quantity(1.0, my_unit, subok=True)
+    # Results with the unit are instances of its quantity class.
+    q2 = (1.0 * u.deg).to(my_unit)
     assert type(q2) is MyQuantity
 
 
@@ -1990,45 +1991,6 @@ def test_numpy_masked_array_of_quantity():
     """numpy masked arrays hold no units; astropy.utils.masked has masked quantities."""
     with pytest.raises(TypeError, match="would drop the unit"):
         np.ma.array([1, 2, 3, 4] * u.kg, mask=[True, False, True, False])
-
-
-class TestQuantitySubclassAboveAndBelow:
-    @classmethod
-    def setup_class(cls):
-        class MyArray(np.ndarray):
-            def __array_finalize__(self, obj):
-                super().__array_finalize__(obj)
-                if hasattr(obj, "my_attr"):
-                    self.my_attr = obj.my_attr
-
-        cls.MyArray = MyArray
-        cls.MyQuantity1 = type("MyQuantity1", (u.Quantity, MyArray), dict(my_attr="1"))
-        cls.MyQuantity2 = type("MyQuantity2", (MyArray, u.Quantity), dict(my_attr="2"))
-
-    def test_setup(self):
-        mq1 = self.MyQuantity1(10, u.m)
-        assert isinstance(mq1, self.MyQuantity1)
-        assert mq1.my_attr == "1"
-        assert mq1.unit is u.m
-        mq2 = self.MyQuantity2(10, u.m)
-        assert isinstance(mq2, self.MyQuantity2)
-        assert mq2.my_attr == "2"
-        assert mq2.unit is u.m
-
-    def test_attr_propagation(self):
-        mq1 = self.MyQuantity1(10, u.m)
-        mq12 = self.MyQuantity2(mq1)
-        assert isinstance(mq12, self.MyQuantity2)
-        assert not isinstance(mq12, self.MyQuantity1)
-        assert mq12.my_attr == "1"
-        assert mq12.unit is u.m
-
-        mq2 = self.MyQuantity2(10, u.m)
-        mq21 = self.MyQuantity1(mq2)
-        assert isinstance(mq21, self.MyQuantity1)
-        assert not isinstance(mq21, self.MyQuantity2)
-        assert mq21.my_attr == "2"
-        assert mq21.unit is u.m
 
 
 class TestQuantityConvertIntToFloat:

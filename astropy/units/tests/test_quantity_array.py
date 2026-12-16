@@ -2021,6 +2021,20 @@ class TestSubclasses:
         assert a.to(u.cm).info.name == "distance"
         assert (a * 2).info.name is None
 
+    def test_default_equivalencies(self, xp):
+        class Spectral(Quantity):
+            _equivalencies = u.spectral()
+
+        a = Spectral(xp.asarray([1.0, 2.0]), u.m)
+        result = a.to(u.Hz)
+
+        assert type(result) is Spectral
+        assert_quantity(result, [299792458.0, 149896229.0], u.Hz, xp)
+        assert_allclose(to_numpy(result.to_value(u.m)), [1.0, 2.0])
+
+        with pytest.raises(u.UnitConversionError):
+            a.to(u.Hz, equivalencies=None)
+
 
 class TestEquivalencies:
     def test_enabled_equivalencies(self, xp, ns):
