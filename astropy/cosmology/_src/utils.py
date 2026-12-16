@@ -117,7 +117,7 @@ def aszarr(
     elif isinstance(z, np.ndarray):
         return z
 
-    return Quantity(z, cu.redshift, copy=None, subok=True).view(np.ndarray)
+    return Quantity(z, cu.redshift, copy=None).value
 
 
 # ===================================================================

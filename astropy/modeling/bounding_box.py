@@ -12,7 +12,7 @@ from typing import Any, NamedTuple, Self
 
 import numpy as np
 
-from astropy.units import Quantity, UnitBase
+from astropy.units import UnitBase
 
 from .utils import quantity_asanyarray
 
@@ -541,7 +541,7 @@ class _BoundingDomain(abc.ABC):
         List containing filled in output values and units
         """
         if valid_outputs_unit is not None:
-            return Quantity(outputs, valid_outputs_unit, copy=None, subok=True)
+            return outputs << valid_outputs_unit
 
         return outputs
 
