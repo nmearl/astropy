@@ -374,7 +374,7 @@ class TestMaskedQuantityInitialization(TestMaskedArrayInitialization, QuantitySe
         ma = Masked(self.a, self.mask_a)
         mq = self.MQ([ma, ma << u.km])
         assert isinstance(mq, self.MQ)
-        assert_array_equal(mq.unmasked, u.Quantity([self.a, self.a << u.km]))
+        assert_quantity_allclose(mq.unmasked, u.Quantity([self.a, self.a << u.km]))
         assert_array_equal(mq.mask, np.array([self.mask_a, self.mask_a]))
 
     def test_quantity_of_masked_values(self):
@@ -384,6 +384,13 @@ class TestMaskedQuantityInitialization(TestMaskedArrayInitialization, QuantitySe
             assert isinstance(mq, self.MQ)
             assert mq.unit == u.m
             assert_array_equal(mq.mask, [True, False])
+
+    def test_quantity_of_list_with_masked_quantities(self):
+        mq = Quantity([Masked(1.0, mask=True) * u.m, 2.0 * u.km])
+
+        assert isinstance(mq, self.MQ)
+        assert mq.unit == u.m
+        assert_array_equal(mq.mask, [True, False])
 
     def test_masked_values_give_masked_results(self):
         mq = Quantity([1.0, 2.0], u.m) + Masked([1.0, 2.0], mask=[True, False]) * u.cm

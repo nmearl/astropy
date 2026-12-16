@@ -316,6 +316,21 @@ def _is_quantity_list(value):
     )
 
 
+def _stack_quantities(quantities):
+    """The quantities in a list or tuple, stacked into one quantity."""
+    elements = [Quantity(q, dtype=None, copy=None) for q in quantities]
+
+    return elements[0].__array_namespace__().stack(elements)
+
+
+def _is_masked(value):
+    """Whether ``value`` is masked, or a list or tuple of quantities with masks."""
+    if _is_quantity_list(value):
+        return any(isinstance(v, Masked) for v in value)
+
+    return isinstance(value, Masked)
+
+
 def _parse_string(string, cls):
     """The value and unit (or `None`) of a quantity given as a string."""
     try:
@@ -503,7 +518,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
     def __new__(cls, *args, **kwargs):
         # Quantities with masked values are instances of the masked class.
-        if args and isinstance(args[0], Masked) and not issubclass(cls, Masked):
+        if args and _is_masked(args[0]) and not issubclass(cls, Masked):
             return Masked(cls)(*args, **kwargs)
 
         return super().__new__(cls)
@@ -523,8 +538,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             copy = None
 
         if _is_quantity_list(value):
-            elements = [Quantity(v, dtype=None, copy=None) for v in value]
-            value = elements[0].__array_namespace__().stack(elements)
+            value = _stack_quantities(value)
             copy = None
 
         value_unit = None

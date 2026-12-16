@@ -8,7 +8,12 @@ of all quantity classes on it (e.g. ``Masked(Angle)``).
 
 import numpy as np
 
-from astropy.units.quantity import Quantity, QuantityInfo
+from astropy.units.quantity import (
+    Quantity,
+    QuantityInfo,
+    _is_quantity_list,
+    _stack_quantities,
+)
 from astropy.utils.masked import Masked, get_data_and_mask
 from astropy.utils.masked.core import MaskedArraySubclassInfo
 
@@ -46,7 +51,13 @@ class MaskedQuantity(Quantity, Masked, base_cls=Quantity, data_cls=Quantity):
             return object.__new__(cls)
 
         if args:
-            value, value_mask = get_data_and_mask(args[0])
+            value = args[0]
+
+            if _is_quantity_list(value):
+                # Stacked first, keeping the masks of the elements.
+                value = _stack_quantities(value)
+
+            value, value_mask = get_data_and_mask(value)
             args = (value, *args[1:])
 
             if value_mask is not None:
