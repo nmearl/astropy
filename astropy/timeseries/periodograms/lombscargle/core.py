@@ -21,7 +21,7 @@ def get_unit(obj):
 
 
 def strip_units(*arrs):
-    strip = lambda a: None if a is None else np.asarray(a)
+    strip = lambda a: None if a is None else np.asarray(getattr(a, "value", a))
     if len(arrs) == 1:
         return strip(arrs[0])
     else:
@@ -160,7 +160,8 @@ class LombScargle(BasePeriodogram):
         return t, y, dy
 
     def _validate_frequency(self, frequency):
-        frequency = np.asanyarray(frequency)
+        if not has_units(frequency):
+            frequency = np.asanyarray(frequency)
 
         if has_units(self._trel):
             frequency = units.Quantity(frequency)
@@ -174,7 +175,8 @@ class LombScargle(BasePeriodogram):
         return frequency
 
     def _validate_t(self, t):
-        t = np.asanyarray(t)
+        if not has_units(t):
+            t = np.asanyarray(t)
 
         if has_units(self._trel):
             t = units.Quantity(t)
@@ -566,6 +568,8 @@ class LombScargle(BasePeriodogram):
         model_parameters
         offset
         """
+        frequency = strip_units(self._validate_frequency(frequency))
+
         if t is None:
             t, dy = strip_units(self._trel, self.dy)
         else:

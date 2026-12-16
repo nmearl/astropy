@@ -23,7 +23,7 @@ def get_unit(obj):
 
 
 def strip_units(*arrs):
-    strip = lambda a: None if a is None else np.asarray(a)
+    strip = lambda a: None if a is None else np.asarray(getattr(a, "value", a))
     if len(arrs) == 1:
         return strip(arrs[0])
     else:
@@ -467,6 +467,8 @@ class LombScargleMultiband(LombScargle):
         model_parameters
         offset
         """
+        frequency = strip_units(self._validate_frequency(frequency))
+
         if t_fit is None:
             t_fit, dy = strip_units(self._trel, self.dy)
         else:
@@ -652,7 +654,7 @@ class LombScargleMultiband(LombScargle):
         model
         offset
         """
-        frequency = self._validate_frequency(frequency)
+        frequency = strip_units(self._validate_frequency(frequency))
         t, y, dy = strip_units(self._trel, self.y, self.dy)
 
         if self.center_data:
