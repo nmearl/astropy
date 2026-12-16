@@ -315,7 +315,7 @@ def test_invalid_scale():
 def test_invalid_array_op(op):
     # see https://github.com/astropy/astropy/issues/12836
     with pytest.raises(
-        TypeError, match="The value must be a valid Python or Numpy numeric type"
+        TypeError, match="The value must be a valid Python or numpy numeric type"
     ):
         op(np.array(["cat"]), u.one)
 

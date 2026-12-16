@@ -343,13 +343,7 @@ class TestQuantityTrigonometricFuncs:
         # Non-quantity input should be treated as dimensionless and thus cannot
         # be converted to radians.
         out = u.Quantity(0)
-        with pytest.raises(
-            AttributeError,
-            match=(
-                "'NoneType' object has no attribute '_get_converter'"
-                ".*\n.*treated as dimensionless"
-            ),
-        ):
+        with pytest.raises(u.UnitTypeError, match="angle units"):
             np.sin(0.5, out=out)
 
         # Except if we have the right equivalency in place.

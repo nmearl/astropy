@@ -954,7 +954,21 @@ def array_ufunc(function, method, *inputs, **kwargs):
         # plain boolean array.
         return NotImplemented
 
-    converters, unit = _converters_and_unit(function, method, inputs)
+    try:
+        converters, unit = _converters_and_unit(function, method, inputs)
+    except UnitsError:
+        if (
+            function not in (np.equal, np.not_equal)
+            or outputs is not None
+            or isinstance(inputs[0], _quantity.Quantity)
+        ):
+            raise
+
+        # numpy evaluates, e.g., np.int64(10) == 10 * u.m with these ufuncs.
+        # Quantities that cannot be compared are not equal, as for the
+        # operators of quantities.
+        return function is np.not_equal
+
     units = unit if function.nout > 1 else (unit,)
 
     if outputs is not None:

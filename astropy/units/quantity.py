@@ -983,31 +983,32 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             "logarithmic units and temperatures. Use explicit comparisons."
         )
 
-    def _python_scalar(self, kind):
+    def _python_scalar(self):
         try:
             return self.to_value(dimensionless_unscaled)
         except UnitsError:
             raise TypeError(
                 "only dimensionless scalar quantities can be converted to "
-                f"Python {kind}s"
+                "Python scalars"
             ) from None
 
     def __float__(self):
-        return float(self._python_scalar("float"))
+        return float(self._python_scalar())
 
     def __int__(self):
-        return int(self._python_scalar("int"))
+        return int(self._python_scalar())
 
     def __complex__(self):
-        return complex(self._python_scalar("complex"))
+        return complex(self._python_scalar())
 
     def __index__(self):
         # No scaling for indices.
-        if self._unit.is_unity():
+        if self._unit.is_unity() and _is_integral(self._value):
             return self._value.__index__()
 
         raise TypeError(
-            "only integer dimensionless scalar quantities can be converted to an index"
+            "only integer dimensionless scalar quantities can be converted to "
+            "a Python index"
         )
 
     def __dir__(self):
@@ -1125,10 +1126,8 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
     def _scale_to_value(self, unit):
         """This quantity in ``unit``, with the scale of ``unit`` moved into the value."""
-        value = self._value
-
-        if unit.scale != 1.0:
-            value = _namespace.apply_converter(value, float(unit.scale))
+        # The result is a copy, also for a scale of 1.
+        value = _namespace.apply_converter(self._value, float(unit.scale))
 
         unit = CompositeUnit(1, unit.bases, unit.powers, _error_check=False)
 
