@@ -139,7 +139,7 @@ class TestStructuredQuantity:
 
 
 class TestQuantitySubclass:
-    """Regression test for gh-14514: _new_view should __array_finalize__.
+    """Regression test for gh-14514: results should copy subclass attributes.
 
     But info should be propagated only for slicing, etc.
     """
@@ -147,10 +147,10 @@ class TestQuantitySubclass:
     @classmethod
     def setup_class(cls):
         class MyQuantity(u.Quantity):
-            def __array_finalize__(self, obj):
-                super().__array_finalize__(obj)
-                if hasattr(obj, "swallow"):
-                    self.swallow = obj.swallow
+            def _copy_metadata(self, source):
+                super()._copy_metadata(source)
+                if hasattr(source, "swallow"):
+                    self.swallow = source.swallow
 
         cls.my_q = MyQuantity([10.0, 20.0], u.m / u.s)
         cls.my_q.swallow = "African"

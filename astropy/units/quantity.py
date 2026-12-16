@@ -489,6 +489,10 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
     # Whether the values in other units are attributes (e.g. angle.degree).
     _include_easy_conversion_members = False
 
+    # Equivalencies for conversions without given equivalencies. Subclasses
+    # can set these.
+    _equivalencies = []
+
     # A __dict__ for info and attributes of subclasses, and __weakref__ for info.
     __slots__ = ("__dict__", "__weakref__", "_unit", "_value")
 
@@ -1094,6 +1098,9 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
     def _to_value(self, unit, equivalencies):
         if unit is self._unit:
             return self._value
+
+        if equivalencies == []:
+            equivalencies = self._equivalencies
 
         if isinstance(self._unit, StructuredUnit):
             # Conversion is field by field. A plain unit applies to each field.
