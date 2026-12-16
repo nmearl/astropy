@@ -745,6 +745,18 @@ class MaskedNDArray(Masked, np.ndarray, base_cls=np.ndarray, data_cls=np.ndarray
         if "info" in obj.__dict__:
             self.info = obj.info
 
+    def __reduce__(self):
+        # The state of an ndarray does not include the mask and info, which
+        # are in the __dict__.
+        reconstruct, arguments, state = super().__reduce__()
+
+        return reconstruct, arguments, (state, self.__dict__)
+
+    def __setstate__(self, state):
+        ndarray_state, own_state = state
+        super().__setstate__(ndarray_state)
+        self.__dict__.update(own_state)
+
     @property
     def shape(self):
         """The shape of the data and the mask.

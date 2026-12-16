@@ -11,6 +11,15 @@ from astropy.units import Quantity
 from astropy.utils.masked import Masked
 
 
+def test_masked_ndarray_pickle():
+    m = Masked([1.0, 2.0, 3.0], mask=[True, False, False])
+
+    m2 = pickle.loads(pickle.dumps(m))
+
+    np.testing.assert_array_equal(m2.unmasked, [1.0, 2.0, 3.0])
+    np.testing.assert_array_equal(m2.mask, [True, False, False])
+
+
 @pytest.mark.parametrize(
     "data",
     [
@@ -29,8 +38,8 @@ def test_masked_pickle(data):
 
     m2 = pickle.loads(pickle.dumps(m))
 
-    np.testing.assert_array_equal(m.unmasked, m2.unmasked)
-    np.testing.assert_array_equal(m.mask, m2.mask)
+    assert np.all(m2.unmasked == m.unmasked)
+    np.testing.assert_array_equal(m2.mask, m.mask)
 
     assert m.unit == m2.unit
     assert type(m) is type(m2)
