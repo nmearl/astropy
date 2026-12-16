@@ -3214,6 +3214,18 @@ class TestMethodArguments:
         assert result.info.name == "x"
         assert_allclose(a.take([0, 4], mode="wrap").value, [1.0, 2.0])
 
+    def test_argsort(self):
+        # Tables sort quantity columns with kind="stable".
+        a = Quantity([3.0, 1.0, 3.0, 2.0], u.m)
+
+        assert_array_equal(a.argsort(kind="stable"), [1, 3, 0, 2])
+
+        value = np.array([(1.0, 2.0), (0.0, 3.0)], dtype=[("a", "f8"), ("b", "f8")])
+        s = Quantity(value, u.Unit("(m, s)"))
+
+        assert_array_equal(s.argsort(order="a"), [1, 0])
+        assert_array_equal(s.argsort(order="b"), [0, 1])
+
     def test_dtype(self):
         a = Quantity([1, 2, 3, 4], u.m, dtype=int)
 
