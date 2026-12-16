@@ -566,7 +566,7 @@ class BaseColumn(_ColumnGetitemShim, np.ndarray):
                 name = data.name
         elif isinstance(data, Quantity):
             if unit is None:
-                self_data = np.array(data, dtype=dtype, copy=copy)
+                self_data = np.array(data.value, dtype=dtype, copy=copy)
                 unit = data.unit
             else:
                 self_data = Quantity(data, unit, dtype=dtype, copy=copy).value
@@ -1184,9 +1184,7 @@ class BaseColumn(_ColumnGetitemShim, np.ndarray):
         # the Quantity initializer is used here because it correctly fails
         # if the column's values are non-numeric (like strings), while .view
         # will happily return a quantity with gibberish for numerical values
-        return Quantity(
-            self, self.unit, copy=False, dtype=self.dtype, order="A", subok=True
-        )
+        return Quantity(self, self.unit, copy=False, dtype=self.dtype)
 
     def to(self, unit: UnitLike, equivalencies: list = [], **kwargs) -> Quantity:
         """
