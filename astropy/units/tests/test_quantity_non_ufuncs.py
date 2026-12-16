@@ -17,11 +17,11 @@ from astropy.units.quantity_helper.function_helpers import (
     DISPATCHED_FUNCTIONS,
     FUNCTION_HELPERS,
     IGNORED_FUNCTIONS,
-    SUBCLASS_SAFE_FUNCTIONS,
     SUPPORTED_NEP35_FUNCTIONS,
     TBD_FUNCTIONS,
     UNSUPPORTED_FUNCTIONS,
 )
+from astropy.units.quantity_helper.numpy_compat import DISPATCHED, FUNCTIONS
 from astropy.utils.compat import NUMPY_LT_2_1, NUMPY_LT_2_2, NUMPY_LT_2_4, NUMPY_LT_2_6
 
 # Tests of numpy-specific behavior, for the compatibility layer.
@@ -2780,13 +2780,7 @@ class TestFunctionHelpersCompleteness:
         "one, two",
         list(
             itertools.combinations(
-                (
-                    SUBCLASS_SAFE_FUNCTIONS,
-                    UNSUPPORTED_FUNCTIONS,
-                    set(FUNCTION_HELPERS.keys()),
-                    set(DISPATCHED_FUNCTIONS.keys()),
-                ),
-                2,
+                (UNSUPPORTED_FUNCTIONS, set(FUNCTIONS), set(DISPATCHED)), 2
             ),
         ),
     )
@@ -2794,13 +2788,15 @@ class TestFunctionHelpersCompleteness:
         assert not one.intersection(two)
 
     def test_all_included(self):
-        included_in_helpers = (
-            SUBCLASS_SAFE_FUNCTIONS
-            | UNSUPPORTED_FUNCTIONS
-            | set(FUNCTION_HELPERS.keys())
-            | set(DISPATCHED_FUNCTIONS.keys())
-        )
+        included_in_helpers = UNSUPPORTED_FUNCTIONS | set(FUNCTIONS) | set(DISPATCHED)
         assert all_wrapped_functions == included_in_helpers
+
+    def test_helpers_are_used(self):
+        # The helpers of function_helpers are in the tables of numpy_compat.
+        assert all(FUNCTIONS[f] is helper for f, helper in FUNCTION_HELPERS.items())
+        assert all(
+            DISPATCHED[f] is helper for f, helper in DISPATCHED_FUNCTIONS.items()
+        )
 
     def test_ignored_are_untested(self):
         assert IGNORED_FUNCTIONS | TBD_FUNCTIONS == untested_functions

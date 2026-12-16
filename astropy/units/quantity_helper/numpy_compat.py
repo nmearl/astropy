@@ -8,7 +8,6 @@ import math
 import numbers
 
 import numpy as np
-from numpy.lib import recfunctions as rfn
 
 from astropy.units import quantity as _quantity
 from astropy.units.core import dimensionless_unscaled
@@ -55,7 +54,7 @@ from .rules import (
 __all__ = ["array_ufunc"]
 
 # The ufuncs that have a rule, with the name of the rule. Others use the
-# ufunc helpers of the old Quantity class.
+# ufunc helpers in helpers.py.
 UFUNC_RULES = {
     getattr(np, name): name
     for name in (*UNARY_RULES, *BINARY_RULES)
@@ -687,124 +686,14 @@ FUNCTIONS = {
     np.lexsort: _lexsort,
     np.average: _average,
     np.trapezoid: _trapezoid,
-    **{
-        function: FUNCTION_HELPERS[function]
-        for function in (
-            np.concatenate,
-            np.putmask,
-            np.linalg.svd,
-            np.append,
-            np.insert,
-            np.where,
-            np.choose,
-            np.select,
-            np.copy,
-            np.real_if_close,
-            np.sort_complex,
-            np.resize,
-            np.tril,
-            np.triu,
-            np.fft.fftshift,
-            np.fft.ifftshift,
-            np.pad,
-            np.nan_to_num,
-            np.place,
-            np.copyto,
-            np.linalg.inv,
-            np.linalg.tensorinv,
-            np.linalg.pinv,
-            np.linalg.det,
-            np.linalg.solve,
-            np.linalg.tensorsolve,
-            np.linalg.lstsq,
-            np.linalg.matrix_rank,
-            np.linalg.matrix_power,
-            np.linalg.cholesky,
-            np.linalg.qr,
-            np.linalg.eig,
-            np.linalg.eigh,
-            np.linalg.eigvals,
-            np.linalg.eigvalsh,
-            np.fft.fft,
-            np.fft.ifft,
-            np.fft.rfft,
-            np.fft.irfft,
-            np.fft.fft2,
-            np.fft.ifft2,
-            np.fft.rfft2,
-            np.fft.irfft2,
-            np.fft.fftn,
-            np.fft.ifftn,
-            np.fft.rfftn,
-            np.fft.irfftn,
-            np.fft.hfft,
-            np.fft.ihfft,
-            np.histogram,
-            np.histogram2d,
-            np.histogramdd,
-            np.histogram_bin_edges,
-            np.bincount,
-            np.digitize,
-            np.unique,
-            np.intersect1d,
-            np.union1d,
-            np.setdiff1d,
-            np.setxor1d,
-            np.isin,
-            np.isclose,
-            np.allclose,
-            np.count_nonzero,
-            np.interp,
-            np.gradient,
-            np.sinc,
-            np.diag,
-            np.argpartition,
-            np.geomspace,
-            np.logspace,
-            np.arange,
-            np.empty,
-            np.ones,
-            np.zeros,
-            np.full,
-            np.array,
-            np.asarray,
-            np.asanyarray,
-            np.ascontiguousarray,
-            np.asfortranarray,
-            np.require,
-            np.frombuffer,
-            np.fromfile,
-            np.fromiter,
-            np.fromstring,
-            np.identity,
-            np.eye,
-            np.tri,
-            np.genfromtxt,
-            np.loadtxt,
-            rfn.structured_to_unstructured,
-            rfn.unstructured_to_structured,
-            rfn.merge_arrays,
-        )
-    },
+    **FUNCTION_HELPERS,
 }
 
 # Functions with a helper that computes the result, giving the result, its unit,
 # and an output.
 DISPATCHED = {
     np.apply_along_axis: _apply_along_axis,
-    **{
-        function: DISPATCHED_FUNCTIONS[function]
-        for function in (
-            np.array_equal,
-            np.array_equiv,
-            np.unwrap,
-            np.block,
-            np.piecewise,
-            np.apply_over_axes,
-            np.array_repr,
-            np.array_str,
-        )
-    },
+    **DISPATCHED_FUNCTIONS,
     np.fromfunction: _fromfunction,
     np.array2string: _array2string,
 }
