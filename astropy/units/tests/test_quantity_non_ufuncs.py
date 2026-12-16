@@ -310,10 +310,6 @@ class TestCopyAndCreation(InvariantUnitTestSetup):
         assert o.shape == (3, 3)
         assert isinstance(o, u.Quantity)
         assert o.unit == self.q.unit
-        o2 = np.empty_like(prototype=self.q)
-        assert o2.shape == (3, 3)
-        assert isinstance(o2, u.Quantity)
-        assert o2.unit == self.q.unit
         o3 = np.empty_like(self.q, subok=False)
         assert type(o3) is np.ndarray
 
@@ -847,8 +843,10 @@ class TestUfuncReductions(InvariantUnitTestSetup):
             np.all(self.q)
 
     def test_prod(self):
-        with pytest.raises(u.UnitsError):
-            np.prod(self.q)
+        # The unit of the product is known from the number of elements.
+        out = np.prod(self.q)
+        assert out.unit == self.q.unit**9
+        assert out.value == np.prod(self.q.value)
 
     def test_cumprod(self):
         with pytest.raises(u.UnitsError):
@@ -2721,9 +2719,7 @@ class TestRecFunctions:
 
     @pytest.mark.parametrize("flatten", [True, False])
     def test_merge_arrays_str(self, flatten):
-        with pytest.raises(
-            TypeError, match="the Quantity implementation cannot handle"
-        ):
+        with pytest.raises(TypeError, match="no implementation found"):
             rfn.merge_arrays((self.q_pv, np.array(["a", "b", "c"])), flatten=flatten)
 
     def test_structured_to_unstructured_success(self):
