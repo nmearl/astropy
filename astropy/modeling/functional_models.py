@@ -2105,7 +2105,7 @@ class Const1D(Fittable1DModel):
             x = amplitude * np.ones_like(x, subok=False)
 
         if isinstance(amplitude, Quantity):
-            return Quantity(x, unit=amplitude.unit, copy=False, subok=True)
+            return x << amplitude.unit
         return x
 
     @staticmethod
@@ -2160,7 +2160,7 @@ class Const2D(Fittable2DModel):
             x = amplitude * np.ones_like(x, subok=False)
 
         if isinstance(amplitude, Quantity):
-            return Quantity(x, unit=amplitude.unit, copy=False, subok=True)
+            return x << amplitude.unit
         return x
 
     @property
@@ -2267,7 +2267,7 @@ class Ellipse2D(Fittable2DModel):
         result = np.select([in_ellipse], [amplitude])
 
         if isinstance(amplitude, Quantity):
-            return Quantity(result, unit=amplitude.unit, copy=False, subok=True)
+            return result << amplitude.unit
         return result
 
     @property
@@ -2354,7 +2354,7 @@ class Disk2D(Fittable2DModel):
         result = np.select([rr <= R_0**2], [amplitude])
 
         if isinstance(amplitude, Quantity):
-            return Quantity(result, unit=amplitude.unit, copy=False, subok=True)
+            return result << amplitude.unit
         return result
 
     @property
@@ -2480,7 +2480,7 @@ class Ring2D(Fittable2DModel):
         result = np.select([r_range], [amplitude])
 
         if isinstance(amplitude, Quantity):
-            return Quantity(result, unit=amplitude.unit, copy=False, subok=True)
+            return result << amplitude.unit
         return result
 
     @property
@@ -2668,7 +2668,7 @@ class Box2D(Fittable2DModel):
         result = np.select([np.logical_and(x_range, y_range)], [amplitude], 0)
 
         if isinstance(amplitude, Quantity):
-            return Quantity(result, unit=amplitude.unit, copy=False, subok=True)
+            return result << amplitude.unit
         return result
 
     @property
@@ -2769,7 +2769,7 @@ class Trapezoid1D(Fittable1DModel):
         result = np.select([range_a, range_b, range_c], [val_a, val_b, val_c])
 
         if isinstance(amplitude, Quantity):
-            return Quantity(result, unit=amplitude.unit, copy=False, subok=True)
+            return result << amplitude.unit
         return result
 
     @property
@@ -2839,7 +2839,7 @@ class TrapezoidDisk2D(Fittable2DModel):
         result = np.select([range_1, range_2], [val_1, val_2])
 
         if isinstance(amplitude, Quantity):
-            return Quantity(result, unit=amplitude.unit, copy=False, subok=True)
+            return result << amplitude.unit
         return result
 
     @property

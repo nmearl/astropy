@@ -436,7 +436,7 @@ class _ModelMeta(abc.ABCMeta):
                     # default is not a Quantity, attach the unit to the
                     # default.
                     if unit is not None:
-                        default = Quantity(default, unit, copy=None, subok=True)
+                        default = default << unit
                     kwargs.append((param_name, default))
             else:
                 args = ("self",) + tuple(pdict.keys())
@@ -2228,9 +2228,10 @@ class Model(metaclass=_ModelMeta):
             else:
                 return_units = self.return_units
 
+            units = [return_units.get(out_name) for out_name in self.outputs]
             outputs = tuple(
-                Quantity(out, return_units.get(out_name, None), subok=True)
-                for out, out_name in zip(outputs, self.outputs)
+                Quantity(out) if unit is None else out << unit
+                for out, unit in zip(outputs, units)
             )
         return outputs
 

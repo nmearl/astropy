@@ -313,7 +313,7 @@ class UnitsMapping(Model):
             if return_unit is None:
                 result.append(value)
             else:
-                result.append(Quantity(value, return_unit, subok=True))
+                result.append(value << return_unit)
 
         if self.n_outputs == 1:
             return result[0]
