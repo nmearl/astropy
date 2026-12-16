@@ -749,21 +749,21 @@ class TestStructuredMaskedQuantity(StructuredTestBaseWithUnits):
     def test_init(self):
         assert isinstance(self.mpv, Masked)
         assert isinstance(self.mpv, Quantity)
-        assert_array_equal(self.mpv.unmasked, self.qpv)
+        assert_array_equal(self.mpv.unmasked.value, self.qpv.value)
         assert_array_equal(self.mpv.mask, self.pv_mask)
 
     def test_slicing(self):
         mp = self.mpv["p"]
         assert isinstance(mp, Masked)
         assert isinstance(mp, Quantity)
-        assert_array_equal(mp.unmasked, self.qpv["p"])
+        assert_quantity_allclose(mp.unmasked, self.qpv["p"])
         assert_array_equal(mp.mask, self.pv_mask["p"])
 
     def test_conversion(self):
         mpv = self.mpv.to("AU,AU/day")
         assert isinstance(mpv, Masked)
         assert isinstance(mpv, Quantity)
-        assert_array_equal(mpv.unmasked, self.qpv.to("AU,AU/day"))
+        assert_array_equal(mpv.unmasked.value, self.qpv.to_value("AU,AU/day"))
         assert_array_equal(mpv.mask, self.pv_mask)
         assert np.all(mpv == self.mpv)
 
@@ -771,6 +771,6 @@ class TestStructuredMaskedQuantity(StructuredTestBaseWithUnits):
         mpv = self.mpv.si
         assert isinstance(mpv, Masked)
         assert isinstance(mpv, Quantity)
-        assert_array_equal(mpv.unmasked, self.qpv.si)
+        assert_array_equal(mpv.unmasked.value, self.qpv.si.value)
         assert_array_equal(mpv.mask, self.pv_mask)
         assert np.all(mpv == self.mpv)

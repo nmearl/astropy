@@ -3486,6 +3486,15 @@ class TestStructuredUnits:
         assert (a == b) is False
         assert (a != b) is True
 
+    def test_equality_with_one_unit(self):
+        # Structured values with a unit for all fields also compare as records.
+        dtype = [("p", "f8"), ("v", "f8")]
+        a = Quantity(np.array([(1.0, 2.0), (3.0, 4.0)], dtype), u.m)
+        b = Quantity(np.array([(100.0, 200.0), (3.0, 5.0)], dtype), u.cm)
+
+        assert_array_equal(a == b, [True, False])
+        assert_array_equal(a != b, [False, True])
+
     def test_recfunctions(self):
         from numpy.lib import recfunctions as rfn
 
