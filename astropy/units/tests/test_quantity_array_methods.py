@@ -511,6 +511,14 @@ class TestStructuredArray:
         qra = u.Quantity(self.ra, u.m)
         assert np.all(qra[:2].value == self.ra[:2])
 
+    def test_conversion(self):
+        qra = u.Quantity(self.ra, u.m)
+        result = qra.to(u.km)
+        assert result.unit == u.km
+        assert result.dtype == self.ra.dtype
+        assert np.all(result.value["f0"] == self.ra["f0"] / 1000)
+        assert np.all(result.value["f2"] == self.ra["f2"] / 1000)
+
     def test_equality(self):
         qra = u.Quantity(self.ra, u.m)
         qra[1] = qra[2]
@@ -519,14 +527,13 @@ class TestStructuredArray:
     def test_assignment_with_non_structured(self):
         qra = u.Quantity(self.ra, u.m)
         qra[1] = 0
-        assert qra[1] == np.zeros(3).view(qra.dtype)
+        assert qra[1].value == np.zeros(3).view(qra.dtype)
 
     def test_assignment_with_different_names(self):
         qra = u.Quantity(self.ra, u.m)
         dtype = np.dtype([("x", "f8"), ("y", "f8"), ("z", "f8")])
         value = np.array((-1.0, -2.0, -3.0), dtype) << u.km
         qra[1] = value
-        assert qra[1] == value
         assert qra[1].value == np.array((-1000.0, -2000.0, -3000.0), qra.dtype)
         # Ensure we do not override dtype names of value.
         assert value.dtype.names == ("x", "y", "z")

@@ -274,6 +274,9 @@ def _to_unit(value, unit):
     """The value of ``value`` in ``unit``, for storing in a quantity with that unit."""
     if _is_quantity_list(value):
         value = Quantity(value)
+    elif not isinstance(value, Quantity) and _unit_attribute(value) is not None:
+        # Objects with a unit attribute (e.g. table columns).
+        value = Quantity(value, dtype=None, copy=None)
 
     value, value_unit = _namespace.split(value)
 
