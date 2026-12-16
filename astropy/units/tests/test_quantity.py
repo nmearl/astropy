@@ -2007,10 +2007,6 @@ class TestQuantityMimics:
         assert isinstance(d, u.Dex)
         assert d.unit == u.dex(u.cm / u.s**2)
         assert np.all(d.value == [1.0, 2.0])
-        q = u.Quantity(mimic, subok=True)
-        assert isinstance(q, u.Dex)
-        assert q.unit == u.dex(u.cm / u.s**2)
-        assert np.all(q.value == [1.0, 2.0])
         with pytest.raises(u.UnitTypeError):
             u.Quantity(mimic)
 

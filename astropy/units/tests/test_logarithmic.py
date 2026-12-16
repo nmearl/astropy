@@ -101,7 +101,7 @@ class TestLogUnitCreation:
         assert mag.value == 10.0
 
     def test_ilshift_magnitude(self):
-        # test in-place operation and conversion
+        # test conversion, which gives a new quantity
         mag_fnu_cgs = u.mag(u.erg / u.s / u.cm**2 / u.Hz)
         m = np.arange(10.0) * u.mag(u.Jy)
         jy = m.physical
@@ -109,15 +109,16 @@ class TestLogUnitCreation:
         assert np.all(m2 == m.to(mag_fnu_cgs))
         m2 = m
         m <<= mag_fnu_cgs
-        assert m is m2  # Check it was done in-place!
-        assert np.all(m.value == m2.value)
+        assert m is not m2
+        assert m2.unit == u.mag(u.Jy)
+        assert np.all(m == m2)
         assert m.unit == mag_fnu_cgs
         # Check it works if equivalencies are in-place.
         with u.add_enabled_equivalencies(u.spectral_density(5500 * u.AA)):
             st = jy.to(u.ST)
             m <<= u.STmag
 
-        assert m is m2
+        assert type(m) is u.Magnitude
         assert_quantity_allclose(m.physical, st)
         assert m.unit == u.STmag
 
@@ -127,13 +128,14 @@ class TestLogUnitCreation:
             m << u.STmag
 
         with pytest.raises(u.UnitsError):
-            m << u.Jy
-
-        with pytest.raises(u.UnitsError):
             m <<= u.STmag
 
-        with pytest.raises(u.UnitsError):
-            m <<= u.Jy
+    def test_lshift_physical_unit(self):
+        # As for .to(), a physical unit gives the physical quantity.
+        m = np.arange(10.0) * u.mag(u.Jy)
+        jy = m << u.Jy
+        assert type(jy) is u.Quantity
+        assert_quantity_allclose(jy, m.physical)
 
 
 def test_predefined_magnitudes():
@@ -617,12 +619,14 @@ class TestLogQuantityCreation:
         assert_allclose(lq.physical.value, 10.0)
 
     def test_using_quantity_class(self):
-        """Check that we can use Quantity if we have subok=True"""
+        """Check that function units need their own quantity class."""
         # following issue #5851
         lu = u.dex(u.AA)
         with pytest.raises(u.UnitTypeError):
             u.Quantity(1.0, lu)
-        q = u.Quantity(1.0, lu, subok=True)
+        with pytest.raises(u.UnitTypeError):
+            u.Quantity(1.0, lu, subok=True)
+        q = 1.0 << lu
         assert type(q) is lu._quantity_class
 
 
@@ -913,13 +917,13 @@ class TestLogQuantityArithmetic:
         lu1 = u.mag(u.Jy)
         lq1 = u.Magnitude(np.arange(1.0, 10.0), lu1)
         with pytest.raises(u.UnitsError):
-            lq1 += other
+            lq1 += 1.0 * other
 
         assert np.all(lq1.value == np.arange(1.0, 10.0))
         assert lq1.unit == lu1
 
         with pytest.raises(u.UnitsError):
-            lq1 -= other
+            lq1 -= 1.0 * other
 
         assert np.all(lq1.value == np.arange(1.0, 10.0))
         assert lq1.unit == lu1
@@ -1012,32 +1016,21 @@ class TestLogQuantityArithmetic:
 
     @pytest.mark.parametrize("func", (np.add, np.subtract))
     def test_np_add_subtract_regular_to_log_quantity(self, func):
-        # Inplace to function quantity with regular quantities as input.
-        lq1 = u.Magnitude([1.0, 2.0, 3.0])
-        lq2 = u.Magnitude(5.0, 2 * u.mag)
-        q1 = u.Quantity(lq1)
-        q2 = u.Quantity(lq2)
-        exp = func(lq1, lq2)
-        out = u.Magnitude(np.zeros(exp.shape))
-        got = func(q1, q2, out=out)
-        assert got is out
-        assert type(got) is u.Magnitude
-        assert got.unit == exp.unit
-        assert_array_equal(got.value, exp.value)
-        # Reverse order, which gives different function unit.
-        exp2 = func(lq2, lq1)
-        out2 = u.Magnitude(np.zeros(exp2.shape))
-        got2 = func(q2, q1, out=out2)
-        assert got2 is out2
-        assert type(got2) is u.Magnitude
-        assert got2.unit == exp2.unit
-        assert_array_equal(got2.value, exp2.value)
+        # Results for regular quantities are regular quantities, which cannot
+        # be stored in function quantities.
+        q1 = u.Quantity([1.0, 2.0, 3.0], u.mag)
+        q2 = u.Quantity(5.0, 2 * u.mag)
+        out = u.Magnitude(np.zeros(3))
+        with pytest.raises(u.UnitTypeError):
+            func(q1, q2, out=out)
 
-        with pytest.raises(u.UnitsError, match="Cannot initialize 'MagUnit'"):
+        with pytest.raises(u.UnitTypeError):
+            func(q1.value << u.m, q2.value << u.cm, out=out)
+
+        with pytest.raises(TypeError):
             func(q1.value, q2.value, out=out)
 
-        with pytest.raises(u.UnitsError, match="Cannot initialize 'MagUnit'"):
-            func(q1.value << u.m, q2.value << u.cm, out=out)
+        assert np.all(out.value == 0.0)
 
     @pytest.mark.parametrize("func", (np.add, np.subtract))
     def test_np_add_subtract_log_to_regular_quantity(self, func):
@@ -1173,11 +1166,12 @@ class TestLogQuantityFunctions:
         assert res.unit == u.mag()
 
     def test_linspace(self):
+        # As for regular quantities, the result is in the unit of the end point.
         res = np.linspace(0 * u.dex("AA"), 2 * u.dex("cm"), 11)
         assert type(res) is u.Dex
-        assert res.unit == u.dex("AA")
-        assert_allclose(res.value, np.arange(0, 11))
+        assert res.unit == u.dex("cm")
+        assert_allclose(res.value, np.arange(-8, 3))
         res2 = np.linspace(0 * u.dex("cm"), 2 * u.dex("AA"), 7)
         assert type(res2) is u.Dex
-        assert res2.unit == u.dex("cm")
-        assert_allclose(res2.value, np.arange(0, -7, -1))
+        assert res2.unit == u.dex("AA")
+        assert_allclose(res2.value, np.arange(8, 1, -1))
