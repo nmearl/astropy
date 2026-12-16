@@ -51,6 +51,7 @@ from astropy.utils.compat import (
     NUMPY_LT_2_4,
     NUMPY_LT_2_6,
 )
+from astropy.utils.shapes import FunctionAssigner
 
 FUNCTION_HELPERS = {}
 """Functions with implementations usable with proper unit conversion."""
@@ -101,36 +102,6 @@ IGNORED_FUNCTIONS = {
     rfn.rec_append_fields, rfn.rec_drop_fields, rfn.rec_join,
 }  # fmt: skip
 UNSUPPORTED_FUNCTIONS |= IGNORED_FUNCTIONS
-
-
-class FunctionAssigner:
-    def __init__(self, assignments):
-        self.assignments = assignments
-
-    def __call__(self, f=None, helps=None, module=np):
-        """Add a helper to a numpy function.
-
-        Normally used as a decorator.
-
-        If ``helps`` is given, it should be the numpy function helped (or an
-        iterable of numpy functions helped).
-
-        If ``helps`` is not given, it is assumed the function helped is the
-        numpy function with the same name as the decorated function.
-        """
-        if f is not None:
-            if helps is None:
-                helps = getattr(module, f.__name__)
-            if not np.iterable(helps):
-                helps = (helps,)
-            for h in helps:
-                self.assignments[h] = f
-            return f
-        elif helps is not None or module is not np:
-            return functools.partial(self.__call__, helps=helps, module=module)
-        else:  # pragma: no cover
-            raise ValueError("function_helper requires at least one argument.")
-
 
 function_helper = FunctionAssigner(FUNCTION_HELPERS)
 

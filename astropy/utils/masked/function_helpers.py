@@ -17,7 +17,6 @@ import numpy as np
 import numpy._core as np_core
 from numpy.lib._function_base_impl import _quantile_is_valid, _ureduce
 
-from astropy.units.quantity_helper.function_helpers import FunctionAssigner
 from astropy.utils.compat import (
     NUMPY_LT_2_1,
     NUMPY_LT_2_2,
@@ -25,6 +24,7 @@ from astropy.utils.compat import (
     NUMPY_LT_2_5,
     NUMPY_LT_2_6,
 )
+from astropy.utils.shapes import FunctionAssigner
 
 # This module should not really be imported, but we define __all__
 # such that sphinx can typeset the functions with docstrings.
