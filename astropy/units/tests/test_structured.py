@@ -498,7 +498,8 @@ class TestStructuredQuantity(StructuredTestBaseWithUnits):
         assert type(value) is np.ndarray
         assert np.all(value == self.pv_t)
         value1 = q_pv_t[1].value
-        assert type(value1) is np.void
+        assert type(value1) is np.ndarray
+        assert value1.shape == ()
         assert np.all(value1 == self.pv_t[1])
 
     def test_conversion(self):

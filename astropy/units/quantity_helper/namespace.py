@@ -156,6 +156,15 @@ def apply_converter(value, conv):
         # Keep python numbers
         return float(result) if type(value) in (int, float) else result
 
+    if isinstance(value, np.ndarray) and value.dtype.names:
+        # A scale for a structured array is the scale of every field.
+        result = np.empty_like(value)
+
+        for name in value.dtype.names:
+            result[name] = apply_converter(value[name], conv)
+
+        return result
+
     if isinstance(value, np.ndarray):
         if value.dtype.kind in "biu":
             value = value.astype(np.float64)

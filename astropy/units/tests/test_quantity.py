@@ -3,7 +3,6 @@
 
 import copy
 import decimal
-import numbers
 import operator
 import pickle
 from fractions import Fraction
@@ -1437,7 +1436,8 @@ def test_arrays():
     assert qsecnotarray.isscalar
     with pytest.raises(TypeError):
         len(qsecnotarray)
-    with pytest.raises(TypeError):
+    # Scalars are arrays with zero dimensions.
+    with pytest.raises(IndexError):
         qsecnotarray[0]
 
     qseclen0array = u.Quantity(np.array(10), u.second, dtype=int)
@@ -1445,9 +1445,10 @@ def test_arrays():
     assert qseclen0array.isscalar
     with pytest.raises(TypeError):
         len(qseclen0array)
-    with pytest.raises(TypeError):
+    with pytest.raises(IndexError):
         qseclen0array[0]
-    assert isinstance(qseclen0array.value, numbers.Integral)
+    assert qseclen0array.value.shape == ()
+    assert qseclen0array.value.dtype.kind == "i"
 
     a = np.array(
         [(1.0, 2.0, 3.0), (4.0, 5.0, 6.0), (7.0, 8.0, 9.0)],
