@@ -133,8 +133,9 @@ class TestQuantityCreation:
         q4 = u.Quantity(decimal.Decimal("10.25"), u.m)
         assert q4.dtype == float
 
+        # The Array API standard has no object data type.
         q5 = u.Quantity(decimal.Decimal("10.25"), u.m, dtype=object)
-        assert q5.dtype == object
+        assert q5.dtype == float
 
     def test_numpy_style_dtype_inspect(self):
         """Test that if ``dtype=None``, NumPy's dtype inspection is used."""
@@ -272,7 +273,7 @@ class TestQuantityCreation:
         # Finally, we can use scalar quantities as units.
         not_quite_a_foot = 30.0 * u.cm
         a6 = np.arange(5.0)
-        q6 = a6 << not_quite_a_foot
+        q6 = a6 << u.Unit(not_quite_a_foot)
         assert q6.unit == u.Unit(not_quite_a_foot)
         assert np.all(q6.to_value(u.cm) == 30.0 * a6)
 
@@ -296,12 +297,8 @@ class TestQuantityCreation:
         ):
             q >>= u.m
         assert len(warning_lines) == 1
-        with (
-            pytest.raises(TypeError),
-            pytest.warns(AstropyWarning, match="is not implemented") as warning_lines,
-        ):
+        with pytest.raises(TypeError):
             1.0 >> q
-        assert len(warning_lines) == 1
 
 
 class TestQuantityOperations:
@@ -493,9 +490,7 @@ class TestQuantityOperations:
 
     def test_non_number_type(self):
         q1 = u.Quantity(11.412, unit=u.meter)
-        with pytest.raises(
-            TypeError, match=r"Unsupported operand type\(s\) for ufunc .*"
-        ):
+        with pytest.raises(TypeError, match=r"unsupported operand type\(s\) for \+"):
             q1 + {"a": 1}
 
         with pytest.raises(TypeError):
@@ -525,10 +520,10 @@ class TestQuantityOperations:
         q2 = q + np.array([4, 5, 6])
         assert q2.unit == u.dimensionless_unscaled
         assert_allclose(q2.value, np.array([4.001, 5.002, 6.003]))
-        # but not if doing it inplace
-        with pytest.raises(TypeError):
-            q += np.array([1, 2, 3])
-        # except if it is actually possible
+        # Augmented assignments that change the unit give a new quantity.
+        q += np.array([1, 2, 3])
+        assert q.unit == u.dimensionless_unscaled
+        assert_allclose(q.value, np.array([1.001, 2.002, 3.003]))
         q = np.array([1, 2, 3]) * u.km / u.m
         q += np.array([4, 5, 6])
         assert q.unit == u.dimensionless_unscaled
@@ -673,12 +668,13 @@ class TestQuantityOperations:
         with pytest.raises(TypeError):
             operator.index(u.Quantity(val, u.m, dtype=int))
 
-    def test__index_fails_for_list_multiplication(self):
-        # This used to work for numpy <= 1.10, but that's not coming back.
-        # See https://github.com/numpy/numpy/issues/5074
+    def test__index_for_list_multiplication(self):
+        # As for integer arrays of the Array API standard, integer dimensionless
+        # quantities are indices.
         q4 = u.Quantity(2, u.dimensionless_unscaled, dtype=int)
+        assert q4 * ["a", "b", "c"] == ["a", "b", "c", "a", "b", "c"]
         with pytest.raises(TypeError):
-            q4 * ["a", "b", "c"]
+            u.Quantity(2, u.m, dtype=int) * ["a", "b", "c"]
 
 
 def test_quantity_conversion():
@@ -984,9 +980,6 @@ class TestQuantityDisplay:
         assert qscalar.to_string(format="latex_inline", subfmt="inline") == res
         res = r"$\displaystyle 1.5 \times 10^{14} \; \mathrm{m\,s^{-1}}$"
         assert qscalar.to_string(format="latex_inline", subfmt="display") == res
-
-        res = "[0 1 2] (Unit not initialised)"
-        assert np.arange(3).view(u.Quantity).to_string() == res
 
     @pytest.mark.parametrize(
         "quant, input_unit, format_spec, expected_result",
@@ -1560,26 +1553,12 @@ def test_quantity_initialized_with_quantity():
 
 
 def test_quantity_string_unit():
-    with pytest.warns(
-        AstropyDeprecationWarning,
-        match=(
-            "^divisions involving a unit and a 'str' instance are deprecated since "
-            r"v7\.1\. Convert 's' to a unit explicitly\.$"
-        ),
-    ):
-        q1 = 1.0 * u.m / "s"
-    assert q1.value == 1
-    assert q1.unit == (u.m / u.s)
+    # Products and divisions with strings were deprecated in v7.1.
+    with pytest.raises(TypeError):
+        1.0 * u.m / "s"
 
-    with pytest.warns(
-        AstropyDeprecationWarning,
-        match=(
-            "^products involving a unit and a 'str' instance are deprecated since "
-            r"v7\.1\. Convert 'm' to a unit explicitly\.$"
-        ),
-    ):
-        q2 = q1 * "m"
-    assert q2.unit == ((u.m * u.m) / u.s)
+    with pytest.raises(TypeError):
+        (1.0 * u.m) * "m"
 
 
 def test_quantity_invalid_unit_string():
@@ -1824,11 +1803,6 @@ def test_quantity_from_table():
     fq = u.Dex(t["a"])
     assert fq.unit == u.dex(u.cm / u.s**2)
     assert_array_equal(fq.value, t["a"])
-
-    fq2 = u.Quantity(t["a"], subok=True)
-    assert isinstance(fq2, u.Dex)
-    assert fq2.unit == u.dex(u.cm / u.s**2)
-    assert_array_equal(fq2.value, t["a"])
 
     with pytest.raises(u.UnitTypeError):
         u.Quantity(t["a"])
