@@ -17,7 +17,8 @@ class ArrayMethodsMixin:
     The Array API standard defines these operations as functions. Each method
     calls the function of the array library of the value, or of the namespace
     of the quantity where the unit is involved, with the arguments that the
-    standard defines. The mixin also gives ``len()`` and iteration.
+    standard defines. The mixin also gives ``len()``, iteration, and
+    ``divmod()``.
     """
 
     __slots__ = ()
@@ -35,6 +36,12 @@ class ArrayMethodsMixin:
                 f"'{type(self).__name__}' object with a scalar value is not iterable"
             )
         return (self[i] for i in range(self.shape[0]))
+
+    def __divmod__(self, other):
+        return self // other, self % other
+
+    def __rdivmod__(self, other):
+        return other // self, other % self
 
     @property
     def real(self):

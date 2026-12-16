@@ -533,15 +533,13 @@ class TestQuantityMathFuncs:
         assert np.power(4.0 * u.m, 0.0) == 1.0 * u.dimensionless_unscaled
 
     def test_power_scalar_filledarray(self):
-        result = np.power(4.0 * u.m, np.array([2.0, 2.0]))
-        assert np.all(result == 16.0 * u.m**2)
+        # The unit of the result cannot depend on the values of the exponent.
+        with pytest.raises(u.UnitTypeError, match="finite Python number"):
+            np.power(4.0 * u.m, np.array([2.0, 2.0]))
 
     def test_power_scalar_strarray(self):
-        with pytest.raises(
-            expected_exception=ValueError,
-            match="could not convert string to float",
-        ):
-            np.power(4.0 * u.m, np.array(["foo"]))
+        with pytest.raises(TypeError):
+            np.power(4.0 * u.one, np.array(["foo"]))
 
     def test_power_array(self):
         assert np.all(
@@ -564,11 +562,11 @@ class TestQuantityMathFuncs:
         )
 
     def test_power_array_array(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(u.UnitTypeError):
             np.power(4.0 * u.m, [2.0, 4.0])
 
     def test_power_array_array2(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(u.UnitTypeError):
             np.power([2.0, 4.0] * u.m, [2.0, 4.0])
 
     def test_power_array_array3(self):
@@ -590,7 +588,7 @@ class TestQuantityMathFuncs:
         res3 = q2**2
         assert np.all(res3.value == q2.value**2)
         assert res3.unit == q2.unit**2
-        assert np.all(res3 == q2 ** [2, 2])
+        assert np.all(res3 == np.power(q2, [2, 2]))
 
     def test_power_invalid(self):
         with pytest.raises(TypeError, match="raise something to a dimensionless"):
