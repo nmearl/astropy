@@ -39,7 +39,7 @@ class MaskedQuantityTableSetup(MaskedArrayTableSetup):
 
 class TestMaskedArrayTable(MaskedArrayTableSetup):
     def test_table_initialization(self):
-        assert_array_equal(self.t["ma"].unmasked, self.a)
+        assert np.all(self.t["ma"].unmasked == self.a)
         assert_array_equal(self.t["ma"].mask, self.mask_a)
         assert repr(self.t).splitlines()[-3:] == [
             "    ———",
