@@ -355,7 +355,7 @@ class TestSetShape(ShapeSetup):
         assert self.t2.jd1.shape == (5, 2, 5)
         assert self.t2.jd2.shape == (5, 2, 5)
         assert self.t2.location.shape == (5, 2, 5)
-        assert self.t2.location.strides == (0, 0, 24)
+        assert self.t2.location.value.strides == (0, 0, 24)
         # But for reshape(50), location would need to be copied, so this
         # should fail.
         oldshape = self.t2.shape

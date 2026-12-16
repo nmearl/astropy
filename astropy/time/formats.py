@@ -1143,7 +1143,7 @@ class TimeDatetime(TimeUnique):
     name = "datetime"
 
     def _check_val_type(self, val1, val2):
-        if not all(isinstance(val, datetime.datetime) for val in val1.flat):
+        if not all(isinstance(val, datetime.datetime) for val in np.ravel(val1)):
             raise TypeError(
                 f"Input values for {self.name} class must be datetime objects"
             )
@@ -1467,9 +1467,9 @@ class TimezoneInfo(datetime.tzinfo):
         """
         if utc_offset == 0 and dst == 0 and tzname is None:
             tzname = "UTC"
-        self._utcoffset = datetime.timedelta(utc_offset.to_value(u.day))
+        self._utcoffset = datetime.timedelta(float(utc_offset.to_value(u.day)))
         self._tzname = tzname
-        self._dst = datetime.timedelta(dst.to_value(u.day))
+        self._dst = datetime.timedelta(float(dst.to_value(u.day)))
 
     def utcoffset(self, dt):
         return self._utcoffset
@@ -2490,7 +2490,7 @@ class TimeDeltaDatetime(TimeDeltaFormat, TimeUnique):
     name = "datetime"
 
     def _check_val_type(self, val1, val2):
-        if not all(isinstance(val, datetime.timedelta) for val in val1.flat):
+        if not all(isinstance(val, datetime.timedelta) for val in np.ravel(val1)):
             raise TypeError(
                 f"Input values for {self.name} class must be datetime.timedelta objects"
             )
