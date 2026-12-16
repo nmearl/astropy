@@ -1659,6 +1659,16 @@ def test_sort_masked_key_with_quantity_key():
     assert_array_equal(t.argsort(["a", "q"]), [0, 2, 3, 1])
 
 
+def test_sort_quantity_key():
+    t = QTable({"q": [300.0, 1.0, 2.0] * u.cm, "b": [1, 2, 3]})
+
+    assert_array_equal(t.argsort("q"), [1, 2, 0])
+
+    t.sort("q", reverse=True)
+
+    assert list(t["b"]) == [1, 3, 2]
+
+
 @pytest.mark.usefixtures("table_types")
 class TestIterator:
     def test_iterator(self, table_types):
