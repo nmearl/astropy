@@ -539,7 +539,7 @@ def test_model_parameters(data, nterms, fit_mean, center_data, errors, with_unit
 
     assert len(params) == int(fit_mean) + 2 * nterms
 
-    assert_quantity_allclose(offset + design.dot(params), model)
+    assert_quantity_allclose(offset + np.dot(design, params), model)
 
 
 @pytest.mark.parametrize("timedelta", [False, True])

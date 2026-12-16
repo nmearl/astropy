@@ -470,7 +470,7 @@ def test_model_parameters(
         2 * nterms_band + 1
     )
 
-    from_funcs = offset + design.dot(params)
+    from_funcs = offset + np.dot(design, params)
     from_funcs = from_funcs.reshape((len(np.unique(band)), len(tfit)))
     assert_quantity_allclose(from_funcs, model)
 
