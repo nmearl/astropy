@@ -168,6 +168,12 @@ class ParameterTestMixin:
         # test it's already set
         assert all_parameter.name in cosmo.__dict__
 
+        # array values are read-only
+        value = getattr(cosmo, all_parameter.name)
+        if isinstance(value, (np.ndarray, u.Quantity)):
+            with pytest.raises(ValueError, match="read-only"):
+                value[...] = value
+
     # -------------------------------------------
     # validate value
     # tested later.

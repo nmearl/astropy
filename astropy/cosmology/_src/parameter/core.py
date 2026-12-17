@@ -211,9 +211,11 @@ class Parameter:  # numpydoc ignore=PR02
         # Validate value, generally setting units if present
         value = self.validate(cosmology, copy.deepcopy(value))
 
-        # Make the value read-only, if ndarray-like
-        if hasattr(value, "setflags"):
-            value.setflags(write=False)
+        # Make the value read-only, if it is a numpy array or a quantity with one.
+        array = value.value if isinstance(value, u.Quantity) else value
+
+        if hasattr(array, "setflags"):
+            array.setflags(write=False)
 
         # Set the value on the cosmology
         cosmology.__dict__[self.name] = value
