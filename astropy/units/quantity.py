@@ -527,6 +527,11 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
     # Quantities are mutable, and == gives an array.
     __hash__ = None
 
+    def __getstate__(self):
+        # Pickle protocols 0 and 1 need a __getstate__ of the class itself
+        # for classes with __slots__.
+        return super().__getstate__()
+
     def __new__(cls, *args, **kwargs):
         # Quantities with masked values are instances of the masked class.
         if args and _is_masked(args[0]) and not issubclass(cls, Masked):

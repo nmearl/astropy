@@ -55,6 +55,7 @@ class ConstantMeta(type):
             "__len__",
             "__bool__",
             "__quantity_subclass__",
+            "__getstate__",
             "__setstate__",
         }
 
