@@ -960,6 +960,29 @@ class TestOuterLikeFunctions(MaskedArraySetup):
         with pytest.raises(TypeError):
             np.outer(self.ma, self.mb, out=out2)
 
+    def test_dot(self):
+        a = Masked([[1.0, 2.0], [3.0, 4.0]], mask=[[True, False], [False, False]])
+        b = Masked([[5.0, 6.0], [7.0, 8.0]], mask=[[False, False], [False, True]])
+        result = np.dot(a, b)
+        assert_array_equal(result.unmasked, np.dot(a.unmasked, b.unmasked))
+        # Masked where any element it is computed from is masked.
+        assert_array_equal(result.mask, [[True, True], [False, True]])
+
+        out = Masked(np.zeros((2, 2)), mask=False)
+        assert np.dot(a, b, out=out) is out
+        assert_masked_equal(out, result)
+
+        with pytest.raises(TypeError):
+            np.dot(a, b, out=np.zeros((2, 2)))
+
+    def test_tensordot(self):
+        a = Masked([[1.0, 2.0], [3.0, 4.0]], mask=[[True, False], [False, False]])
+        b = Masked([[5.0, 6.0], [7.0, 8.0]], mask=[[False, False], [False, True]])
+        result = np.tensordot(a, b, axes=([0], [1]))
+        expected = np.tensordot(a.unmasked, b.unmasked, axes=([0], [1]))
+        assert_array_equal(result.unmasked, expected)
+        assert_array_equal(result.mask, [[True, True], [False, True]])
+
     def test_kron(self):
         result = np.kron(self.ma, self.mb)
         expected_data = np.kron(self.a, self.b)
