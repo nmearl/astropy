@@ -5,8 +5,11 @@ import numpy as np
 import pytest
 from array_api_compat import numpy as numpy_namespace
 
-from astropy import units as u
-from astropy.utils.compat.array_api import array_namespace, default_floating_dtype
+from astropy.utils.compat.array_api import (
+    array_namespace,
+    copy_array,
+    default_floating_dtype,
+)
 from astropy.utils.compat.optional_deps import HAS_ARRAY_API_STRICT
 
 
@@ -61,6 +64,27 @@ def test_array_api_strict():
 
     with pytest.raises(TypeError):
         array_namespace(x, np.ones(2))
+
+
+def test_copy_array_numpy_subclass():
+    a = np.ma.masked_array([1.0, 2.0], mask=[True, False])
+    a_copy = copy_array(a)
+
+    assert type(a_copy) is np.ma.MaskedArray
+    assert a_copy.mask.tolist() == [True, False]
+    assert not np.may_share_memory(a_copy, a)
+
+
+@pytest.mark.skipif(not HAS_ARRAY_API_STRICT, reason="tests array_api_strict")
+def test_copy_array_array_api_strict():
+    import array_api_strict as xp
+
+    x = xp.asarray([1.0, 2.0])
+    x_copy = copy_array(x)
+
+    assert type(x_copy) is type(x)
+    assert xp.all(x_copy == x)
+    assert x_copy is not x
 
 
 def test_default_floating_dtype():

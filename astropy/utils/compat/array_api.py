@@ -9,7 +9,7 @@ from array_api_compat import array_namespace as _array_namespace
 from array_api_compat import is_array_api_obj
 from array_api_compat import numpy as _numpy_namespace
 
-__all__ = ["array_namespace", "default_floating_dtype"]
+__all__ = ["array_namespace", "copy_array", "default_floating_dtype"]
 
 
 def array_namespace(*values):
@@ -98,6 +98,18 @@ def _quantity_namespace(arrays):
         raise TypeError(f"Multiple namespaces for array inputs: {names}") from None
 
     return units_namespace(wrapped[0])
+
+
+def copy_array(array):
+    """Return a copy of ``array`` of the same class.
+
+    numpy arrays are copied with `numpy.ndarray.copy`, which keeps subclasses
+    such as masked arrays.
+    """
+    if isinstance(array, np.ndarray):
+        return array.copy()
+
+    return array_namespace(array).asarray(array, copy=True)
 
 
 def default_floating_dtype(xp, device=None):

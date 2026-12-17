@@ -18,7 +18,11 @@ import array_api_compat
 import numpy as np
 
 from astropy import config as _config
-from astropy.utils.compat.array_api import array_namespace, default_floating_dtype
+from astropy.utils.compat.array_api import (
+    array_namespace,
+    copy_array,
+    default_floating_dtype,
+)
 from astropy.utils.data_info import ParentDtypeInfo
 from astropy.utils.masked import Masked
 
@@ -1095,7 +1099,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         value = self._to_value(unit, equivalencies)
 
         if copy and value is self._value:
-            value = array_namespace(value).asarray(value, copy=True)
+            value = copy_array(value)
 
         return self._new_like(value, unit, propagate_info=True)
 

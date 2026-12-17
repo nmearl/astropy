@@ -117,9 +117,6 @@ class MaskedQuantity(Quantity, Masked, base_cls=Quantity, data_cls=Quantity):
 
         return result
 
-    def copy(self):
-        return self._new_like(self._value.copy(), propagate_info=True)
-
     def clip(self, min=None, max=None, out=None):
         # numpy's clip ignores masked elements of min and max.
         return np.clip(self, min, max, out=out)
