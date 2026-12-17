@@ -170,7 +170,7 @@ IGNORED_FUNCTIONS |= {
     # numpy.lib.histograms
     np.histogram, np.histogram2d, np.histogramdd, np.histogram_bin_edges,
     # TODO!!
-    np.dot, np.vdot, np.inner, np.tensordot, np.cross,
+    np.vdot, np.inner, np.cross,
     np.einsum, np.einsum_path,
 }  # fmt: skip
 
@@ -276,6 +276,51 @@ def broadcast_to(array, shape, subok=False):
     """
     data, mask = _get_data_and_mask_array(array)
     return (data,), (mask,), dict(shape=shape, subok=subok), None
+
+
+def _nan_mask(mask):
+    """Zeros with nan where ``mask`` is set, as float16 to save memory.
+
+    Sums of products propagate the nan, which gives the mask of a product.
+    """
+    return np.where(mask, np.float16(np.nan), np.float16(0))
+
+
+@dispatched_function
+def dot(a, b, out=None):
+    """Dot product of two arrays.
+
+    Like `numpy.dot`, with elements of the result masked if any of the
+    elements they are computed from is masked.
+    """
+    (a, b), (mask_a, mask_b) = _get_data_and_mask_arrays((a, b))
+    nan_mask = np.dot(_nan_mask(mask_a), _nan_mask(mask_b))
+
+    if out is None:
+        return np.dot(a, b), np.isnan(nan_mask), None
+    else:
+        from astropy.utils.masked import Masked
+
+        if not isinstance(out, Masked):
+            raise NotImplementedError
+
+        np.isnan(nan_mask, out=out.mask)
+        np.dot(a, b, out=out.unmasked)
+
+        return out, None, None
+
+
+@dispatched_function
+def tensordot(a, b, axes=2):
+    """Tensor dot product over the given axes of two arrays.
+
+    Like `numpy.tensordot`, with elements of the result masked if any of
+    the elements they are computed from is masked.
+    """
+    (a, b), (mask_a, mask_b) = _get_data_and_mask_arrays((a, b))
+    mask = np.isnan(np.tensordot(_nan_mask(mask_a), _nan_mask(mask_b), axes))
+
+    return np.tensordot(a, b, axes), mask, None
 
 
 @dispatched_function
