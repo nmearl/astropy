@@ -3543,6 +3543,22 @@ class TestResultClass:
         assert type(np.concatenate([a, a])) is Position
         assert type(np.add(a, a, out=Position([0.0, 0.0], u.m))) is Position
 
+    def test_results_for_each_array(self):
+        # Each result has the class and info of its own array.
+        a = Length([1.0, 2.0], u.m)
+        a.info.name = "a"
+        b = MyQuantity([3.0], u.km)
+        b.info.name = "b"
+
+        for result in [
+            np.broadcast_arrays(a, b, subok=True),
+            np.meshgrid(a, b),
+            np.atleast_2d(a, b),
+        ]:
+            assert [type(r) for r in result] == [Length, MyQuantity]
+            assert [r.unit for r in result] == [u.m, u.km]
+            assert [r.info.name for r in result] == ["a", "b"]
+
     def test_numpy_quantity_class(self):
         # Results have the Array API class, whatever the order.
         a = Quantity([1.0, 2.0], u.m)

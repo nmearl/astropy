@@ -454,6 +454,9 @@ def _array2string(*args, **kwargs):
 
 ATLEAST = frozenset([np.atleast_1d, np.atleast_2d, np.atleast_3d])
 
+# Functions with a result for each array, with the unit and class of that array.
+EACH_ARRAY = ATLEAST | {np.broadcast_arrays, np.meshgrid}
+
 # Functions of a single array with results without a unit.
 PLAIN_RESULTS = frozenset(
     [
@@ -928,6 +931,7 @@ def array_function(source, function, types, args, kwargs):
     if helper is None:
         return NotImplemented
 
+    arrays = args
     out = kwargs.pop("out", None)
 
     try:
@@ -944,6 +948,12 @@ def array_function(source, function, types, args, kwargs):
 
     if out is not None:
         return _result(result, unit, out, ())
+
+    if function in EACH_ARRAY and isinstance(result, (tuple, list)):
+        return type(result)(
+            _function_result(array, r, u, propagate_info=True)
+            for array, r, u in zip(arrays, result, unit or [None] * len(result))
+        )
 
     rule_name = FUNCTION_UNIT_RULES.get(function)
 
