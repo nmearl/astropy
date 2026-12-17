@@ -15,6 +15,11 @@ from .core import Distribution
 __all__ = ["normal", "poisson", "uniform"]
 
 
+def _asanyarray(value):
+    """``value`` as an array, with quantities kept as they are."""
+    return value if isinstance(value, u.Quantity) else np.asanyarray(value)
+
+
 def normal(
     center, *, std=None, var=None, ivar=None, n_samples, cls=Distribution, **kwargs
 ):
@@ -50,23 +55,23 @@ def normal(
         The sampled Gaussian distribution.
         The type will be the same as the parameter ``cls``.
     """
-    center = np.asanyarray(center)
+    center = _asanyarray(center)
     if var is not None:
         if std is None:
-            std = np.asanyarray(var) ** 0.5
+            std = _asanyarray(var) ** 0.5
         else:
             raise ValueError("normal cannot take both std and var")
     if ivar is not None:
         if std is None:
-            std = np.asanyarray(ivar) ** -0.5
+            std = _asanyarray(ivar) ** -0.5
         else:
             raise ValueError("normal cannot take both ivar and std or var")
     if std is None:
         raise ValueError("normal requires one of std, var, or ivar")
     else:
-        std = np.asanyarray(std)
+        std = _asanyarray(std)
 
-    randshape = np.broadcast(std, center).shape + (n_samples,)
+    randshape = np.broadcast_shapes(std.shape, center.shape) + (n_samples,)
     samples = (
         center[..., np.newaxis] + np.random.randn(*randshape) * std[..., np.newaxis]
     )
@@ -182,13 +187,13 @@ def uniform(
         The type will be the same as the parameter ``cls``.
     """
     if center is None and width is None:
-        lower = np.asanyarray(lower)
-        upper = np.asanyarray(upper)
+        lower = _asanyarray(lower)
+        upper = _asanyarray(upper)
         if lower.shape != upper.shape:
             raise ValueError("lower and upper must have consistent shapes")
     elif upper is None and lower is None:
-        center = np.asanyarray(center)
-        width = np.asanyarray(width)
+        center = _asanyarray(center)
+        width = _asanyarray(width)
         lower = center - width / 2
         upper = center + width / 2
     else:
