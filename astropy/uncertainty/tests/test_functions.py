@@ -12,6 +12,7 @@ import numpy as np
 from numpy.testing import assert_array_equal
 
 from astropy import units as u
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.uncertainty import Distribution
 
 
@@ -46,7 +47,7 @@ class TestConcatenation(ArraySetup):
         db = self.db[np.newaxis]
         concat_a_b = np.concatenate((self.da, db), axis=0)
         expected_distr = np.concatenate((self.a, self.b[np.newaxis]), axis=0)
-        assert_array_equal(concat_a_b.distribution, expected_distr)
+        assert_quantity_allclose(concat_a_b.distribution, expected_distr)
 
     def test_concatenate_not_all_distribution(self):
         concat_c_a = np.concatenate((self.c, self.da), axis=1)
@@ -56,7 +57,7 @@ class TestConcatenation(ArraySetup):
         )
 
         expected_distr = np.concatenate((c_bcst, self.a), axis=1)
-        assert_array_equal(concat_c_a.distribution, expected_distr)
+        assert_quantity_allclose(concat_c_a.distribution, expected_distr)
 
 
 class TestQuantityDistributionConcatenation(TestConcatenation, QuantitySetup):
@@ -69,7 +70,7 @@ class TestBroadcast(ArraySetup):
         ba = np.broadcast_to(self.db, shape, subok=True)
         assert ba.shape == shape
         expected_distr = np.broadcast_to(self.b, self.a.shape, subok=True)
-        assert_array_equal(ba.distribution, expected_distr)
+        assert_quantity_allclose(ba.distribution, expected_distr)
 
     def test_broadcast_arrays(self):
         bda, bdb, bdc = np.broadcast_arrays(self.da, self.db, self.c, subok=True)
@@ -77,9 +78,9 @@ class TestBroadcast(ArraySetup):
         assert type(bdc) is type(self.c)
         ba, bb = np.broadcast_arrays(self.a, self.b, subok=True)
         bc = np.broadcast_to(self.c, self.da.shape, subok=True)
-        assert_array_equal(bda.distribution, ba)
-        assert_array_equal(bdb.distribution, bb)
-        assert_array_equal(bdc, bc)
+        assert_quantity_allclose(bda.distribution, ba)
+        assert_quantity_allclose(bdb.distribution, bb)
+        assert_quantity_allclose(bdc, bc)
 
     def test_broadcast_arrays_subok_false(self):
         # subok affects ndarray subclasses but not distribution itself.

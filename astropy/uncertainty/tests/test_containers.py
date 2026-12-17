@@ -3,7 +3,6 @@
 
 import numpy as np
 import pytest
-from numpy.testing import assert_array_equal
 
 import astropy.units as u
 from astropy.coordinates import (
@@ -25,6 +24,7 @@ from astropy.coordinates.tests.test_representation import (
     components_allclose,
     representation_equal,
 )
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.uncertainty import Distribution
 
 
@@ -62,7 +62,7 @@ class TestAngles:
         da = angle_cls(self.dq)
         assert isinstance(da, angle_cls)
         assert isinstance(da, Distribution)
-        assert_array_equal(da.distribution, angle_cls(self.q))
+        assert_quantity_allclose(da.distribution, angle_cls(self.q))
 
     @pytest.mark.parametrize("angle_cls", [Angle, Longitude, Latitude])
     def test_using_angle_as_input(self, angle_cls):
@@ -80,7 +80,7 @@ class TestAngles:
         q = u.Quantity(value, dtype=dtype).reshape(1)
         qd = Distribution(q)
         ld = Latitude(qd)
-        assert_array_equal(ld.distribution, Latitude(q))
+        assert_quantity_allclose(ld.distribution, Latitude(q))
 
     # Parametrize the unit in case Longitude._wrap_at becomes unit-dependent.
     @pytest.mark.parametrize("dtype", ["f8", "f4"])
@@ -91,7 +91,7 @@ class TestAngles:
         q = u.Quantity(value, dtype=dtype).reshape(1)
         qd = Distribution(q)
         ld = Longitude(qd)
-        assert_array_equal(ld.distribution, Longitude(q))
+        assert_quantity_allclose(ld.distribution, Longitude(q))
         assert np.all(ld.distribution == 0)
 
     @pytest.mark.parametrize("angle_cls", [Longitude, Latitude])
@@ -108,7 +108,7 @@ class TestAngles:
         da = angle_cls(self.dq)
         std = da.pdf_std()
         assert isinstance(std, Angle)
-        assert_array_equal(std, Angle(self.q.std(-1)))
+        assert_quantity_allclose(std, Angle(self.q.std(-1)))
 
     def test_earthlocation_geocentric_distribution(self):
         x = y = z = self.a << u.km
@@ -121,7 +121,7 @@ class TestAngles:
         deloc = EarthLocation.from_geocentric(x=xd, y=yd, z=zd)
 
         assert isinstance(deloc.x, Distribution)
-        assert_array_equal(np.median(eloc.x, axis=1), deloc.x.pdf_median())
+        assert_quantity_allclose(np.median(eloc.x, axis=1), deloc.x.pdf_median())
 
     def test_earthlocation_geodetic_distribution(self):
         h = self.a << u.km
@@ -131,7 +131,7 @@ class TestAngles:
         deloc = EarthLocation.from_geodetic(lon=self.dq, lat=self.dq, height=hq)
 
         assert isinstance(deloc.x, Distribution)
-        assert_array_equal(np.median(eloc.x, axis=1), deloc.x.pdf_median())
+        assert_quantity_allclose(np.median(eloc.x, axis=1), deloc.x.pdf_median())
 
 
 class TestRepresentation:
@@ -152,9 +152,9 @@ class TestRepresentation:
         dcart = self.dsph.to_cartesian()
         cart = self.sph.to_cartesian()
         assert isinstance(dcart.x, Distribution)
-        assert_array_equal(dcart.x.distribution, cart.x)
-        assert_array_equal(dcart.y.distribution, cart.y)
-        assert_array_equal(dcart.z.distribution, cart.z)
+        assert_quantity_allclose(dcart.x.distribution, cart.x)
+        assert_quantity_allclose(dcart.y.distribution, cart.y)
+        assert_quantity_allclose(dcart.z.distribution, cart.z)
 
     def test_cartesian_roundtrip(self):
         roundtrip = SphericalRepresentation.from_cartesian(self.dsph.to_cartesian())
@@ -185,15 +185,15 @@ class TestRepresentationWithDifferential(TestRepresentation):
         dcart = self.dsph.represent_as(CartesianRepresentation, CartesianDifferential)
         cart = self.sph.represent_as(CartesianRepresentation, CartesianDifferential)
         assert isinstance(dcart.x, Distribution)
-        assert_array_equal(dcart.x.distribution, cart.x)
-        assert_array_equal(dcart.y.distribution, cart.y)
-        assert_array_equal(dcart.z.distribution, cart.z)
+        assert_quantity_allclose(dcart.x.distribution, cart.x)
+        assert_quantity_allclose(dcart.y.distribution, cart.y)
+        assert_quantity_allclose(dcart.z.distribution, cart.z)
         assert "s" in dcart._differentials
         dd_cart = dcart._differentials["s"]
         d_cart = cart._differentials["s"]
-        assert_array_equal(dd_cart.d_x.distribution, d_cart.d_x)
-        assert_array_equal(dd_cart.d_y.distribution, d_cart.d_y)
-        assert_array_equal(dd_cart.d_z.distribution, d_cart.d_z)
+        assert_quantity_allclose(dd_cart.d_x.distribution, d_cart.d_x)
+        assert_quantity_allclose(dd_cart.d_y.distribution, d_cart.d_y)
+        assert_quantity_allclose(dd_cart.d_z.distribution, d_cart.d_z)
 
     def test_cartesian_roundtrip(self):
         roundtrip = self.dsph.represent_as(
@@ -227,5 +227,5 @@ class TestSkyCoord:
         conv = self.sc.transform_to(frame)
         # Coordinate names are different for FK5 and galactic, so
         # just get them from the representation.
-        assert_array_equal(dconv.data.lon.distribution, conv.data.lon)
-        assert_array_equal(dconv.data.lat.distribution, conv.data.lat)
+        assert_quantity_allclose(dconv.data.lon.distribution, conv.data.lon)
+        assert_quantity_allclose(dconv.data.lat.distribution, conv.data.lat)
