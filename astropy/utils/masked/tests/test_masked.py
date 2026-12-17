@@ -1459,6 +1459,30 @@ class TestMaskedQuantityMethods(TestMaskedArrayMethods, QuantitySetup):
         with pytest.raises(TypeError, match="unhashable"):
             hash(self.ma.mean())
 
+    def test_dot(self):
+        mq = (
+            Masked([[1.0, 2.0], [3.0, 4.0]], mask=[[True, False], [False, False]]) * u.m
+        )
+        result = mq.dot(mq)
+        assert type(result) is type(mq)
+        assert result.unit == u.m**2
+        assert_array_equal(result.mask, [[True, True], [True, False]])
+
+    def test_namespace_functions(self):
+        mq = (
+            Masked([[1.0, 2.0], [3.0, 4.0]], mask=[[True, False], [False, False]]) * u.m
+        )
+        xp = mq.__array_namespace__()
+
+        for result in [
+            xp.asarray(mq),
+            xp.asarray(mq, copy=True),
+            xp.asarray(mq, dtype=np.float32),
+            xp.clip(mq, 0 * u.m, 2 * u.m),
+        ]:
+            assert type(result) is type(mq)
+            assert_array_equal(result.mask, mq.mask)
+
 
 class TestMaskedLongitudeMethods(TestMaskedArrayMethods, LongitudeSetup):
     test_sum_hash = TestMaskedQuantityMethods.test_sum_hash
