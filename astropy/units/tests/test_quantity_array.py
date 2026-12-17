@@ -326,10 +326,14 @@ class TestAttributes:
         b = Quantity(1.0, u.m)
         assert type(b.__array_namespace__().add(b, b).value) is np.ndarray
 
-    def test_pickle(self):
+    @pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+    def test_pickle(self, protocol):
         a = Quantity([1.0, 2.0], u.m)
-        result = pickle.loads(pickle.dumps(a))
+        a.info.name = "a"
+        result = pickle.loads(pickle.dumps(a, protocol=protocol))
+        assert type(result) is Quantity
         assert result.unit == u.m
+        assert result.info.name == "a"
         assert_array_equal(result.value, a.value)
 
 
