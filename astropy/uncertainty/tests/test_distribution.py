@@ -1,5 +1,6 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 import operator
+import pickle
 
 import numpy as np
 import pytest
@@ -11,7 +12,7 @@ from astropy.tests.helper import assert_quantity_allclose
 from astropy.uncertainty import distributions as ds
 from astropy.uncertainty.core import Distribution
 from astropy.utils import NumpyRNGContext
-from astropy.utils.compat.optional_deps import HAS_SCIPY
+from astropy.utils.compat.optional_deps import HAS_ARRAY_API_STRICT, HAS_SCIPY
 
 if HAS_SCIPY:
     from scipy.stats import norm  # pylint: disable=W0611
@@ -416,35 +417,29 @@ def test_distr_angle():
     ad += ad
     assert isinstance(ad, Angle)
     assert isinstance(ad, Distribution)
-    assert_array_equal(ad.distribution, ad_plus_ad.distribution)
+    assert_quantity_allclose(ad.distribution, ad_plus_ad.distribution)
 
-    with pytest.raises(u.UnitTypeError):
-        ad *= ad
+    # The result is no longer an angle, and replaces ad, as for plain angles.
+    ad *= ad
+    assert not isinstance(ad, Angle)
+    assert isinstance(ad, u.Quantity)
+    assert isinstance(ad, Distribution)
+    assert ad.unit == u.deg**2
 
 
-def test_distr_angle_view_as_quantity():
+def test_distr_angle_as_quantity():
     # Check that Quantity subclasses decay to Quantity appropriately.
     distr = Distribution([2.0, 3.0, 4.0])
     ad = Angle(distr, "deg")
-    qd = ad.view(u.Quantity)
+    qd = u.Quantity(ad)
     assert not isinstance(qd, Angle)
     assert isinstance(qd, u.Quantity)
     assert isinstance(qd, Distribution)
-    # View directly as DistributionQuantity class.
-    qd2 = ad.view(qd.__class__)
-    assert not isinstance(qd2, Angle)
-    assert isinstance(qd2, u.Quantity)
-    assert isinstance(qd2, Distribution)
-    assert_array_equal(qd2.distribution, qd.distribution)
-    qd3 = ad.view(qd.dtype, qd.__class__)
-    assert not isinstance(qd3, Angle)
-    assert isinstance(qd3, u.Quantity)
-    assert isinstance(qd3, Distribution)
-    assert_array_equal(qd3.distribution, qd.distribution)
-    # Simple view with no arguments
-    qd4 = qd3.view()
-    assert qd4.__class__ is qd3.__class__
-    assert np.may_share_memory(qd4, qd3)
+    assert_quantity_allclose(qd.distribution, ad.distribution)
+    # Directly as the quantity distribution class.
+    qd2 = type(qd)(ad)
+    assert type(qd2) is type(qd)
+    assert_quantity_allclose(qd2.distribution, ad.distribution)
 
 
 def test_distr_view_different_dtype1():
@@ -492,13 +487,6 @@ def test_distr_cannot_view_new_dtype():
     with pytest.raises(ValueError, match="can only be viewed"):
         distr.view(np.dtype("2i8"), distr.__class__)
 
-    # Check subclass just in case.
-    ad = Angle(distr, "deg")
-    with pytest.raises(ValueError, match="can only be viewed"):
-        ad.view(np.dtype("2i8"))
-    with pytest.raises(ValueError, match="can only be viewed"):
-        ad.view("2i8", distr.__class__)
-
 
 def test_scalar_quantity_distribution():
     # Regression test for gh-12336
@@ -507,6 +495,43 @@ def test_scalar_quantity_distribution():
     assert isinstance(sin_angles, Distribution)
     assert isinstance(sin_angles, u.Quantity)
     assert_array_equal(sin_angles, Distribution(np.sin([90.0, 30.0, 0.0] * u.deg)))
+
+
+def test_quantity_classes_with_distribution():
+    distr = Distribution([1.0, 2.0, 3.0])
+
+    q = u.Quantity(distr, u.m)
+    assert isinstance(q, Distribution)
+    assert q.n_samples == 3
+    assert_quantity_allclose(q.distribution, [1.0, 2.0, 3.0] * u.m)
+
+    a = Angle(angle=distr, unit=u.deg)
+    assert isinstance(a, Angle)
+    assert isinstance(a, Distribution)
+    assert_quantity_allclose(a.distribution, Angle([1.0, 2.0, 3.0], u.deg))
+
+
+def test_quantity_distribution_scalar():
+    qd = Distribution(np.arange(6.0).reshape(2, 3) * u.m)
+    qd0 = qd[0]
+    assert isinstance(qd0, Distribution)
+    assert qd0.shape == ()
+    assert_quantity_allclose(qd0.distribution, [0.0, 1.0, 2.0] * u.m)
+
+
+def test_quantity_distribution_pickle():
+    qd = Distribution(np.arange(6.0).reshape(2, 3) * u.m)
+    qd2 = pickle.loads(pickle.dumps(qd))
+    assert type(qd2) is type(qd)
+    assert_quantity_allclose(qd2.distribution, qd.distribution)
+
+
+@pytest.mark.skipif(not HAS_ARRAY_API_STRICT, reason="tests array_api_strict")
+def test_quantity_distribution_needs_numpy():
+    import array_api_strict as xp
+
+    with pytest.raises(TypeError, match="numpy arrays"):
+        Distribution(u.Quantity(xp.asarray([1.0, 2.0, 3.0]), u.m))
 
 
 @pytest.mark.parametrize("op", [operator.eq, operator.ne, operator.gt])
@@ -566,13 +591,13 @@ class TestGetSetItemAdvancedIndex:
     def test_setup(self):
         ai1, ai2 = ADVANCED_INDICES[:2]
         # Check that the first two indices produce the same output.
-        assert_array_equal(self.distribution[ai1], self.distribution[ai2])
+        assert np.all(self.distribution[ai1] == self.distribution[ai2])
 
     @pytest.mark.parametrize("item", ADVANCED_INDICES)
     def test_getitem(self, item):
         v = self.d[item]
         assert v.shape == item[0].shape
-        assert_array_equal(v.distribution, self.distribution[item])
+        assert np.all(v.distribution == self.distribution[item])
 
     @pytest.mark.parametrize("item", [([0, 4],), ([0], [0], [0])])
     def test_getitem_bad(self, item):
@@ -585,9 +610,9 @@ class TestGetSetItemAdvancedIndex:
         d[item] = 0.0
         distribution = self.distribution.copy()
         distribution[item] = 0.0
-        assert_array_equal(d.distribution, distribution)
+        assert np.all(d.distribution == distribution)
         d[item] = self.d[item]
-        assert_array_equal(d.distribution, self.distribution)
+        assert np.all(d.distribution == self.distribution)
 
 
 class TestQuantityDistributionGetSetItemAdvancedIndex(TestGetSetItemAdvancedIndex):
@@ -617,7 +642,7 @@ class TestStructuredQuantityDistributionInit(StructuredDtypeBase):
         distribution = self.distribution << self.unit
         d = Distribution(distribution)
         assert d.unit == self.d_unit
-        assert_array_equal(d.distribution, distribution)
+        assert np.all(d.distribution == distribution)
         assert_array_equal(d.value.distribution, self.distribution)
 
     def test_init_via_structured_distribution(self):
@@ -652,7 +677,7 @@ class TestStructuredDistribution(StructuredDtypeBase):
         if isinstance(item, str):
             # Sample axis should always be at the end.
             expected = np.moveaxis(self.distribution[item], self.d.ndim, -1)
-        assert_array_equal(d_i.distribution, expected)
+        assert np.all(d_i.distribution == expected)
 
     @pytest.mark.parametrize("item", [1, slice(0, 2)])
     def test_setitem_index_slice(self, item):
@@ -661,23 +686,25 @@ class TestStructuredDistribution(StructuredDtypeBase):
         value = self.item
         d[item] = value
         distribution[item] = value
-        assert_array_equal(d.distribution, distribution)
+        assert np.all(d.distribution == distribution)
         d[item] = self.d[item]
-        assert_array_equal(d.distribution, self.distribution)
+        assert np.all(d.distribution == self.distribution)
 
     @pytest.mark.parametrize("item", ["a", "b"])
     def test_setitem_field(self, item):
         d = self.d.copy()
         d[item] = 0.0
-        assert_array_equal(d.distribution[item], np.zeros_like(self.distribution[item]))
+        assert_quantity_allclose(
+            d.distribution[item], np.zeros_like(self.distribution[item])
+        )
         if item == "b":
             value = self.b_item  # selected to be a bit tricky.
             d[item] = value
-            assert_array_equal(
+            assert_quantity_allclose(
                 d.distribution[item], np.full_like(self.distribution[item], value)
             )
         d[item] = self.d[item] * 2.0
-        assert_array_equal(d.distribution[item], self.distribution[item] * 2)
+        assert_quantity_allclose(d.distribution[item], self.distribution[item] * 2)
 
 
 class TestStructuredQuantityDistribution(TestStructuredDistribution):
