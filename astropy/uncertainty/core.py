@@ -13,6 +13,7 @@ from numpy.lib.array_utils import normalize_axis_index
 
 from astropy import stats
 from astropy import units as u
+from astropy.units.quantity import _register_class_version
 from astropy.utils.compat import NUMPY_LT_2_5
 
 from .function_helpers import FUNCTION_HELPERS
@@ -51,7 +52,7 @@ class Distribution:
     def __new__(cls, samples):
         if isinstance(samples, Distribution):
             samples = samples.distribution
-        else:
+        elif not isinstance(samples, u.Quantity):
             # We can handle strides larger than the itemsize by stride trickery,
             # but the samples do have to have positive offset from each other,
             # so if that's not the case, we make a copy.
@@ -62,6 +63,18 @@ class Distribution:
                 samples = np.asanyarray(samples, order="C")
             if samples.shape == ():
                 raise TypeError("Attempted to initialize a Distribution with a scalar")
+
+        if isinstance(samples, u.Quantity):
+            # Quantities get a distribution of their value.
+            if not isinstance(samples.value, np.ndarray):
+                raise TypeError(
+                    "distributions of quantities need numpy arrays as samples."
+                )
+
+            result = type(samples)._new(Distribution(samples.value), samples.unit)
+            result._copy_metadata(samples)
+
+            return result
 
         # Do the view in two stages, since for viewing as a new class, it is good
         # to have with the dtype in place (e.g., for Quantity.__array_finalize__,
@@ -684,3 +697,64 @@ class NdarrayDistribution(_DistributionRepr, ArrayDistribution):
 
 # Ensure our base NdarrayDistribution is known.
 Distribution._generated_subclasses[np.ndarray] = NdarrayDistribution
+
+
+class _QuantityDistribution(u.Quantity, Distribution):
+    """Quantities with a distribution as value.
+
+    The samples are on the last axis of the distribution. Operations go to
+    the distribution, which carries the samples through them.
+    """
+
+    _samples_cls = u.Quantity
+
+    def __new__(cls, *args, **kwargs):
+        if not args and not kwargs:
+            # Unpickling creates an empty instance and then sets its state.
+            return object.__new__(cls)
+
+        # The samples are created as the quantity class, from the samples of
+        # distributions among the inputs.
+        args = [
+            arg.distribution if isinstance(arg, Distribution) else arg for arg in args
+        ]
+        kwargs = {
+            key: value.distribution if isinstance(value, Distribution) else value
+            for key, value in kwargs.items()
+        }
+
+        return Distribution(cls._samples_cls(*args, **kwargs))
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        # The quantity class of the samples, as for other versions of quantity
+        # classes (e.g. masked ones).
+        cls._data_cls = cls._samples_cls
+        # Instances are set up in __new__, also where the quantity class has
+        # its own __init__.
+        cls.__init__ = _QuantityDistribution.__init__
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    @property
+    def distribution(self):
+        result = self._samples_cls._new(self._value.distribution, self._unit)
+        result._copy_metadata(self)
+
+        return result
+
+    @property
+    def n_samples(self):
+        """The number of samples of this distribution. A single `int`."""
+        return self._value.n_samples
+
+
+class QuantityDistribution(_DistributionRepr, _QuantityDistribution):
+    pass
+
+
+# Quantities with distributions as values are instances of the distribution
+# versions of their classes.
+Distribution._generated_subclasses[u.Quantity] = QuantityDistribution
+_register_class_version(Distribution, Distribution._get_distribution_cls)
