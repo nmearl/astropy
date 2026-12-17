@@ -13,7 +13,7 @@ import pytest
 from numpy.testing import assert_array_equal
 
 from astropy import units as u
-from astropy.coordinates import Angle, Longitude
+from astropy.coordinates import Angle, Distance, Longitude
 from astropy.tests.helper import assert_quantity_allclose
 from astropy.units import Quantity
 from astropy.utils.compat import NUMPY_LT_2_1, NUMPY_LT_2_2, NUMPY_LT_2_3
@@ -407,6 +407,22 @@ class TestMaskedQuantityInitialization(TestMaskedArrayInitialization, QuantitySe
 
         assert type(result) is Masked(Angle)
         assert_array_equal(result.mask, [True, False])
+
+    def test_masked_keyword_inputs(self):
+        ma = Masked([1.0, 2.0], mask=[True, False])
+
+        q = u.Quantity(value=ma, unit=u.m)
+        assert type(q) is Masked(u.Quantity)
+        assert_array_equal(q.mask, [True, False])
+
+        a = Angle(angle=ma, unit=u.deg)
+        assert type(a) is Masked(Angle)
+        assert_array_equal(a.mask, [True, False])
+
+        d = Distance(parallax=ma * u.mas)
+        assert type(d) is Masked(Distance)
+        assert_array_equal(d.mask, [True, False])
+        assert_quantity_allclose(d.unmasked, [1000.0, 500.0] * u.pc)
 
     def test_copy(self):
         mq = Masked([1.0, 2.0], mask=[True, False]) * u.m

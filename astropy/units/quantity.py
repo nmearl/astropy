@@ -329,10 +329,9 @@ def _stack_quantities(quantities):
 
 def _is_masked(value):
     """Whether ``value`` is masked, or a list or tuple of quantities with masks."""
-    if _is_quantity_list(value):
-        return any(isinstance(v, Masked) for v in value)
-
-    return isinstance(value, Masked)
+    return isinstance(value, Masked) or (
+        _is_quantity_list(value) and any(isinstance(v, Masked) for v in value)
+    )
 
 
 def _parse_string(string, cls):
@@ -533,9 +532,11 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         return super().__getstate__()
 
     def __new__(cls, *args, **kwargs):
-        # Quantities with masked values are instances of the masked class.
-        if args and _is_masked(args[0]) and not issubclass(cls, Masked):
-            return Masked(cls)(*args, **kwargs)
+        # Quantities with masked inputs are instances of the masked class.
+        if not issubclass(cls, Masked):
+            for value in (*args, *kwargs.values()):
+                if _is_masked(value):
+                    return Masked(cls)(*args, **kwargs)
 
         return super().__new__(cls)
 

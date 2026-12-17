@@ -20,6 +20,15 @@ from astropy.utils.masked.core import MaskedArraySubclassInfo
 __all__ = ["MaskedQuantity"]
 
 
+def _data_and_mask(value):
+    """The data and mask of ``value``, also for a list or tuple of quantities."""
+    if _is_quantity_list(value):
+        # Stacked first, keeping the masks of the elements.
+        value = _stack_quantities(value)
+
+    return get_data_and_mask(value)
+
+
 class MaskedQuantityInfo(MaskedArraySubclassInfo, QuantityInfo):
     """Information about a masked quantity, as for a column of a table."""
 
@@ -50,20 +59,20 @@ class MaskedQuantity(Quantity, Masked, base_cls=Quantity, data_cls=Quantity):
             # Unpickling creates an empty instance and then sets its state.
             return object.__new__(cls)
 
-        if args:
-            value = args[0]
+        # The data class gets the unmasked inputs, and the result
+        # gets the masks of all inputs.
+        args = [_data_and_mask(arg) for arg in args]
+        kwargs = {key: _data_and_mask(value) for key, value in kwargs.items()}
 
-            if _is_quantity_list(value):
-                # Stacked first, keeping the masks of the elements.
-                value = _stack_quantities(value)
+        for _, input_mask in (*args, *kwargs.values()):
+            if input_mask is not None:
+                mask = input_mask if mask is None else mask | input_mask
 
-            value, value_mask = get_data_and_mask(value)
-            args = (value, *args[1:])
-
-            if value_mask is not None:
-                mask = value_mask if mask is None else mask | value_mask
-
-        data = cls._data_cls(*args, copy=copy, **kwargs)
+        data = cls._data_cls(
+            *[data for data, _ in args],
+            copy=copy,
+            **{key: data for key, (data, _) in kwargs.items()},
+        )
 
         return cls.from_unmasked(data, mask, copy=False)
 
