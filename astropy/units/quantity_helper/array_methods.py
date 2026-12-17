@@ -6,7 +6,7 @@ from __future__ import annotations
 import numbers
 import operator
 
-from astropy.utils.compat.array_api import array_namespace
+from astropy.utils.compat.array_api import array_namespace, copy_array
 
 __all__ = ["ArrayMethodsMixin"]
 
@@ -91,7 +91,7 @@ class ArrayMethodsMixin:
 
     def copy(self):
         """A copy of the quantity."""
-        value = array_namespace(self._value).asarray(self._value, copy=True)
+        value = copy_array(self._value)
 
         return self._new_like(value, propagate_info=True)
 

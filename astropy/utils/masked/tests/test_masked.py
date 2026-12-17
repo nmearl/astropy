@@ -411,7 +411,7 @@ class TestMaskedQuantityInitialization(TestMaskedArrayInitialization, QuantitySe
     def test_copy(self):
         mq = Masked([1.0, 2.0], mask=[True, False]) * u.m
 
-        for mq2 in [mq.copy(), copy.copy(mq)]:
+        for mq2 in [mq.copy(), copy.copy(mq), mq.to(u.m, copy=True)]:
             mq2[1] = np.ma.masked
 
             assert isinstance(mq2, self.MQ)
