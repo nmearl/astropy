@@ -13,7 +13,11 @@ import numpy as np
 
 from astropy.units import quantity as _quantity
 from astropy.units.core import Unit, UnitBase
-from astropy.utils.compat.array_api import array_namespace, default_floating_dtype
+from astropy.utils.compat.array_api import (
+    array_namespace,
+    copy_array,
+    default_floating_dtype,
+)
 
 from .rules import (
     ARBITRARY,
@@ -72,6 +76,15 @@ def is_numpy_scalar_quantity(x):
         return type(value) is np.ndarray and value.ndim == 0
 
     return False
+
+
+def _is_numpy_subclass(value):
+    """Whether ``value`` is an instance of a numpy array subclass.
+
+    The array-api-compat versions of numpy's ``asarray`` and ``clip`` give
+    plain arrays for these (e.g. masked arrays).
+    """
+    return isinstance(value, np.ndarray) and type(value) is not np.ndarray
 
 
 def _is_quantity_unit(unit):
@@ -518,7 +531,12 @@ class QuantityNamespace:
         """x clipped to min and max, which are converted to the unit of x."""
         bounds = _given(min=min, max=max)
         (value, *values), unit = _converted(self._xp, "clip", (x, *bounds.values()))
-        result = self._xp.clip(value, **dict(zip(bounds, values)))
+        bounds = dict(zip(bounds, values))
+
+        if _is_numpy_subclass(value):
+            result = np.clip(value, bounds.get("min"), bounds.get("max"))
+        else:
+            result = self._xp.clip(value, **bounds)
 
         return _wrap(result, unit, (x,))
 
@@ -675,7 +693,11 @@ class QuantityNamespace:
             unit = obj.unit if unit is None else unit
             obj = obj.to_value(unit)
 
-        value = self._xp.asarray(obj, dtype=dtype, device=device, copy=copy)
+        if _is_numpy_subclass(obj):
+            value = copy_array(obj) if copy else obj
+            value = value if dtype is None else value.astype(dtype, copy=False)
+        else:
+            value = self._xp.asarray(obj, dtype=dtype, device=device, copy=copy)
 
         return _wrap(value, unit)
 
