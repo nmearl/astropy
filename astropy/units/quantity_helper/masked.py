@@ -3,7 +3,9 @@
 
 Importing this module registers `MaskedQuantity` with the
 `~astropy.utils.masked.Masked` factory, which then builds the masked versions
-of all quantity classes on it (e.g. ``Masked(Angle)``).
+of all quantity classes on it (e.g. ``Masked(Angle)``). It also registers
+`~astropy.utils.masked.Masked` as the function that gives the versions of
+quantity classes for masked values.
 """
 
 import numpy as np
@@ -12,6 +14,7 @@ from astropy.units.quantity import (
     Quantity,
     QuantityInfo,
     _is_quantity_list,
+    _register_class_version,
     _stack_quantities,
 )
 from astropy.utils.masked import Masked, get_data_and_mask
@@ -131,3 +134,6 @@ class MaskedQuantity(Quantity, Masked, base_cls=Quantity, data_cls=Quantity):
             self._value[item] = value
         else:
             super().__setitem__(item, value)
+
+
+_register_class_version(Masked, Masked)

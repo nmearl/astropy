@@ -24,7 +24,6 @@ from astropy.utils.compat.array_api import (
     default_floating_dtype,
 )
 from astropy.utils.data_info import ParentDtypeInfo
-from astropy.utils.masked import Masked
 
 from .core import (
     CompositeUnit,
@@ -327,10 +326,30 @@ def _stack_quantities(quantities):
     return elements[0].__array_namespace__().stack(elements)
 
 
-def _is_masked(value):
-    """Whether ``value`` is masked, or a list or tuple of quantities with masks."""
-    return isinstance(value, Masked) or (
-        _is_quantity_list(value) and any(isinstance(v, Masked) for v in value)
+_CLASS_VERSIONS = {}
+"""Versions of quantity classes for values of other array classes.
+
+Each array class maps to a function that gives the version of a quantity
+class for values of that array class, such as `~astropy.utils.masked.Masked`
+for masked arrays. A version gives its quantity class as ``_data_cls``.
+"""
+
+_VERSIONED_ARRAY_CLASSES = ()
+"""The array classes of ``_CLASS_VERSIONS``, for quick checks."""
+
+
+def _register_class_version(array_cls, version):
+    """Register ``version`` for quantities with values of ``array_cls``."""
+    global _VERSIONED_ARRAY_CLASSES
+
+    _CLASS_VERSIONS[array_cls] = version
+    _VERSIONED_ARRAY_CLASSES = tuple(_CLASS_VERSIONS)
+
+
+def _contains_instance(value, array_cls):
+    """Whether ``value``, or a quantity in a list or tuple, is an ``array_cls``."""
+    return isinstance(value, array_cls) or (
+        _is_quantity_list(value) and any(isinstance(v, array_cls) for v in value)
     )
 
 
@@ -532,11 +551,14 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         return super().__getstate__()
 
     def __new__(cls, *args, **kwargs):
-        # Quantities with masked inputs are instances of the masked class.
-        if not issubclass(cls, Masked):
-            for value in (*args, *kwargs.values()):
-                if _is_masked(value):
-                    return Masked(cls)(*args, **kwargs)
+        # Inputs of other array classes give the version of the class for them.
+        for value in (*args, *kwargs.values()):
+            if isinstance(value, _VERSIONED_ARRAY_CLASSES) or _is_quantity_list(value):
+                for array_cls, version in _CLASS_VERSIONS.items():
+                    if not issubclass(cls, array_cls) and _contains_instance(
+                        value, array_cls
+                    ):
+                        return version(cls)(*args, **kwargs)
 
         return super().__new__(cls)
 
@@ -620,16 +642,25 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
     def _new(cls, value, unit):
         """Create a quantity from an array and a unit, without any checks.
 
-        A masked array gives an instance of the masked version of the class.
+        Values of other array classes, such as masked arrays, give an
+        instance of the version of the class for them.
+
         Results of operations should be created with ``_new_like``.
         """
         if isinstance(value, np.generic):
-            # Scalars are 0-d arrays.
-            value = np.asarray(value)
+            # Scalars are 0-d arrays. Indexing keeps the class of structured
+            # scalars (e.g. of scalar distributions).
+            value = value[...] if isinstance(value, np.void) else np.asarray(value)
 
-        # Masked values go with masked classes.
-        if isinstance(value, Masked) != issubclass(cls, Masked):
-            cls = Masked(cls) if isinstance(value, Masked) else cls._data_cls
+        # Values of other array classes go with the version of the class.
+        if isinstance(value, _VERSIONED_ARRAY_CLASSES) or issubclass(
+            cls, _VERSIONED_ARRAY_CLASSES
+        ):
+            for array_cls, version in _CLASS_VERSIONS.items():
+                if isinstance(value, array_cls) != issubclass(cls, array_cls):
+                    cls = (
+                        version(cls) if isinstance(value, array_cls) else cls._data_cls
+                    )
 
         self = object.__new__(cls)
         self._value = value
