@@ -13,6 +13,7 @@ from astropy.stats.circstats import (
     vonmisesmle,
     vtest,
 )
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.utils.compat.optional_deps import HAS_SCIPY
 
 
@@ -203,5 +204,5 @@ def test_vonmisesmle():
     # same test for Quantity
     data = np.rad2deg(data) * u.deg
     answer = (np.rad2deg(answer[0]) * u.deg, answer[1])
-    assert_allclose(answer[0], vonmisesmle(data, axis=1)[0], atol=1e-5)
-    assert_allclose(answer[1], vonmisesmle(data, axis=1)[1], atol=1e-5)
+    assert_quantity_allclose(answer[0], vonmisesmle(data, axis=1)[0], atol=1e-5 * u.deg)
+    assert_quantity_allclose(answer[1], vonmisesmle(data, axis=1)[1], atol=1e-5)
