@@ -1603,7 +1603,7 @@ class TestUfuncReturnsNotImplemented:
                 match=(
                     r"(Unsupported operand type\(s\) for ufunc .*)|"
                     r"(unsupported operand type\(s\) for .*)|"
-                    r"(Value not scalar compatible or convertible to an int, float, or complex array)"
+                    r"(The value must be a valid Python or numpy numeric type.)"
                 ),
             ):
                 ufunc(quantity, duck_quantity)

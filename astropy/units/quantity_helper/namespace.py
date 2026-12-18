@@ -61,6 +61,10 @@ def split(x):
     if is_literal_arbitrary(x):
         return x, ARBITRARY
 
+    if getattr(x, "unit", None) is not None:
+        # Objects with a unit attribute (e.g. table columns) have that unit.
+        return split(_quantity.Quantity(x, dtype=None, copy=None))
+
     return x, None
 
 
