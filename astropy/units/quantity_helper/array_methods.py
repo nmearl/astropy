@@ -139,7 +139,7 @@ class ArrayMethodsMixin:
         if len(axes) == 1 and not isinstance(axes[0], numbers.Integral):
             (axes,) = axes
 
-        if not axes:
+        if axes is None or len(axes) == 0:
             axes = tuple(reversed(range(self.ndim)))
 
         value = array_namespace(self._value).permute_dims(self._value, axes)
