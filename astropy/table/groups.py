@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Self
 import numpy as np
 import numpy.typing as npt
 
+from astropy.units import Quantity
 from astropy.utils.exceptions import AstropyUserWarning
 
 from ._typing import ColumnLike
@@ -68,7 +69,7 @@ def _table_group_by(
         table_index = get_index_by_names(table, keys)
         grouped_by_table_cols = True
 
-    elif isinstance(keys, (np.ndarray, Table)):
+    elif isinstance(keys, (np.ndarray, Quantity, Table)):
         table_keys = keys
         if len(table_keys) != len(table):
             raise ValueError(
@@ -80,7 +81,7 @@ def _table_group_by(
 
     else:
         raise TypeError(
-            f"Keys input must be string, list, tuple, Table or numpy array, "
+            f"Keys input must be string, list, tuple, Table, quantity or numpy array, "
             f"but got {type(keys)}"
         )
 

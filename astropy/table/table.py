@@ -4163,7 +4163,8 @@ class Table:
         eqs = []
         for name in names:
             try:
-                np.broadcast(self[name], other[name])  # Check if broadcast-able
+                # Check if broadcast-able
+                np.broadcast_shapes(np.shape(self[name]), np.shape(other[name]))
                 # Catch the numpy FutureWarning related to equality checking,
                 # "elementwise comparison failed; returning scalar instead, but
                 #  in the future will perform elementwise comparison".  Turn this
