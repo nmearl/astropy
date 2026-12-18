@@ -1026,6 +1026,15 @@ class NumpyCompatMixin:
     __slots__ = ()
 
     def __array__(self, dtype=None, copy=None):
+        if dtype is not None and np.dtype(dtype) == object:
+            # Object arrays hold scalar quantities, which keep the unit.
+            result = np.empty(self.shape, dtype=object)
+
+            for index in np.ndindex(self.shape):
+                result[index] = self[index]
+
+            return result
+
         # Only for units that are dimensionless without any equivalencies.
         try:
             value = self._to_value(dimensionless_unscaled, None)
