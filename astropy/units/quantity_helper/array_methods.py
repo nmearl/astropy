@@ -99,6 +99,11 @@ class ArrayMethodsMixin:
         # As for numpy arrays, copy.copy copies the values.
         return self.copy()
 
+    def __deepcopy__(self, memo):
+        # The values hold no objects, so a copy is deep. Copies set up their
+        # info as for other new quantities (pickling would skip that).
+        return self.copy()
+
     def astype(self, dtype, *, copy=True):
         """A copy of the quantity with values of type ``dtype``, with the same unit."""
         value = array_namespace(self._value).astype(self._value, dtype, copy=copy)
