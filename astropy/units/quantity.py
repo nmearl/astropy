@@ -915,6 +915,11 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             self[key][...] = value
             return
 
+        # Indices of the tables on this quantity follow its values. Tables access
+        # the info, so other quantities skip this.
+        if "info" in self.__dict__ and self.ndim:
+            self.info.adjust_indices(key, value, len(self))
+
         self._value[key] = self._to_own_unit(value)
 
     def _to_own_unit(self, value, check_precision=True, *, unit=None):
