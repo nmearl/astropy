@@ -7,9 +7,10 @@ Index engine for Tables.
 
 from __future__ import annotations
 
-from collections import OrderedDict
 from collections.abc import Hashable, Mapping, Sequence
+from itertools import groupby
 from numbers import Integral
+from operator import attrgetter
 
 from astropy.utils.compat.optional_deps import HAS_SORTEDCONTAINERS
 
@@ -137,13 +138,12 @@ class SCEngine:
         """
         Return a list of key, data tuples.
         """
-        result = OrderedDict()
-        for node in self._nodes:
-            if node.key in result:
-                result[node.key].append(node.value)
-            else:
-                result[node.key] = [node.value]
-        return list(result.items())
+        # Nodes with equal keys are next to each other. Keys are compared
+        # without hashing, since quantities cannot be hashed.
+        return [
+            (key, [node.value for node in nodes])
+            for key, nodes in groupby(self._nodes, key=attrgetter("key"))
+        ]
 
     def sort(self) -> None:
         """
