@@ -378,6 +378,26 @@ def _make_compare(oper: str) -> Callable[[BaseColumn, Any], Any]:
     return _compare
 
 
+def _make_quantity_inplace(ufunc, ma_operator):
+    """
+    Make MaskedColumn in-place operators that take quantities.
+
+    ``numpy.ma`` converts the other operand to a plain array, which quantities
+    with units refuse. With a quantity, the ufunc is applied to the data of the
+    column, with its unit as for `Column`, and masked elements are kept.
+    """
+
+    def operator(self, other):
+        if not isinstance(other, Quantity):
+            return ma_operator(self, other)
+
+        ufunc(self._data, other, out=self._data, where=~self._mask)
+
+        return self
+
+    return operator
+
+
 class ColumnInfo(BaseColumnInfo):
     """
     Container for meta information like name, description, format.
@@ -2100,6 +2120,15 @@ class MaskedColumn(Column, _MaskedColumnGetitemShim, ma.MaskedArray):
         self.info.adjust_indices(index, value, len(self))
 
         ma.MaskedArray.__setitem__(self, index, value)
+
+    __iadd__ = _make_quantity_inplace(np.add, ma.MaskedArray.__iadd__)
+    __isub__ = _make_quantity_inplace(np.subtract, ma.MaskedArray.__isub__)
+    __imul__ = _make_quantity_inplace(np.multiply, ma.MaskedArray.__imul__)
+    __itruediv__ = _make_quantity_inplace(np.true_divide, ma.MaskedArray.__itruediv__)
+    __ifloordiv__ = _make_quantity_inplace(
+        np.floor_divide, ma.MaskedArray.__ifloordiv__
+    )
+    __ipow__ = _make_quantity_inplace(np.power, ma.MaskedArray.__ipow__)
 
     # We do this to make the methods show up in the API docs
     name = BaseColumn.name
