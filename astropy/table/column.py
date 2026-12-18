@@ -1189,8 +1189,11 @@ class BaseColumn(_ColumnGetitemShim, np.ndarray):
         """
         # the Quantity initializer is used here because it correctly fails
         # if the column's values are non-numeric (like strings), while .view
-        # will happily return a quantity with gibberish for numerical values
-        return Quantity(self, self.unit, copy=False, dtype=self.dtype)
+        # will happily return a quantity with gibberish for numerical values.
+        # Units can give their own quantity class (e.g. u.dex gives Dex).
+        quantity_cls = getattr(self.unit, "_quantity_class", Quantity)
+
+        return quantity_cls(self, self.unit, copy=False, dtype=self.dtype)
 
     def to(self, unit: UnitLike, equivalencies: list = [], **kwargs) -> Quantity:
         """

@@ -4596,14 +4596,18 @@ class QTable(Table):
                 col = Masked(col)
 
         elif isinstance(col, Column) and getattr(col, "unit", None) is not None:
-            # We need to turn the column into a quantity; use subok=True to allow
-            # Quantity subclasses identified in the unit (such as u.mag()).
-            q_cls = Masked(Quantity) if isinstance(col, MaskedColumn) else Quantity
+            # We need to turn the column into a quantity, of the class given by
+            # the unit for units that have one (such as u.mag()).
+            q_cls = getattr(col.unit, "_quantity_class", Quantity)
+
+            if isinstance(col, MaskedColumn):
+                q_cls = Masked(q_cls)
+
             try:
                 # An integer column keeps its dtype by default but can be modified by
                 # the ``quantity_convert_int_to_float`` configuration item.
                 with preserve_dtype_by_default():
-                    qcol = q_cls(col.data, col.unit, copy=None, subok=True)
+                    qcol = q_cls(col.data, col.unit, copy=None)
             except Exception as exc:
                 warnings.warn(
                     f"column {col.info.name} has a unit but is kept as "
