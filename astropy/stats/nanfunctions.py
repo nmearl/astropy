@@ -64,18 +64,21 @@ if HAS_BOTTLENECK:
         Also takes care to ensure the output is of the expected type,
         i.e., a quantity, numpy array, or numpy scalar.
         """
+        if isinstance(array, Quantity):
+            # bottleneck works on numpy arrays; the result gets the unit back,
+            # in the class of the quantity where it can hold the unit.
+            unit = array.unit**2 if function is bottleneck.nanvar else array.unit
+            result = _apply_bottleneck(function, array.value, axis=axis, **kwargs)
+
+            return array._new_like(result, unit)
+
         if isinstance(axis, tuple):
             array = _move_tuple_axes_last(array, axis=axis)
             axis = -1
 
         result = function(array, axis=axis, **kwargs)
-        if isinstance(array, Quantity):
-            if function is bottleneck.nanvar:
-                result = array._result_as_quantity(result, array.unit**2, None)
-            else:
-                result = array.__array_wrap__(result)
-            return result
-        elif isinstance(result, float):
+
+        if isinstance(result, float):
             # For compatibility with numpy, always return a numpy scalar.
             return np.float64(result)
         else:
@@ -120,8 +123,12 @@ if HAS_BOTTLENECK:
             self.func_name = func_name
 
         def __call__(self, *args, **kwargs):
-            dt = args[0].dtype
-            if dt.kind == "f" and dt.itemsize == 8:
+            # bottleneck works on numpy arrays, also as values of quantities.
+            array = args[0]
+            value = array.value if isinstance(array, Quantity) else array
+            dt = array.dtype
+
+            if isinstance(value, np.ndarray) and dt.kind == "f" and dt.itemsize == 8:
                 return bn_funcs[self.func_name](*args, **kwargs)
             else:
                 return np_funcs[self.func_name](*args, **kwargs)
