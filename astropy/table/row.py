@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING, Any, SupportsIndex
 import numpy as np
 import numpy.typing as npt
 
+from astropy.units import Quantity
+
 if TYPE_CHECKING:
     from .table import Table, TableColumns
 
@@ -180,7 +182,10 @@ class Row:
         """
         index = self._index
         cols = self._table.columns.values()
-        vals = tuple(np.asarray(col)[index] for col in cols)
+        vals = tuple(
+            np.asarray(col.value if isinstance(col, Quantity) else col)[index]
+            for col in cols
+        )
         if self._table.masked:
             mask = tuple(
                 col.mask[index] if hasattr(col, "mask") else False for col in cols
