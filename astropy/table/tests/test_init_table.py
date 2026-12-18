@@ -9,6 +9,7 @@ from numpy.testing import assert_array_equal
 
 import astropy.units as u
 from astropy.table import Column, MaskedColumn, QTable, Table, TableColumns
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.utils.masked import Masked
 
 
@@ -242,7 +243,7 @@ def test_qtable_uses_masked_quantity_as_needed():
     assert isinstance(t["a"], u.Quantity)
     assert isinstance(t["b"], Column)
     assert t["a"].unit == u.m
-    assert_array_equal(t["a"], [1, 2000000] * u.m)
+    assert_quantity_allclose(t["a"], [1, 2000000] * u.m)
     assert not t.masked
 
     t2 = QTable(data_ragged)

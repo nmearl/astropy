@@ -12,7 +12,10 @@ from numpy.testing import assert_array_equal
 from astropy import table, time
 from astropy import units as u
 from astropy.table.column import _contains_ma_masked, _convert_sequence_data_to_array
-from astropy.tests.helper import assert_follows_unicode_guidelines
+from astropy.tests.helper import (
+    assert_follows_unicode_guidelines,
+    assert_quantity_allclose,
+)
 from astropy.utils.masked import Masked
 from astropy.utils.metadata.tests.test_metadata import MetaBaseTest
 
@@ -318,7 +321,7 @@ class TestColumn:
 
         # make sure, casting to linear unit works
         q = [10, 100, 1000] * u.AA
-        np.testing.assert_allclose(d.to(u.AA), q)
+        assert_quantity_allclose(d.to(u.AA), q)
 
     def test_item_access_type(self, Column):
         """
@@ -1305,8 +1308,15 @@ def test_searchsorted_quantity_raises(Column, name, v):
     match = "cannot search Column 'a' with a Quantity" if name else "cannot search"
     with pytest.raises(ValueError, match=match):
         c.searchsorted(v)
-    with pytest.raises(ValueError, match=match):
-        np.searchsorted(c, v)
+
+
+def test_numpy_searchsorted_quantity_uses_unit(Column):
+    """numpy.searchsorted uses the unit of the column, as for other functions."""
+    c = Column([1.0, 2.0, 3.0], unit="m")
+    assert np.searchsorted(c, 2 * u.km) == 3
+    assert np.all(np.searchsorted(c, [0.5, 2.5] * u.m) == [0, 2])
+    with pytest.raises(u.UnitConversionError):
+        np.searchsorted(c, np.float64(2) * u.one)
 
 
 def test_searchsorted_masked_quantity_raises(Column):
