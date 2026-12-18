@@ -11,6 +11,7 @@ from numpy.lib.array_utils import normalize_axis_tuple
 from numpy.typing import ArrayLike, NDArray
 
 from astropy.stats.nanfunctions import nanmedian, nansum
+from astropy.units import Quantity
 from astropy.utils.masked import Masked
 
 # TODO: typing: use a custom-defined 'ArrayLike-but-not-a-scalar' type for `float | ArrayLike` or `ArrayLike | float` hints
@@ -238,11 +239,16 @@ def biweight_location(
     if isinstance(data, np.ma.MaskedArray) and ignore_nan:
         data = np.ma.masked_where(np.isnan(data), data, copy=True)
 
-    data = np.asanyarray(data).astype(np.float64)
+    if not isinstance(data, Quantity):
+        data = np.asanyarray(data)
+
+    data = data.astype(np.float64)
 
     M_is_median = M is None
     if M_is_median:
         M = median_func(data, axis=axis)
+    elif isinstance(M, Quantity):
+        M = M.astype(float)
     else:
         # Convert a 0-d input to a NumPy float scalar so that the early
         # return for constant data gives a float, as with M=None.
@@ -564,7 +570,10 @@ def biweight_midvariance(
     if isinstance(data, np.ma.MaskedArray) and ignore_nan:
         data = np.ma.masked_where(np.isnan(data), data, copy=True)
 
-    data = np.asanyarray(data).astype(np.float64)
+    if not isinstance(data, Quantity):
+        data = np.asanyarray(data)
+
+    data = data.astype(np.float64)
 
     M_is_median = M is None
     if M_is_median:
@@ -808,7 +817,11 @@ def biweight_midcovariance(
     [0.91343072 2.67519302]
     """
     _validate_c(c)
-    data = np.asanyarray(data).astype(np.float64)
+
+    if not isinstance(data, Quantity):
+        data = np.asanyarray(data)
+
+    data = data.astype(np.float64)
 
     # ensure data is 2D
     if data.ndim == 1:
@@ -820,7 +833,8 @@ def biweight_midcovariance(
     M_is_median = M is None
     if M_is_median:
         M = np.median(data, axis=1)
-    M = np.asanyarray(M)
+    if not isinstance(M, Quantity):
+        M = np.asanyarray(M)
     if M.ndim > 1:
         raise ValueError("M must be a scalar or 1D array.")
     if M.ndim == 1 and M.shape[0] != data.shape[0]:
@@ -957,8 +971,10 @@ def biweight_midcorrelation(
     >>> print(bicorr)  # doctest: +FLOAT_CMP
     -0.09203238319481295
     """
-    x = np.asanyarray(x)
-    y = np.asanyarray(y)
+    # The correlation does not depend on the units of quantities.
+    x = np.asanyarray(x.value if isinstance(x, Quantity) else x)
+    y = np.asanyarray(y.value if isinstance(y, Quantity) else y)
+
     if x.ndim != 1:
         raise ValueError("x must be a 1D array.")
     if y.ndim != 1:

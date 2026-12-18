@@ -727,7 +727,8 @@ class SigmaClip:
             ``return_bounds=True`` then the returned minimum and maximum
             clipping thresholds will be `~numpy.ndarray`\\s.
         """
-        data = np.asanyarray(data)
+        if not isinstance(data, Quantity):
+            data = np.asanyarray(data)
 
         if data.size == 0 or np.all(getattr(data, "mask", np.False_)):
             if masked:
@@ -1134,7 +1135,13 @@ class SigmaClippedStats:
         )
 
         if mask_value is not None:
-            value_mask = np.ma.masked_values(data, mask_value).mask
+            if isinstance(data, Quantity):
+                # Quantities compare their values with the mask value in their unit.
+                values, value = data.value, data._to_own_unit(mask_value)
+            else:
+                values, value = data, mask_value
+
+            value_mask = np.ma.masked_values(values, value).mask
             mask = value_mask if mask is None else value_mask | mask
 
         if mask is not None:
@@ -1469,7 +1476,13 @@ def sigma_clipped_stats(  # ruff: ignore[PLR0917]
     SigmaClippedStats, SigmaClip, sigma_clip
     """
     if mask_value is not None:
-        value_mask = np.ma.masked_values(data, mask_value).mask
+        if isinstance(data, Quantity):
+            # Quantities compare their values with the mask value in their unit.
+            values, value = data.value, data._to_own_unit(mask_value)
+        else:
+            values, value = data, mask_value
+
+        value_mask = np.ma.masked_values(values, value).mask
         mask = value_mask if mask is None else value_mask | mask
 
     if mask is not None:
