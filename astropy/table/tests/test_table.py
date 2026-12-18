@@ -1813,6 +1813,23 @@ def test_copy_protocol():
     _assert_copies(t, t3)
 
 
+def test_deepcopy_qtable():
+    """Deep copies of quantity columns can be formatted and keep their info."""
+    t = table.QTable({"a": [1.0, 2.0] * u.m})
+    t["a"].info.description = "length"
+    t2 = copy.deepcopy(t)
+    assert t2.pformat() == t.pformat()
+    assert t2["a"].info.description == "length"
+    assert not np.may_share_memory(t2["a"].value, t["a"].value)
+
+
+def test_values_equal_quantity():
+    t = table.QTable({"a": [1.0, 2.0] * u.m, "b": [1, 2]})
+    eq = t.values_equal(table.QTable({"a": [100.0, 3.0] * u.cm, "b": [1, 2]}))
+    assert np.all(eq["a"] == [True, False])
+    assert np.all(eq["b"] == [True, True])
+
+
 def test_disallow_inequality_comparisons():
     """
     Regression test for #828 - disallow comparison operators on whole Table
