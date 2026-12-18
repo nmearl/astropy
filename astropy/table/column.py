@@ -12,7 +12,13 @@ import numpy as np
 import numpy.typing as npt
 from numpy import ma
 
-from astropy.units import Quantity, StructuredUnit, Unit, UnitBase
+from astropy.units import (
+    Quantity,
+    StructuredUnit,
+    Unit,
+    UnitBase,
+    dimensionless_unscaled,
+)
 from astropy.units.typing import UnitLike
 from astropy.utils.compat import NUMPY_LT_2_5, NUMPY_LT_2_6
 from astropy.utils.console import color_print
@@ -1479,6 +1485,10 @@ class Column(BaseColumn):
             )
 
     def __setitem__(self, index, value) -> None:
+        if isinstance(value, Quantity):
+            # Quantities are stored in the unit of the column.
+            value = value.to_value(self.unit or dimensionless_unscaled)
+
         if self.dtype.char == "S":
             value = self._encode_str(value)
 
@@ -1769,7 +1779,9 @@ class MaskedColumn(Column, _MaskedColumnGetitemShim, ma.MaskedArray):
             mask_dtype = None
             if isinstance(data, (list, tuple)) and np.dtype(dtype).kind in "SUO":
                 mask_dtype = object
-            mask = ma.MaskedArray(data, dtype=mask_dtype).mask
+            mask = ma.MaskedArray(
+                data.value if isinstance(data, Quantity) else data, dtype=mask_dtype
+            ).mask
             if mask is np.ma.nomask:
                 # Handle odd-ball issue with np.ma.nomask (numpy #13758), and see below.
                 mask = False
@@ -2063,6 +2075,10 @@ class MaskedColumn(Column, _MaskedColumnGetitemShim, ma.MaskedArray):
         return out
 
     def __setitem__(self, index, value) -> None:
+        if isinstance(value, Quantity):
+            # Quantities are stored in the unit of the column.
+            value = value.to_value(self.unit or dimensionless_unscaled)
+
         # Issue warning for string assignment that truncates ``value``
         if self.dtype.char == "S":
             value = self._encode_str(value)

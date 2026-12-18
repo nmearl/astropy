@@ -735,7 +735,7 @@ class Table:
             # When assigning from one array into a field of a structured array,
             # Numpy will automatically swap those columns to their destination
             # byte order where applicable
-            data[col.info.name] = col
+            data[col.info.name] = col.value if isinstance(col, Quantity) else col
 
             # For masked out, masked mixin columns need to set output mask attribute.
             if masked and has_info_class(col, MixinInfo) and hasattr(col, "mask"):
@@ -1004,8 +1004,8 @@ class Table:
             if value is not None and value is not np.ma.masked:
                 col = self[name]
                 if attr == "unit" and isinstance(col, Quantity):
-                    # Update the Quantity unit in-place
-                    col <<= value
+                    # Quantity columns are replaced by ones in the new unit.
+                    self.replace_column(name, col << value, copy=False)
                 else:
                     setattr(col.info, attr, value)
 
@@ -3521,6 +3521,14 @@ class Table:
 
             warnings.warn(msg, category=UserWarning, stacklevel=2)
             del msg
+
+            # The columns get the values of the quantities.
+            vals = [
+                v.value
+                if isinstance(column, BaseColumn) and isinstance(v, Quantity)
+                else v
+                for column, v in zip(self.columns.values(), vals)
+            ]
 
         # Insert val at index for each column
         columns = self.TableColumns()
