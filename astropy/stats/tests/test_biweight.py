@@ -822,9 +822,9 @@ def test_biweight_m_none_equals_median(func, axis, ignore_nan):
 
     for data in (values, values * u.km, Masked(values, mask=mask)):
         M = median_func(data, axis=axis)
-        assert_equal(
-            func(data, axis=axis, ignore_nan=ignore_nan),
-            func(data, M=M, axis=axis, ignore_nan=ignore_nan),
+        assert np.all(
+            func(data, axis=axis, ignore_nan=ignore_nan)
+            == func(data, M=M, axis=axis, ignore_nan=ignore_nan)
         )
 
 

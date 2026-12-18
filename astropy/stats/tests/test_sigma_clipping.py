@@ -169,7 +169,7 @@ def test_sigma_clip_masked(unit):
     # the pre-existing mask is preserved and the 500 outlier is also clipped
     expected_mask = in_mask | (values == 500.0 * values[0])
     assert_equal(result.mask, expected_mask)
-    assert_equal(result.unmasked, values)
+    assert np.all(result.unmasked == values)
 
     if unit is None:
         # identical behaviour to the equivalent np.ma input
@@ -231,8 +231,8 @@ def test_sigma_clip_quantity_masked_output(axis, cenfunc):
     assert isinstance(result, Masked)
     assert result.unit == u.Jy
     assert_equal(result.mask, expected_mask)
-    assert_equal(result.unmasked[~expected_mask], data[~expected_mask])
-    assert_equal(np.mean(result).unmasked, 1.0 << u.Jy)
+    assert np.all(result.unmasked[~expected_mask] == data[~expected_mask])
+    assert np.mean(result).unmasked == 1.0 * u.Jy
     assert lower.unit == u.Jy
     assert upper.unit == u.Jy
 
@@ -776,6 +776,20 @@ def test_sigma_clippped_stats_unit():
     data = np.array([1, 1]) * u.kpc
     result = sigma_clipped_stats(data)
     assert result == (1.0 * u.kpc, 1.0 * u.kpc, 0.0 * u.kpc)
+
+
+@pytest.mark.parametrize("mask_value", [50 * u.km, 50000 * u.m])
+def test_sigma_clipped_stats_quantity_mask_value(mask_value):
+    """Mask values for quantities can be given in any compatible unit."""
+    data = [1.0, 2.0, 3.0, 50.0] * u.km
+    assert sigma_clipped_stats(data, mask_value=mask_value)[0] == 2 * u.km
+    assert SigmaClippedStats(data, mask_value=mask_value).mean() == 2 * u.km
+
+
+def test_sigma_clipped_stats_quantity_mask_value_needs_unit():
+    data = [1.0, 2.0, 3.0, 50.0] * u.km
+    with pytest.raises(u.UnitConversionError):
+        sigma_clipped_stats(data, mask_value=50.0)
 
 
 @pytest.mark.parametrize("masked_array", [np.ma.MaskedArray, Masked])
