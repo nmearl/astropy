@@ -151,6 +151,14 @@ def test_groups_keys(T1m: QTable):
     assert keys.dtype.names is None
 
 
+def test_group_by_quantity_keys():
+    """Tables can be grouped by a quantity array, as by a numpy array."""
+    t = QTable({"a": [1, 2, 3, 4], "b": ["x", "y", "z", "w"]})
+    tg = t.group_by([2, 1, 2, 1] * u.m)
+    assert np.all(tg.groups.keys == [1, 2] * u.m)
+    assert np.all(tg["a"] == [2, 4, 1, 3])
+
+
 def test_groups_keys_time(T1b: QTable):
     """Group a table with a time column using that column as a key."""
     T1b = T1b.copy()

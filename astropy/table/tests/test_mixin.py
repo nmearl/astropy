@@ -29,6 +29,7 @@ from astropy.table.serialize import represent_mixins_as_columns
 from astropy.table.table_helpers import ArrayWrapper
 from astropy.utils.data_info import ParentDtypeInfo
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from astropy.utils.metadata import MergeConflictWarning
 
 from .conftest import MIXIN_COLS
@@ -663,6 +664,14 @@ def test_insert_row_bad_unit():
     with pytest.raises(ValueError) as exc:
         t.insert_row(0, (2 * u.m / u.s,))
     assert "compatible dimensions (got 'm / s' and 'm')" in str(exc.value)
+
+
+def test_represent_masked_quantity_keeps_unit():
+    """The column representing a masked quantity has its unit."""
+    t = QTable({"d": Masked([1.0, 2.0] * u.s, mask=[False, True])})
+    out = represent_mixins_as_columns(t)
+    assert out["d"].unit == u.s
+    assert np.all(out["d"].mask == [False, True])
 
 
 def test_convert_np_array(mixin_cols):
