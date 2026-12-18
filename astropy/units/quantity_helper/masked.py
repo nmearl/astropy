@@ -39,10 +39,10 @@ class MaskedQuantityInfo(MaskedArraySubclassInfo, QuantityInfo):
 
     def _represent_as_dict(self):
         out = super()._represent_as_dict()
-        # The value is a masked array, which is serialized as given by
-        # serialize_method.
+        # The value is a masked array, which has the info of the quantity (e.g.
+        # the unit and the serialize_method), as a column representing it.
         value = out["value"].view()
-        value.info.serialize_method = self.serialize_method
+        value.info = self
         out["value"] = value
 
         return out
