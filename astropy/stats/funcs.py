@@ -16,6 +16,7 @@ from typing import Literal, SupportsFloat, TypeVar
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from astropy.units import Quantity
 from astropy.utils.compat.optional_deps import HAS_BOTTLENECK, HAS_MPMATH, HAS_SCIPY
 from astropy.utils.masked import Masked
 
@@ -855,7 +856,9 @@ def median_absolute_deviation(
         else:
             func = np.median  # drops units if result is NaN
 
-    data = np.asanyarray(data)
+    if not isinstance(data, Quantity):
+        data = np.asanyarray(data)
+
     # np.nanmedian has `keepdims`, which is a good option if we're not allowing
     # user-passed functions here
     data_median = func(data, axis=axis)
