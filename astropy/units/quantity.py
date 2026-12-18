@@ -588,10 +588,14 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             value_unit = _unit_attribute(value)
 
         default_unit = False
+        info = None
 
         if isinstance(value, Quantity):
             if unit is not None:
                 value = value.to(unit, copy=False)
+
+            if "info" in value.__dict__:
+                info = value.info
 
             value, unit = value._value, value._unit
         elif value_unit is not None:
@@ -637,6 +641,11 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
         self._value = value
         self._set_unit(unit)
+
+        if info is not None:
+            # As for copies, quantities created from quantities describe the
+            # same data (for instance, table columns).
+            self.info = info
 
     @classmethod
     def _new(cls, value, unit):
