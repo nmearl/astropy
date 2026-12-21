@@ -27,7 +27,6 @@ from .function_helpers import (
     UNIT_FROM_LIKE_ARG,
     _as_quantity,
     _data_array,
-    _is_quantity,
     _quantities2arrays,
 )
 from .namespace import (
@@ -425,7 +424,7 @@ def _fromfunction(function, shape, **kwargs):
     """
     result = np.fromfunction(function, shape, **kwargs)
 
-    if _is_quantity(result):
+    if isinstance(result, _quantity.Quantity):
         return _data_array(result), result.unit, None
 
     return result, UNIT_FROM_LIKE_ARG, None
