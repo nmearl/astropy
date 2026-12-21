@@ -307,6 +307,7 @@ class TestSpectral:
             np.add.reduce(x),
             np.sum(x),
             x * u.s,
+            x * u.m,
             x**2,
         ]
         for result in results:

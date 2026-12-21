@@ -1,6 +1,7 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 """Tests of the Array API quantity and its namespace, for all back-ends."""
 
+import collections.abc
 import copy
 import pickle
 import types
@@ -319,6 +320,15 @@ class TestAttributes:
             len(a[0])
         with pytest.raises(TypeError, match="not iterable"):
             iter(a[0])
+
+    def test_contains(self, xp):
+        a = q(xp, [[1.0, 2.0], [3.0, 4.0]], u.m)
+        assert isinstance(a, collections.abc.Collection)
+        assert 2.0 * u.m in a
+        assert 300.0 * u.cm in a
+        assert 5.0 * u.m not in a
+        assert 2.0 * u.s not in a
+        assert 2.0 not in a
 
     def test_numpy_scalars_become_0d_arrays(self):
         a = Quantity([1.0, 2.0], u.m)
