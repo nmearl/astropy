@@ -321,9 +321,7 @@ def _is_quantity_list(value):
 
 def _stack_quantities(quantities):
     """The quantities in a list or tuple, stacked into one quantity."""
-    elements = [Quantity(q, dtype=None, copy=None) for q in quantities]
-
-    return elements[0].__array_namespace__().stack(elements)
+    return quantities[0].__array_namespace__().stack(quantities)
 
 
 _CLASS_VERSIONS = {}
