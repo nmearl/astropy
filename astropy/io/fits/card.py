@@ -313,6 +313,11 @@ class Card(_Verify):
         if value is None:
             value = UNDEFINED
 
+        # Arrays with zero dimensions (e.g. the values of scalar quantities)
+        # are their scalar.
+        if isinstance(value, np.ndarray) and value.ndim == 0:
+            value = value[()]
+
         try:
             oldvalue = self.value
         except VerifyError:
