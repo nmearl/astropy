@@ -680,7 +680,7 @@ class Cutout2D:
                     )
 
         if not isinstance(
-            data, (Section, CompImageSection)
+            data, (Section, CompImageSection, u.Quantity)
         ):  # Accept lazy-loaded image sections
             data = np.asanyarray(data)
         # reverse position because extract_array and overlap_slices
