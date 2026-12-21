@@ -284,7 +284,7 @@ def _to_unit(value, unit):
     value, value_unit = _namespace.split(value)
 
     try:
-        conv = converter(value_unit, unit, "setitem")
+        conv = converter(value_unit, unit)
     except UnitConversionError:
         if value_unit is not None or (
             array_api_compat.is_array_api_obj(value)
