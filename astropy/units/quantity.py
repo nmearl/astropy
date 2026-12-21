@@ -1220,7 +1220,11 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
             scale = self._unit._to(unit)
         except UnitsError:
             conv = self._unit._get_converter(unit, equivalencies=equivalencies)
-            return conv(self._value)
+            value = conv(self._value)
+
+            # Functions of equivalencies can give quantities (e.g. those of
+            # cosmology), whose values are in the unit converted to.
+            return value.value if isinstance(value, Quantity) else value
 
         if scale == 1.0:
             return self._value
