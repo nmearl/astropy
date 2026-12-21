@@ -1675,10 +1675,10 @@ class AffineTransformation2D(Model):
             raise ValueError("Expected input arrays to have the same shape")
 
         shape = x.shape or (1,)
-        # Use asarray to ensure loose the units.
-        inarr = np.vstack(
-            [np.asarray(x).ravel(), np.asarray(y).ravel(), np.ones(x.size, x.dtype)]
-        )
+
+        # The values of the inputs are in the unit of the translations.
+        x, y = (z.value if isinstance(z, u.Quantity) else z for z in (x, y))
+        inarr = np.vstack([x.ravel(), y.ravel(), np.ones(x.size, x.dtype)])
 
         if inarr.shape[0] != 3 or inarr.ndim != 2:
             raise ValueError("Incompatible input shapes")
@@ -1703,6 +1703,8 @@ class AffineTransformation2D(Model):
             # matrix should have the same units as translation
             if not (matrix.unit / translation.unit) == u.dimensionless_unscaled:
                 raise ValueError("matrix and translation must have the same units.")
+
+            matrix, translation = matrix.value, translation.value
 
         augmented_matrix = np.empty((3, 3), dtype=float)
         augmented_matrix[0:2, 0:2] = matrix

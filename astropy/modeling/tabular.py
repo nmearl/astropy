@@ -230,15 +230,27 @@ class _Tabular(Model):
 
         shape = inputs[0].shape
         inputs = [inp.ravel() for inp in inputs[: self.n_inputs]]
+        points = self.points
+
+        if isinstance(points[0], u.Quantity):
+            # scipy interpolates the values of the inputs in the unit of the points.
+            inputs = [u.Quantity(inp, points[0].unit).value for inp in inputs]
+            points = [p.value for p in points]
+
         inputs = np.array(inputs).T
+        lookup_table = self.lookup_table
+
+        if isinstance(lookup_table, u.Quantity):
+            lookup_table = lookup_table.value
+
         if not HAS_SCIPY:  # pragma: no cover
             raise ModuleNotFoundError("Tabular model requires scipy.")
 
         from scipy.interpolate import interpn
 
         result = interpn(
-            self.points,
-            self.lookup_table,
+            points,
+            lookup_table,
             inputs,
             method=self.method,
             bounds_error=self.bounds_error,

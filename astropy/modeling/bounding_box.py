@@ -482,6 +482,10 @@ class _BoundingDomain(abc.ABC):
         valid_outputs = evaluate(valid_inputs)
         valid_outputs_unit = self._get_valid_outputs_unit(valid_outputs, with_units)
 
+        if valid_outputs_unit is not None:
+            # The outputs are filled in as values and get their unit back after.
+            valid_outputs = valid_outputs.value
+
         return (
             self.prepare_outputs(valid_outputs, valid_index, input_shape, fill_value),
             valid_outputs_unit,
@@ -873,7 +877,7 @@ class ModelBoundingBox(_BoundingDomain):
 
         outside_index = np.zeros(input_shape, dtype=bool)
         for index, _input in enumerate(inputs):
-            _input = np.asanyarray(_input)
+            _input = quantity_asanyarray(_input)
 
             outside = np.broadcast_to(self[index].outside(_input), input_shape)
             outside_index[outside] = True
