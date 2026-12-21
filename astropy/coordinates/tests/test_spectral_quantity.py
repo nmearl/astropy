@@ -191,11 +191,9 @@ class TestSpectralQuantity:
         assert sq4.unit == u.AA
 
         sq5 = SpectralQuantity(10 * u.AA)
-        with pytest.raises(
-            TypeError,
-            match="Cannot store the result of this operation in SpectralQuantity",
-        ):
-            sq5 += 10 * u.AA
+        sq5 += 10 * u.AA
+        assert type(sq5) is u.Quantity
+        assert sq5.value == 20
 
         # Note different order to sq2
         sq6 = SpectralQuantity(10 * u.AA)

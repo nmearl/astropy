@@ -17,6 +17,7 @@ from astropy.coordinates.funcs import (
     get_constellation,
     get_sun,
 )
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.time import Time
 from astropy.utils.exceptions import AstropyDeprecationWarning
 
@@ -129,8 +130,8 @@ def test_concatenate():
 
     with pytest.warns(AstropyDeprecationWarning, match=r"np\.concatenate"):
         res = concatenate([fk5, sc])
-    np.testing.assert_allclose(res.ra, [1, 3] * u.deg)
-    np.testing.assert_allclose(res.dec, [2, 4] * u.deg)
+    assert_quantity_allclose(res.ra, [1, 3] * u.deg)
+    assert_quantity_allclose(res.dec, [2, 4] * u.deg)
 
     with (
         pytest.raises(TypeError),

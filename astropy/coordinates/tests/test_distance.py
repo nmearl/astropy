@@ -169,8 +169,8 @@ def test_distance_is_quantity():
 
     assert d.shape == (2,)
 
-    a = d.view(np.ndarray)
-    q = d.view(u.Quantity)
+    a = d.value
+    q = u.Quantity(d, copy=False)
     a[0] = 1.2
     q.value[1] = 5.4
 

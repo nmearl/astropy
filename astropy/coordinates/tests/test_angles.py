@@ -20,6 +20,7 @@ from astropy.coordinates import (
     Latitude,
     Longitude,
 )
+from astropy.tests.helper import assert_quantity_allclose
 
 
 def test_create_angles():
@@ -120,16 +121,16 @@ def test_create_angles():
     assert a1 is not None
 
 
-def test_angle_from_view():
+def test_angle_from_quantity_without_copy():
     q = np.arange(3.0) * u.deg
-    a = q.view(Angle)
+    a = Angle(q, copy=False)
     assert type(a) is Angle
     assert a.unit is q.unit
-    assert np.all(a == q)
+    assert np.may_share_memory(a.value, q.value)
 
     q2 = np.arange(4) * u.m
     with pytest.raises(u.UnitTypeError):
-        q2.view(Angle)
+        Angle(q2, copy=False)
 
 
 def test_angle_ops():
@@ -140,7 +141,8 @@ def test_angle_ops():
     # Angles can be added and subtracted. Multiplication and division by a
     # scalar is also permitted. A negative operator is also valid.  All of
     # these operate in a single dimension. Attempting to multiply or divide two
-    # Angle objects will return a quantity.  An exception will be raised if it
+    # Angle objects will return a quantity.  In-place operators with a
+    # non-angular result give a quantity, and an exception will be raised if it
     # is attempted to store output with a non-angular unit in an Angle [#2718].
 
     a1 = Angle(3.60827466667, unit=u.hour)
@@ -180,11 +182,15 @@ def test_angle_ops():
     a9 = 1.0 * u.deg + a1
     assert type(a9) is Angle
 
-    with pytest.raises(TypeError):
-        a6 *= a5
+    a10 = Angle(45.0, u.degree)
+    a10 *= a5
+    assert type(a10) is u.Quantity
+    assert a10.unit == u.deg * u.hourangle
 
-    with pytest.raises(TypeError):
-        a6 *= u.m
+    a11 = Angle(45.0, u.degree)
+    a11 *= u.m
+    assert type(a11) is u.Quantity
+    assert a11.unit == u.deg * u.m
 
     with pytest.raises(TypeError):
         np.sin(a6, out=a6)
@@ -753,7 +759,7 @@ def test_latitude_manipulation():
     # but not on calculations
     angle = lat - 190 * u.deg
     assert type(angle) is Angle
-    assert_allclose(angle, [-100, -219] * u.deg)
+    assert_quantity_allclose(angle, [-100, -219] * u.deg)
 
     lat = Latitude("80d")
     angle = lat / 2.0
@@ -1119,7 +1125,7 @@ def test_longitude_setitem_inf_elsewhere():
     # Setting an item wraps the whole array, so check that an infinity
     # being set as an item doesn't raise a warning.
     lon = Longitude([0, 1] * u.deg)
-    lon.view(np.ndarray)[1] = np.inf
+    lon.value[1] = np.inf
     lon[0] = 2 * u.deg
     assert lon[0] == 2 * u.deg
 
@@ -1132,7 +1138,7 @@ def test_latitude_nan():
 def test_angle_wrap_at_nan():
     # Check that no attempt is made to wrap a NaN angle
     angle = Angle([0, np.nan, 1] * u.deg)
-    angle.flags.writeable = False  # to force an error if a write is attempted
+    angle.value.flags.writeable = False  # to force an error if a write is attempted
     angle.wrap_at(180 * u.deg, inplace=True)
 
 
