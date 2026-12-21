@@ -911,6 +911,21 @@ def test_wcs_to_body_frame():
         frame = wcs_to_celestial_frame(triaxial_wcs)
 
 
+def test_body_frame_round_trip():
+    # The frame of a body gives back the WCS of the body
+    mywcs = WCS(naxis=2)
+    mywcs.wcs.ctype = ["MALN-TAN", "MALT-TAN"]
+    mywcs.wcs.aux.a_radius = 3396190.0
+    mywcs.wcs.aux.b_radius = 3396190.0
+    mywcs.wcs.aux.c_radius = 3376190.0
+    newwcs = celestial_frame_to_wcs(wcs_to_celestial_frame(mywcs))
+
+    assert list(newwcs.wcs.ctype) == ["MALN-TAN", "MALT-TAN"]
+    assert newwcs.wcs.aux.a_radius == 3396190.0
+    assert newwcs.wcs.aux.b_radius == 3396190.0
+    assert_almost_equal(newwcs.wcs.aux.c_radius, 3376190.0)
+
+
 def test_wcs_to_celestial_frame_correlated():
     # Regression test for a bug that caused wcs_to_celestial_frame to fail when
     # the celestial axes were correlated with other axes.
