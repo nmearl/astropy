@@ -181,6 +181,12 @@ def _void_constructor(loader, node):
 def _quantity_representer(tag):
     def representer(dumper, obj):
         out = obj.info._represent_as_dict()
+
+        # The values of scalar quantities are 0-d arrays, which are written
+        # as numpy scalars, so that they show as numbers.
+        if isinstance(value := out.get("value"), np.ndarray) and value.ndim == 0:
+            out["value"] = value[()]
+
         return dumper.represent_mapping(tag, out)
 
     return representer
