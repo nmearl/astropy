@@ -1288,7 +1288,7 @@ class Polynomial2D(PolynomialModel):
         for n in range(len(karr)):
             if karr[n, 1] != 0:
                 r2 = y * (r0 + r1 + r2)
-                r1 = np.zeros_like(coeffs[0], subok=False)
+                r1 = 0.0
             else:
                 r1 = x * (r0 + r1)
             r0 = coeffs[n + 1]
