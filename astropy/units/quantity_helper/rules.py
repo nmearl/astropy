@@ -121,16 +121,18 @@ def converter(from_unit, to_unit, name: str = "") -> Converter:
         # dimensionless_angles, temperature).
         conv = _get_converter(from_unit, to_unit)
     except UnitsError:
-        what = f"'{name}'" if name else "function"
+        if not name:
+            # Without a function name, give error of the units.
+            raise
 
         if from_unit is None:
             raise UnitConversionError(
-                f"Can only apply {what} to quantities with dimensionless units "
+                f"Can only apply '{name}' to quantities with dimensionless units "
                 f"when combined with non-quantity input (got unit '{to_unit}')."
             ) from None
 
         raise UnitConversionError(
-            f"Can only apply {what} to quantities with compatible dimensions "
+            f"Can only apply '{name}' to quantities with compatible dimensions "
             f"(got '{from_unit}' and '{to_unit}')."
         ) from None
 
