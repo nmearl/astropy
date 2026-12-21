@@ -1272,6 +1272,14 @@ class MaskedNDArray(Masked, np.ndarray, base_cls=np.ndarray, data_cls=np.ndarray
         indices = self.argsort(axis, **argsort_kwargs)
         self[:] = np.take_along_axis(self, indices, axis=axis)
 
+    def searchsorted(self, v, side="left", sorter=None):
+        """Find indices where elements of v should be inserted to maintain order.
+
+        Refer to `numpy.searchsorted` for full documentation. Masked items are
+        taken to be after all others, as for ``sort``.
+        """
+        return np.searchsorted(self, v, side=side, sorter=sorter)
+
     def argpartition(self, kth, axis=-1, kind="introselect", order=None):
         # TODO: should be possible to do this faster than with a full argsort!
         return self.argsort(axis=axis, order=order)

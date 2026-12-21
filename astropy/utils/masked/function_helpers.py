@@ -161,7 +161,7 @@ IGNORED_FUNCTIONS = {
     np.polymul, np.polysub, np.polyval, np.roots, np.vander,
 }  # fmt: skip
 IGNORED_FUNCTIONS |= {
-    np.pad, np.searchsorted, np.digitize,
+    np.pad, np.digitize,
     np.is_busday, np.busday_count, np.busday_offset,
     # numpy.lib._function_base_impl
     np.cov, np.corrcoef, np.trim_zeros,
@@ -1118,6 +1118,30 @@ def lexsort(keys, axis=-1):
             new_keys.append(key)
 
     return np.lexsort(new_keys, axis=axis), None, None
+
+
+@dispatched_function
+def searchsorted(a, v, side="left", sorter=None):
+    """Find indices where elements should be inserted to maintain order.
+
+    Like `numpy.searchsorted`, with masked elements of ``a`` after all others,
+    as `numpy.lexsort` and the ``sort`` and ``argsort`` methods order them.
+    Masked elements are ordered by their values among themselves. The indices
+    for masked elements of ``v`` are masked.
+    """
+    from .core import get_data_and_mask
+
+    a_data, a_mask = _get_data_and_mask_array(a)
+    v_data, v_mask = get_data_and_mask(v)
+    a_data, v_data = np.asarray(a_data), np.asarray(v_data)
+    dtype = [("mask", bool), ("data", np.result_type(a_data, v_data))]
+    a_key = np.empty(a_data.shape, dtype=dtype)
+    a_key["mask"], a_key["data"] = a_mask, a_data
+    v_key = np.empty(v_data.shape, dtype=dtype)
+    v_key["mask"], v_key["data"] = False, v_data
+    indices = np.searchsorted(a_key, v_key, side=side, sorter=sorter)
+
+    return indices, None if v_mask is None else v_mask.copy(), None
 
 
 @dispatched_function
