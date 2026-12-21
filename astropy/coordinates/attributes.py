@@ -477,7 +477,11 @@ class QuantityAttribute(Attribute):
             )
 
         oldvalue = value
-        value = u.Quantity(oldvalue, self.unit, copy=None)
+
+        if type(value) is not u.Quantity or value.unit != self.unit:
+            # Quantities in the unit of the attribute are used as they are.
+            value = u.Quantity(value, self.unit, copy=None)
+
         if self.shape is not None and value.shape != self.shape:
             if value.shape == () and oldvalue == 0:
                 # Allow a single 0 to fill whatever shape is needed.
