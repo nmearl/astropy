@@ -320,7 +320,7 @@ class TestIERS_Auto:
             with iers.conf.set_temp("auto_max_age", None):
                 iers_table = iers.IERS_Auto.open()
                 delta = iers_table.ut1_utc(self.t.jd1, self.t.jd2)
-        assert isinstance(delta, np.ndarray)
+        assert isinstance(delta, u.Quantity)
         assert delta.shape == (self.N,)
         assert_quantity_allclose(delta, np.array([-0.2246227] * self.N) * u.s)
 
@@ -429,7 +429,7 @@ def test_empty_mjd(query, jd, return_status):
     result = getattr(iers_table, query)(jd, return_status=return_status)
     n_exp = (1 if query == "ut1_utc" else 2) + (1 if return_status else 0)
     if n_exp == 1:
-        assert isinstance(result, np.ndarray)
+        assert isinstance(result, u.Quantity)
         assert result.size == 0
     else:
         assert len(result) == n_exp
