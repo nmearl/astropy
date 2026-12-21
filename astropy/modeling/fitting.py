@@ -268,6 +268,14 @@ def fitter_unit_support(func):
                         zdata = z.value
                     else:
                         zdata = np.asarray(z)
+
+                weights = kwargs.get("weights")
+
+                if isinstance(weights, Quantity):
+                    # Weights are the inverse of the uncertainties of the data.
+                    data = y if z is None else z
+                    kwargs["weights"] = weights.to_value(1 / data.unit)
+
                 # We run the fitting
                 if z is None:
                     model_new = func(self, model, xdata, ydata, **kwargs)
