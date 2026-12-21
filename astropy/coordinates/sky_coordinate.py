@@ -934,7 +934,7 @@ class SkyCoord(MaskableShapedLikeNDArray):
         lonargs.update(kwargs)
         latargs.update(kwargs)
 
-        if np.isscalar(sph_coord.lon.value):
+        if sph_coord.isscalar:
             coord_string = (
                 f"{sph_coord.lon.to_string(**lonargs)}"
                 f" {sph_coord.lat.to_string(**latargs)}"
