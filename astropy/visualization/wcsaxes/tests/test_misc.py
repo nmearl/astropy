@@ -1367,22 +1367,28 @@ def test_plot_quantity_1d():
     fig = Figure()
     ax = fig.add_subplot(1, 1, 1, projection=wcs)
     transform = ax.get_transform("world")
-    (line,) = ax.plot(15000 * u.AA, 3 * u.Jy, "o", transform=transform)
-    assert_allclose((transform - ax.transData).transform(line.get_xydata()), [[50, 3]])
-    # Without a transform, x is in pixels and y is not a coordinate
-    (line,) = ax.plot([1, 2] * u.pix, [3, 4] * u.Jy)
-    assert_allclose(line.get_xydata(), [[1, 3], [2, 4]])
-    (line,) = ax.plot([3, 4] * u.Jy)
-    assert_allclose(line.get_xydata(), [[0, 3], [1, 4]])
-    with pytest.raises(u.UnitConversionError, match="pixel coordinates"):
-        ax.plot([1, 2] * u.um, [3, 4] * u.Jy)
+    # The y axis shows data values, which matplotlib takes as quantities
+    # with quantity_support
+    with quantity_support():
+        (line,) = ax.plot(15000 * u.AA, 3 * u.Jy, "o", transform=transform)
+        assert_allclose(
+            (transform - ax.transData).transform(line.get_xydata()), [[50, 3]]
+        )
+        # Without a transform, x is in pixels and y is not a coordinate
+        (line,) = ax.plot([1, 2] * u.pix, [3, 4] * u.Jy)
+        assert_allclose(line.get_xydata(), [[1, 3], [2, 4]])
+        (line,) = ax.plot([3, 4] * u.Jy)
+        assert_allclose(line.get_xydata(), [[0, 3], [1, 4]])
+        with pytest.raises(u.UnitConversionError, match="pixel coordinates"):
+            ax.plot([1, 2] * u.um, [3, 4] * u.Jy)
 
 
 def test_plot_quantity_1d_slice_of_2d():
     # For a 1D slice of a celestial WCS, the y axis also shows data values
     fig = Figure()
     ax = fig.add_subplot(1, 1, 1, projection=WCS(TARGET_HEADER), slices=("x", 0))
-    (line,) = ax.plot([1, 2] * u.pix, [3, 4] * u.Jy)
+    with quantity_support():
+        (line,) = ax.plot([1, 2] * u.pix, [3, 4] * u.Jy)
     assert_allclose(line.get_xydata(), [[1, 3], [2, 4]])
 
 
