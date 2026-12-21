@@ -789,6 +789,21 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         """
         return result
 
+    def _unit_operation_result(self, function, unit):
+        """The result of multiplying or dividing by a unit, which gives ``unit``.
+
+        A unit that leaves the unit unchanged keeps the class. Other units make
+        it a calculation, whose class is given by ``_arithmetic_result`` (e.g.
+        a spectral quantity divided by a time is a velocity, not a spectral
+        quantity).
+        """
+        result = self._new_like(self._value, unit)
+
+        if unit == self._unit:
+            return result
+
+        return self._arithmetic_result(function, result)
+
     def _new_like(self, value, unit=None, *, propagate_info=False):
         """A result with ``value`` and ``unit``, created from this quantity.
 
@@ -980,7 +995,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
     def __mul__(self, other):
         if isinstance(other, UnitBase):
-            return self._new_like(self._value, self._unit * other)
+            return self._unit_operation_result("multiply", self._unit * other)
 
         if not _is_operand(other):
             return NotImplemented
@@ -989,7 +1004,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
     def __rmul__(self, other):
         if isinstance(other, UnitBase):
-            return self._new_like(self._value, other * self._unit)
+            return self._unit_operation_result("multiply", other * self._unit)
 
         if not _is_operand(other):
             return NotImplemented
@@ -998,7 +1013,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
     def __truediv__(self, other):
         if isinstance(other, UnitBase):
-            return self._new_like(self._value, self._unit / other)
+            return self._unit_operation_result("divide", self._unit / other)
 
         if not _is_operand(other):
             return NotImplemented
