@@ -219,3 +219,17 @@ def test_plan_keeps_equal_but_distinct_units_apart():
 
     assert plan(rules.invariant, (u.km,))[1] is u.km
     assert plan(rules.invariant, (thousand_m,))[1] is thousand_m
+
+    # Units that are equal and have equal hashes too.
+    dimensionless = u.CompositeUnit(1, [], [])
+    m = (u.m**2) ** 0.5
+
+    assert hash(dimensionless) == hash(u.dimensionless_unscaled)
+    assert hash(m) == hash(u.m)
+
+    assert plan(rules.invariant, (dimensionless,))[1] is dimensionless
+    assert plan(rules.invariant, (u.dimensionless_unscaled,))[1] is (
+        u.dimensionless_unscaled
+    )
+    assert plan(rules.invariant, (m,))[1] is m
+    assert plan(rules.invariant, (u.m,))[1] is u.m
