@@ -663,7 +663,9 @@ def test_insert_row_bad_unit():
     t = QTable([[1] * u.m])
     with pytest.raises(ValueError) as exc:
         t.insert_row(0, (2 * u.m / u.s,))
-    assert "compatible dimensions (got 'm / s' and 'm')" in str(exc.value)
+    assert "'m / s' (speed/velocity) and 'm' (length) are not convertible" in str(
+        exc.value
+    )
 
 
 def test_represent_masked_quantity_keeps_unit():

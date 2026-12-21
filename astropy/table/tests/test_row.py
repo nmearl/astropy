@@ -338,7 +338,7 @@ def test_row_tuple_column_slice_transaction():
     # First one succeeds but second fails.
     with pytest.raises(ValueError) as err:
         t[1]["a", "b"] = (-1, -1 * u.s)  # Bad unit
-    assert "compatible dimensions (got 's' and 'm')" in str(err.value)
+    assert "'s' (time) and 'm' (length) are not convertible" in str(err.value)
     assert t[1] == tc[1]
 
 
