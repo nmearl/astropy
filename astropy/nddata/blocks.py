@@ -5,13 +5,17 @@ This module includes helper functions for array operations.
 
 import numpy as np
 
+from astropy.units import Quantity
+
 from .decorators import support_nddata
 
 __all__ = ["block_reduce", "block_replicate", "reshape_as_blocks"]
 
 
 def _process_block_inputs(data, block_size):
-    data = np.asanyarray(data)
+    if not isinstance(data, Quantity):
+        data = np.asanyarray(data)
+
     block_size = np.atleast_1d(block_size)
 
     if np.any(block_size <= 0):
