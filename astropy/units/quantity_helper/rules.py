@@ -10,6 +10,7 @@ from types import MappingProxyType
 from typing import Any
 
 from astropy.units.core import (
+    NamedUnit,
     UnitBase,
     dimensionless_unscaled,
     get_current_unit_registry,
@@ -35,7 +36,7 @@ ARBITRARY = _Arbitrary()
 
 
 @functools.lru_cache(maxsize=4096)
-def _cached_plan(rule, units, static, equivalencies):
+def _cached_plan(rule, units, identities, static, equivalencies):
     return rule(*units, **dict(static))
 
 
@@ -61,10 +62,25 @@ def plan(rule: Callable, units: tuple, static: tuple = ()) -> tuple:
     -----
     Since enabled equivalencies can give converters that are only valid within
     their context, they are part of the cache key.
+
+    Equal units with equal hashes share cache entries (e.g. two instances of
+    ``u.m * u.s``), and results then have the unit objects of the first call.
+    The cache key includes the identities of named units and
+    ``dimensionless_unscaled``, which code compares by identity (e.g.
+    ``unit is u.deg``).
     """
     equivalencies = frozenset(get_current_unit_registry()._equivalencies)
 
-    return _cached_plan(rule, units, static, equivalencies)
+    identities = tuple(
+        [
+            id(unit)
+            if isinstance(unit, NamedUnit) or unit is dimensionless_unscaled
+            else None
+            for unit in units
+        ]
+    )
+
+    return _cached_plan(rule, units, identities, static, equivalencies)
 
 
 def _unit_or_dimensionless(unit):
