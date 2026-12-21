@@ -66,6 +66,14 @@ def test_take_out_raises():
         shaped.take((0, 1), out=np.empty(2, dtype=int))
 
 
+def test_scalar_getitem_raises():
+    shaped = _ShapedDummy(1)
+    with pytest.raises(
+        TypeError, match="scalar '_ShapedDummy' object is not subscriptable"
+    ):
+        shaped[0]
+
+
 TEST_SHAPE = (13, 16, 4, 90)
 
 

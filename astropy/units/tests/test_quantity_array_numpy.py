@@ -95,6 +95,15 @@ class TestUfuncsWithRules:
         with pytest.raises(u.UnitConversionError, match="'add'"):
             np.add(Quantity(1.0, u.m), Quantity(1.0, u.s))
 
+    def test_units_are_not_arguments(self):
+        # Operators multiply by units; ufuncs take arrays.
+        with pytest.raises(TypeError, match="returned NotImplemented"):
+            np.multiply(Quantity(2.0, u.m), u.s)
+        with pytest.raises(TypeError, match="returned NotImplemented"):
+            np.multiply(u.s, Quantity(2.0, u.m))
+        with pytest.raises(TypeError, match="returned NotImplemented"):
+            np.add(Quantity(2.0, u.m), u.m)
+
     def test_numbers_that_can_have_any_unit(self):
         a = Quantity([-1.0, 2.0], u.m)
 
