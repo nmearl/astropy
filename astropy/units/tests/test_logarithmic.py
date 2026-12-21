@@ -647,6 +647,16 @@ def test_conversion_to_and_from_physical_quantities():
     assert_allclose(mst_roundtrip2.value, mst.value)
 
 
+def test_magnitude_from_list_of_magnitudes():
+    m = u.Magnitude([1.0 * u.ABmag, 2.0 * u.ABmag])
+    assert type(m) is u.Magnitude
+    assert m.unit == u.ABmag
+    assert np.all(m.value == [1.0, 2.0])
+
+    with pytest.raises(u.UnitConversionError):
+        u.Magnitude([1.0 * u.ABmag, 2.0 * u.STmag])
+
+
 def test_quantity_decomposition():
     lq = 10.0 * u.mag(u.Jy)
     assert lq.decompose() == lq

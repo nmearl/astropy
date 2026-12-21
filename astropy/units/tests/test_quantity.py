@@ -668,13 +668,20 @@ class TestQuantityOperations:
         with pytest.raises(TypeError):
             operator.index(u.Quantity(val, u.m, dtype=int))
 
-    def test__index_for_list_multiplication(self):
-        # As for integer arrays of the Array API standard, integer dimensionless
-        # quantities are indices.
+    def test__index_fails_for_list_multiplication(self):
+        # This used to work for numpy <= 1.10, but that's not coming back.
+        # See https://github.com/numpy/numpy/issues/5074
         q4 = u.Quantity(2, u.dimensionless_unscaled, dtype=int)
-        assert q4 * ["a", "b", "c"] == ["a", "b", "c", "a", "b", "c"]
         with pytest.raises(TypeError):
-            u.Quantity(2, u.m, dtype=int) * ["a", "b", "c"]
+            q4 * ["a", "b", "c"]
+
+    def test_operators_with_lists(self):
+        q = u.Quantity([1.0, 2.0], u.m)
+        assert np.all(q * [3, 4] == [3.0, 8.0] * u.m)
+        assert np.all((3, 4) * q == [3.0, 8.0] * u.m)
+        assert np.all(u.Quantity([1.0, 2.0]) + [3, 4] == [4.0, 6.0] * u.one)
+        with pytest.raises(u.UnitConversionError):
+            q + [3, 4]
 
 
 def test_quantity_conversion():
