@@ -37,6 +37,11 @@ class ArrayMethodsMixin:
             )
         return (self[i] for i in range(self.shape[0]))
 
+    def __contains__(self, value):
+        xp = array_namespace(self._value)
+
+        return bool(xp.any(xp.asarray(self == value)))
+
     def __divmod__(self, other):
         return self // other, self % other
 
