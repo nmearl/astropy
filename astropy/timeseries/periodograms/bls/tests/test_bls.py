@@ -402,7 +402,7 @@ def test_absolute_times(data, timedelta):
         elif key == "objective":
             assert results1[key] == results2[key]
         else:
-            assert_allclose(results1[key], results2[key])
+            assert_quantity_allclose(results1[key], results2[key])
 
     # Check that model evaluation works fine
 
@@ -450,7 +450,7 @@ def test_absolute_times(data, timedelta):
             for value1, value2 in zip(stats1[key], stats2[key]):
                 assert_quantity_allclose(value1, value2)
         else:
-            assert_allclose(stats1[key], stats2[key])
+            assert_quantity_allclose(stats1[key], stats2[key])
 
     # Check compute_stats validation
     MESSAGE = (

@@ -63,6 +63,12 @@ def test_distribution(normalization, with_errors, units):
     freq, power = ls.autopower(maximum_frequency=fmax)
     z = np.linspace(0, power.max(), 1000)
 
+    if units and normalization == "psd" and not with_errors:
+        # The power is in the unit of y squared, which has no distribution
+        with pytest.raises(TypeError, match="would drop the unit"):
+            ls.distribution(z)
+        return
+
     # Test that pdf and cdf are consistent
     dz = z[1] - z[0]
     z_mid = z[:-1] + 0.5 * dz
