@@ -468,6 +468,10 @@ class BaseRepresentationOrDifferential(MaskableShapedLikeNDArray):
             if val.size <= 1:
                 continue
 
+            if isinstance(val, u.Quantity):
+                # The array of the quantity is reshaped in place.
+                val = val.value
+
             try:
                 if NUMPY_LT_2_5:
                     val.shape = shape
