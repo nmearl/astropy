@@ -123,6 +123,11 @@ class MaskedQuantity(Quantity, Masked, base_cls=Quantity, data_cls=Quantity):
     mask = property(_get_mask, _set_mask)
 
     @property
+    def _mask(self):
+        # The functions of numpy.ma find masks as _mask.
+        return self._value._mask
+
+    @property
     def unmasked(self):
         result = self._data_cls._new(self._value.unmasked, self._unit)
         result._copy_metadata(self)
