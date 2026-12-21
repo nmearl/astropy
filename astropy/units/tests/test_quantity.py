@@ -107,6 +107,7 @@ class TestQuantityCreation:
         with pytest.raises(AttributeError):
             q1.unit = u.cm
 
+    @pytest.mark.numpy_compat
     def test_preserve_dtype(self):
         """Test that if an explicit dtype is given, it is used, while if not,
         numbers are converted to float (including decimal.Decimal, which
@@ -137,11 +138,13 @@ class TestQuantityCreation:
         q5 = u.Quantity(decimal.Decimal("10.25"), u.m, dtype=object)
         assert q5.dtype == float
 
+    @pytest.mark.numpy_compat
     def test_numpy_style_dtype_inspect(self):
         """Test that if ``dtype=None``, NumPy's dtype inspection is used."""
         q2 = u.Quantity(12, dtype=None)
         assert np.issubdtype(q2.dtype, np.integer)
 
+    @pytest.mark.numpy_compat
     def test_float_dtype_promotion(self):
         """Test that if ``dtype=numpy.inexact``, the minimum precision is float64."""
         q1 = u.Quantity(12, dtype=np.inexact)
@@ -162,6 +165,7 @@ class TestQuantityCreation:
             q4 = u.Quantity(np.float128(12), dtype=np.inexact)
             assert q4.dtype == np.float128
 
+    @pytest.mark.numpy_compat
     def test_copy(self):
         # By default, the values are copied, but not if copy=False
 
@@ -185,17 +189,18 @@ class TestQuantityCreation:
         q4 = u.Quantity(q0, u.cm / u.s, copy=False)
         assert not np.shares_memory(q4.value, q0.value)
 
-    def test_from_subclass(self):
+    def test_from_subclass(self, xp):
         """Test that quantities created from instances of subclasses are Quantity"""
 
         class MyQuantitySubclass(u.Quantity):
             pass
 
-        myq = MyQuantitySubclass(np.arange(10.0), u.m)
+        myq = MyQuantitySubclass(xp.arange(10.0), u.m)
         # try both with and without changing the unit
         assert type(u.Quantity(myq)) is u.Quantity
         assert type(u.Quantity(myq, u.km)) is u.Quantity
 
+    @pytest.mark.numpy_compat
     def test_non_quantity_with_unit(self):
         """Test that unit attributes in objects get recognized."""
 
@@ -231,6 +236,7 @@ class TestQuantityCreation:
         with pytest.raises(TypeError):
             u.Quantity(mylookalike)
 
+    @pytest.mark.numpy_compat
     def test_creation_via_view(self):
         # This works but is no better than 1. * u.m
         q1 = 1.0 << u.m
@@ -302,119 +308,124 @@ class TestQuantityCreation:
 
 
 class TestQuantityOperations:
-    q1 = u.Quantity(11.42, u.meter)
-    q2 = u.Quantity(8.0, u.centimeter)
+    @pytest.fixture
+    def q1(self, xp):
+        return u.Quantity(xp.asarray(11.42), u.meter)
 
-    def test_addition(self):
+    @pytest.fixture
+    def q2(self, xp):
+        return u.Quantity(xp.asarray(8.0), u.centimeter)
+
+    def test_addition(self, q1, q2, xp):
         # Take units from left object, q1
-        new_quantity = self.q1 + self.q2
+        new_quantity = q1 + q2
         assert new_quantity.value == 11.5
         assert new_quantity.unit == u.meter
 
         # Take units from left object, q2
-        new_quantity = self.q2 + self.q1
+        new_quantity = q2 + q1
         assert new_quantity.value == 1150.0
         assert new_quantity.unit == u.centimeter
 
-        new_q = u.Quantity(1500.1, u.m) + u.Quantity(13.5, u.km)
+        new_q = u.Quantity(xp.asarray(1500.1), u.m) + u.Quantity(xp.asarray(13.5), u.km)
         assert new_q.unit == u.m
         assert new_q.value == 15000.1
 
-    def test_subtraction(self):
+    def test_subtraction(self, q1, q2):
         # Take units from left object, q1
-        new_quantity = self.q1 - self.q2
+        new_quantity = q1 - q2
         assert new_quantity.value == 11.34
         assert new_quantity.unit == u.meter
 
         # Take units from left object, q2
-        new_quantity = self.q2 - self.q1
+        new_quantity = q2 - q1
         assert new_quantity.value == -1134.0
         assert new_quantity.unit == u.centimeter
 
-    def test_multiplication(self):
+    def test_multiplication(self, q1, q2):
         # Take units from left object, q1
-        new_quantity = self.q1 * self.q2
+        new_quantity = q1 * q2
         assert new_quantity.value == 91.36
         assert new_quantity.unit == (u.meter * u.centimeter)
 
         # Take units from left object, q2
-        new_quantity = self.q2 * self.q1
+        new_quantity = q2 * q1
         assert new_quantity.value == 91.36
         assert new_quantity.unit == (u.centimeter * u.meter)
 
         # Multiply with a number
-        new_quantity = 15.0 * self.q1
+        new_quantity = 15.0 * q1
         assert new_quantity.value == 171.3
         assert new_quantity.unit == u.meter
 
         # Multiply with a number
-        new_quantity = self.q1 * 15.0
+        new_quantity = q1 * 15.0
         assert new_quantity.value == 171.3
         assert new_quantity.unit == u.meter
 
         # Multiple with a unit.
-        new_quantity = self.q1 * u.s
+        new_quantity = q1 * u.s
         assert new_quantity.value == 11.42
         assert new_quantity.unit == u.Unit("m s")
 
         # Reverse multiple with a unit.
-        new_quantity = u.s * self.q1
+        new_quantity = u.s * q1
         assert new_quantity.value == 11.42
         assert new_quantity.unit == u.Unit("m s")
 
-    def test_division(self):
+    def test_division(self, q1, q2, xp):
         # Take units from left object, q1
-        new_quantity = self.q1 / self.q2
+        new_quantity = q1 / q2
         assert_array_almost_equal(new_quantity.value, 1.4275, decimal=5)
         assert new_quantity.unit == (u.meter / u.centimeter)
 
         # Take units from left object, q2
-        new_quantity = self.q2 / self.q1
+        new_quantity = q2 / q1
         assert_array_almost_equal(new_quantity.value, 0.70052539404553416, decimal=16)
         assert new_quantity.unit == (u.centimeter / u.meter)
 
-        q1 = u.Quantity(11.4, unit=u.meter)
-        q2 = u.Quantity(10.0, unit=u.second)
-        new_quantity = q1 / q2
+        q3 = u.Quantity(xp.asarray(11.4), unit=u.meter)
+        q4 = u.Quantity(xp.asarray(10.0), unit=u.second)
+        new_quantity = q3 / q4
         assert_array_almost_equal(new_quantity.value, 1.14, decimal=10)
         assert new_quantity.unit == (u.meter / u.second)
 
         # divide with a number
-        new_quantity = self.q1 / 10.0
+        new_quantity = q1 / 10.0
         assert new_quantity.value == 1.142
         assert new_quantity.unit == u.meter
 
         # divide with a number
-        new_quantity = 11.42 / self.q1
+        new_quantity = 11.42 / q1
         assert new_quantity.value == 1.0
         assert new_quantity.unit == u.Unit("1/m")
 
         # Divide by a unit.
-        new_quantity = self.q1 / u.s
+        new_quantity = q1 / u.s
         assert new_quantity.value == 11.42
         assert new_quantity.unit == u.Unit("m/s")
 
         # Divide into a unit.
-        new_quantity = u.s / self.q1
+        new_quantity = u.s / q1
         assert new_quantity.value == 1 / 11.42
         assert new_quantity.unit == u.Unit("s/m")
 
-    def test_commutativity(self):
+    def test_commutativity(self, q1, xp):
         """Regression test for issue #587."""
 
-        new_q = u.Quantity(11.42, "m*s")
+        new_q = u.Quantity(xp.asarray(11.42), "m*s")
 
-        assert self.q1 * u.s == u.s * self.q1 == new_q
-        assert self.q1 / u.s == u.Quantity(11.42, "m/s")
-        assert u.s / self.q1 == u.Quantity(1 / 11.42, "s/m")
+        assert q1 * u.s == u.s * q1 == new_q
+        assert q1 / u.s == u.Quantity(11.42, "m/s")
+        assert u.s / q1 == u.Quantity(1 / 11.42, "s/m")
 
-    def test_power(self):
+    def test_power(self, q1):
         # raise quantity to a power
-        new_quantity = self.q1**2
+        new_quantity = q1**2
         assert_array_almost_equal(new_quantity.value, 130.4164, decimal=5)
         assert new_quantity.unit == u.Unit("m^2")
 
-        new_quantity = self.q1**3
+        new_quantity = q1**3
         assert_array_almost_equal(new_quantity.value, 1489.355288, decimal=7)
         assert new_quantity.unit == u.Unit("m^3")
 
@@ -428,6 +439,7 @@ class TestQuantityOperations:
         q = u.m ** exponent_type(2)
         assert q == u.m**2
 
+    @pytest.mark.numpy_compat
     def test_matrix_multiplication(self):
         a = np.eye(3)
         q = a * u.m
@@ -451,54 +463,54 @@ class TestQuantityOperations:
         result4 = q @ q2
         assert np.all(result4 == np.matmul(a, q2.value) * q.unit * q2.unit)
 
-    def test_unary(self):
+    def test_unary(self, q1):
         # Test the minus unary operator
 
-        new_quantity = -self.q1
-        assert new_quantity.value == -self.q1.value
-        assert new_quantity.unit == self.q1.unit
+        new_quantity = -q1
+        assert new_quantity.value == -q1.value
+        assert new_quantity.unit == q1.unit
 
-        new_quantity = -(-self.q1)  # noqa: B002
-        assert new_quantity.value == self.q1.value
-        assert new_quantity.unit == self.q1.unit
+        new_quantity = -(-q1)  # noqa: B002
+        assert new_quantity.value == q1.value
+        assert new_quantity.unit == q1.unit
 
         # Test the plus unary operator
 
-        new_quantity = +self.q1
-        assert new_quantity.value == self.q1.value
-        assert new_quantity.unit == self.q1.unit
+        new_quantity = +q1
+        assert new_quantity.value == q1.value
+        assert new_quantity.unit == q1.unit
 
-    def test_abs(self):
-        q = 1.0 * u.m / u.s
+    def test_abs(self, xp):
+        q = u.Quantity(xp.asarray(1.0), u.m / u.s)
         new_quantity = abs(q)
         assert new_quantity.value == q.value
         assert new_quantity.unit == q.unit
 
-        q = -1.0 * u.m / u.s
+        q = u.Quantity(xp.asarray(-1.0), u.m / u.s)
         new_quantity = abs(q)
         assert new_quantity.value == -q.value
         assert new_quantity.unit == q.unit
 
-    def test_incompatible_units(self):
+    def test_incompatible_units(self, xp):
         """When trying to add or subtract units that aren't compatible, throw an error"""
 
-        q1 = u.Quantity(11.412, unit=u.meter)
-        q2 = u.Quantity(21.52, unit=u.second)
+        q1 = u.Quantity(xp.asarray(11.412), unit=u.meter)
+        q2 = u.Quantity(xp.asarray(21.52), unit=u.second)
 
         with pytest.raises(u.UnitsError):
             q1 + q2
 
-    def test_non_number_type(self):
-        q1 = u.Quantity(11.412, unit=u.meter)
+    def test_non_number_type(self, xp):
+        q1 = u.Quantity(xp.asarray(11.412), unit=u.meter)
         with pytest.raises(TypeError, match=r"unsupported operand type\(s\) for \+"):
             q1 + {"a": 1}
 
         with pytest.raises(TypeError):
             q1 + u.meter
 
-    def test_dimensionless_operations(self):
+    def test_dimensionless_operations(self, q1, xp):
         # test conversion to dimensionless
-        dq = 3.0 * u.m / u.km
+        dq = u.Quantity(xp.asarray(3.0), u.m / u.km)
         dq1 = dq + 1.0 * u.mm / u.km
         assert dq1.value == 3.001
         assert dq1.unit == dq.unit
@@ -510,12 +522,14 @@ class TestQuantityOperations:
         # this test will check that operations with dimensionless Quantities
         # don't work
         with pytest.raises(u.UnitsError):
-            self.q1 + u.Quantity(0.1, unit=u.Unit(""))
+            q1 + u.Quantity(0.1, unit=u.Unit(""))
 
         with pytest.raises(u.UnitsError):
-            self.q1 - u.Quantity(0.1, unit=u.Unit(""))
+            q1 - u.Quantity(0.1, unit=u.Unit(""))
 
-        # and test that scaling of integers works
+    @pytest.mark.numpy_compat
+    def test_dimensionless_integer_operations(self):
+        # Scaling of integers works.
         q = u.Quantity(np.array([1, 2, 3]), u.m / u.km, dtype=int)
         q2 = q + np.array([4, 5, 6])
         assert q2.unit == u.dimensionless_unscaled
@@ -529,23 +543,23 @@ class TestQuantityOperations:
         assert q.unit == u.dimensionless_unscaled
         assert np.all(q.value == np.array([1004, 2005, 3006]))
 
-    def test_complicated_operation(self):
+    def test_complicated_operation(self, xp):
         """Perform a more complicated test"""
         from astropy.units import imperial
 
         # Multiple units
-        distance = u.Quantity(15.0, u.meter)
-        time = u.Quantity(11.0, u.second)
+        distance = u.Quantity(xp.asarray(15.0), u.meter)
+        time = u.Quantity(xp.asarray(11.0), u.second)
 
         velocity = (distance / time).to(imperial.mile / u.hour)
         assert_array_almost_equal(velocity.value, 3.05037, decimal=5)
 
-        G = u.Quantity(6.673e-11, u.m**3 / u.kg / u.s**2)
+        G = u.Quantity(xp.asarray(6.673e-11), u.m**3 / u.kg / u.s**2)
         _ = (1.0 / (4.0 * np.pi * G)).to(u.pc**-3 / u.s**-2 * u.kg)
 
         # Area
-        side1 = u.Quantity(11.0, u.centimeter)
-        side2 = u.Quantity(7.0, u.centimeter)
+        side1 = u.Quantity(xp.asarray(11.0), u.centimeter)
+        side2 = u.Quantity(xp.asarray(7.0), u.centimeter)
         area = side1 * side2
         assert_array_almost_equal(area.value, 77.0, decimal=15)
         assert area.unit == u.cm * u.cm
@@ -574,14 +588,14 @@ class TestQuantityOperations:
             with pytest.raises(ValueError, match="ambiguous"):
                 bool(quantity)
 
-    def test_numeric_converters(self):
+    def test_numeric_converters(self, xp):
         # float, int, long, and __index__ should only work for single
         # quantities, of appropriate type, and only if they are dimensionless.
         # for index, this should be unscaled as well
         # (Check on __index__ is also a regression test for #1557)
 
         # quantities with units should never convert, or be usable as an index
-        q1 = u.Quantity(1, u.m)
+        q1 = u.Quantity(xp.asarray(1.0), u.m)
 
         converter_err_msg = (
             "only dimensionless scalar quantities can be converted to Python scalars"
@@ -607,7 +621,7 @@ class TestQuantityOperations:
         assert exc.value.args[0] == index_err_msg
 
         # dimensionless but scaled is OK, however
-        q2 = u.Quantity(1.23, u.m / u.km)
+        q2 = u.Quantity(xp.asarray(1.23), u.m / u.km)
 
         assert float(q2) == float(q2.to_value(u.dimensionless_unscaled))
         assert int(q2) == int(q2.to_value(u.dimensionless_unscaled))
@@ -617,7 +631,7 @@ class TestQuantityOperations:
         assert exc.value.args[0] == index_err_msg
 
         # dimensionless unscaled is OK, though for index needs to be int
-        q3 = u.Quantity(1.23, u.dimensionless_unscaled)
+        q3 = u.Quantity(xp.asarray(1.23), u.dimensionless_unscaled)
 
         assert float(q3) == 1.23
         assert int(q3) == 1
@@ -627,7 +641,7 @@ class TestQuantityOperations:
         assert exc.value.args[0] == index_err_msg
 
         # integer dimensionless unscaled is good for all
-        q4 = u.Quantity(2, u.dimensionless_unscaled, dtype=int)
+        q4 = u.Quantity(xp.asarray(2), u.dimensionless_unscaled, dtype=None)
 
         assert float(q4) == 2.0
         assert int(q4) == 2
@@ -635,7 +649,7 @@ class TestQuantityOperations:
         assert q4.__index__() == 2
 
         # but arrays are not OK
-        q5 = u.Quantity([1, 2], u.m)
+        q5 = u.Quantity(xp.asarray([1.0, 2.0]), u.m)
         with pytest.raises(TypeError) as exc:
             float(q5)
         assert exc.value.args[0] == converter_err_msg
@@ -648,6 +662,7 @@ class TestQuantityOperations:
             q5.__index__()
         assert exc.value.args[0] == index_err_msg
 
+    @pytest.mark.numpy_compat
     def test_array_converters(self):
         # Dimensionless quantities give their values without scale
         q = u.Quantity([1.0, 2.0, 3.0], u.m / u.km)
@@ -660,13 +675,13 @@ class TestQuantityOperations:
         with pytest.raises(TypeError, match="would drop the unit"):
             np.array(u.Quantity([1.0, 2.0, 3.0], u.m))
 
-    def test_index(self):
+    def test_index(self, xp):
         val = 123
-        out = operator.index(u.Quantity(val, u.one, dtype=int))
+        out = operator.index(u.Quantity(xp.asarray(val), u.one, dtype=None))
         assert out == val
 
         with pytest.raises(TypeError):
-            operator.index(u.Quantity(val, u.m, dtype=int))
+            operator.index(u.Quantity(xp.asarray(val), u.m, dtype=None))
 
     def test__index_fails_for_list_multiplication(self):
         # This used to work for numpy <= 1.10, but that's not coming back.
@@ -675,6 +690,7 @@ class TestQuantityOperations:
         with pytest.raises(TypeError):
             q4 * ["a", "b", "c"]
 
+    @pytest.mark.numpy_compat
     def test_operators_with_lists(self):
         q = u.Quantity([1.0, 2.0], u.m)
         assert np.all(q * [3, 4] == [3.0, 8.0] * u.m)
@@ -684,8 +700,8 @@ class TestQuantityOperations:
             q + [3, 4]
 
 
-def test_quantity_conversion():
-    q1 = u.Quantity(0.1, unit=u.meter)
+def test_quantity_conversion(xp):
+    q1 = u.Quantity(xp.asarray(0.1), unit=u.meter)
     value = q1.value
     assert value == 0.1
     value_in_km = q1.to_value(u.kilometer)
@@ -699,8 +715,8 @@ def test_quantity_conversion():
         q1.to_value(u.zettastokes)
 
 
-def test_quantity_ilshift():  # in-place conversion
-    q = u.Quantity(10, unit=u.one)
+def test_quantity_ilshift(xp):  # in-place conversion
+    q = u.Quantity(xp.asarray(10.0), unit=u.one)
 
     # Incompatible units. This goes through ilshift and hits a
     # UnitConversionError first in ilshift, then in the unit's rlshift.
@@ -711,26 +727,32 @@ def test_quantity_ilshift():  # in-place conversion
     with u.add_enabled_equivalencies(u.dimensionless_angles()):
         q <<= u.rad
 
-    assert np.isclose(q, 10 * u.rad)
+    assert u.isclose(q, 10 * u.rad)
 
 
-def test_quantity_round():
+def test_quantity_round(xp):
+    q = u.Quantity(xp.asarray(10.1289), unit=u.s)
+    assert u.isclose(round(q), 10 * u.s)
+
+
+@pytest.mark.numpy_compat
+def test_quantity_round_decimals():
     q = u.Quantity(10.1289, unit=u.s)
-    assert np.isclose(round(q), 10 * u.s)
     assert np.isclose(round(q, 2), 10.13 * u.s)
 
 
-def test_regression_12964():
+def test_regression_12964(xp):
     # This will fail if the fix to
     # https://github.com/astropy/astropy/issues/12964 doesn't work.
-    x = u.Quantity(10, u.km, dtype=int)
+    x = u.Quantity(xp.asarray(10), u.km, dtype=None)
     x <<= u.pc
 
     # We add a test that this worked.
     assert x.unit is u.pc
-    assert x.dtype == np.float64
+    assert x.dtype == xp.float64
 
 
+@pytest.mark.numpy_compat
 def test_quantity_value_views():
     q1 = u.Quantity([1.0, 2.0], unit=u.meter)
     # views if the unit is the same.
@@ -752,14 +774,14 @@ def test_quantity_value_views():
     assert np.all(q1 == [2.0, 3.0] * u.meter)
 
 
-def test_quantity_conversion_with_equiv():
-    q1 = u.Quantity(0.1, unit=u.meter)
+def test_quantity_conversion_with_equiv(xp):
+    q1 = u.Quantity(xp.asarray(0.1), unit=u.meter)
     v2 = q1.to_value(u.Hz, equivalencies=u.spectral())
     assert_allclose(v2, 2997924580.0)
     q2 = q1.to(u.Hz, equivalencies=u.spectral())
     assert_allclose(q2.value, v2)
 
-    q1 = u.Quantity(0.4, unit=u.arcsecond)
+    q1 = u.Quantity(xp.asarray(0.4), unit=u.arcsecond)
     v2 = q1.to_value(u.au, equivalencies=u.parallax())
     q2 = q1.to(u.au, equivalencies=u.parallax())
     v3 = q2.to_value(u.arcminute, equivalencies=u.parallax())
@@ -773,7 +795,7 @@ def test_quantity_conversion_with_equiv():
     assert q3.unit == u.arcminute
 
 
-def test_quantity_conversion_equivalency_passed_on():
+def test_quantity_conversion_equivalency_passed_on(xp):
     class MySpectral(u.Quantity):
         _equivalencies = u.spectral()
 
@@ -783,13 +805,13 @@ def test_quantity_conversion_equivalency_passed_on():
         def __quantity_instance__(self, *args, **kwargs):
             return MySpectral(*args, **kwargs)
 
-    q1 = MySpectral([1000, 2000], unit=u.Hz)
+    q1 = MySpectral(xp.asarray([1000.0, 2000.0]), unit=u.Hz)
     q2 = q1.to(u.nm)
     assert q2.unit == u.nm
     q3 = q2.to(u.Hz)
     assert q3.unit == u.Hz
     assert_allclose(q3.value, q1.value)
-    q4 = MySpectral([1000, 2000], unit=u.nm)
+    q4 = MySpectral(xp.asarray([1000.0, 2000.0]), unit=u.nm)
     q5 = q4.to(u.Hz).to(u.nm)
     assert q5.unit == u.nm
     assert_allclose(q4.value, q5.value)
@@ -799,61 +821,81 @@ def test_self_equivalency():
     assert u.deg.is_equivalent(1 * u.radian)
 
 
-def test_si():
-    q1 = 10.0 * u.m * u.s**2 / (200.0 * u.ms) ** 2  # 250 meters
+def test_si(xp):
+    q1 = (
+        u.Quantity(xp.asarray(10.0), u.m * u.s**2)
+        / u.Quantity(xp.asarray(200.0), u.ms) ** 2
+    )  # 250 meters
     assert q1.si.value == 250
     assert q1.si.unit == u.m
 
-    q = 10.0 * u.m  # 10 meters
+    q = u.Quantity(xp.asarray(10.0), u.m)  # 10 meters
     assert q.si.value == 10
     assert q.si.unit == u.m
 
-    q = 10.0 / u.m  # 10 1 / meters
+    q = u.Quantity(xp.asarray(10.0), 1 / u.m)  # 10 1 / meters
     assert q.si.value == 10
     assert q.si.unit == (1 / u.m)
 
 
-def test_cgs():
-    q1 = 10.0 * u.cm * u.s**2 / (200.0 * u.ms) ** 2  # 250 centimeters
+def test_cgs(xp):
+    q1 = (
+        u.Quantity(xp.asarray(10.0), u.cm * u.s**2)
+        / u.Quantity(xp.asarray(200.0), u.ms) ** 2
+    )  # 250 centimeters
     assert q1.cgs.value == 250
     assert q1.cgs.unit == u.cm
 
-    q = 10.0 * u.m  # 10 centimeters
+    q = u.Quantity(xp.asarray(10.0), u.m)  # 10 centimeters
     assert q.cgs.value == 1000
     assert q.cgs.unit == u.cm
 
-    q = 10.0 / u.cm  # 10 1 / centimeters
+    q = u.Quantity(xp.asarray(10.0), 1 / u.cm)  # 10 1 / centimeters
     assert q.cgs.value == 10
     assert q.cgs.unit == (1 / u.cm)
 
-    q = 10.0 * u.Pa  # 10 pascals
+    q = u.Quantity(xp.asarray(10.0), u.Pa)  # 10 pascals
     assert q.cgs.value == 100
     assert q.cgs.unit == u.barye
 
 
 class TestQuantityComparison:
-    def test_quantity_equality(self):
-        assert u.Quantity(1000, unit="m") == u.Quantity(1, unit="km")
-        assert not (u.Quantity(1, unit="m") == u.Quantity(1, unit="km"))
+    def test_quantity_equality(self, xp):
+        assert u.Quantity(xp.asarray(1000.0), unit="m") == u.Quantity(
+            xp.asarray(1.0), unit="km"
+        )
+        assert not (
+            u.Quantity(xp.asarray(1.0), unit="m")
+            == u.Quantity(xp.asarray(1.0), unit="km")
+        )
         # for ==, !=, return False, True if units do not match
-        assert (u.Quantity(1100, unit=u.m) != u.Quantity(1, unit=u.s)) is True
-        assert (u.Quantity(1100, unit=u.m) == u.Quantity(1, unit=u.s)) is False
-        assert (u.Quantity(0, unit=u.m) == u.Quantity(0, unit=u.s)) is False
+        assert (
+            u.Quantity(xp.asarray(1100.0), unit=u.m)
+            != u.Quantity(xp.asarray(1.0), unit=u.s)
+        ) is True
+        assert (
+            u.Quantity(xp.asarray(1100.0), unit=u.m)
+            == u.Quantity(xp.asarray(1.0), unit=u.s)
+        ) is False
+        assert (
+            u.Quantity(xp.asarray(0.0), unit=u.m)
+            == u.Quantity(xp.asarray(0.0), unit=u.s)
+        ) is False
         # But allow comparison with 0, +/-inf if latter unitless
-        assert u.Quantity(0, u.m) == 0.0
-        assert u.Quantity(1, u.m) != 0.0
-        assert u.Quantity(1, u.m) != np.inf
-        assert u.Quantity(np.inf, u.m) == np.inf
+        assert u.Quantity(xp.asarray(0.0), u.m) == 0.0
+        assert u.Quantity(xp.asarray(1.0), u.m) != 0.0
+        assert u.Quantity(xp.asarray(1.0), u.m) != np.inf
+        assert u.Quantity(xp.asarray(xp.inf), u.m) == np.inf
 
-    def test_quantity_equality_array(self):
-        a = u.Quantity([0.0, 1.0, 1000.0], u.m)
-        b = u.Quantity(1.0, u.km)
+    def test_quantity_equality_array(self, xp):
+        a = u.Quantity(xp.asarray([0.0, 1.0, 1000.0]), u.m)
+        b = u.Quantity(xp.asarray(1.0), u.km)
         eq = a == b
         ne = a != b
-        assert np.all(eq == [False, False, True])
+        assert_array_equal(eq, [False, False, True])
         assert np.all(eq != ne)
         # For mismatched units, we should just get True, False
-        c = u.Quantity(1.0, u.s)
+        c = u.Quantity(xp.asarray(1.0), u.s)
         eq = a == c
         ne = a != c
         assert eq is False
@@ -866,40 +908,63 @@ class TestQuantityComparison:
         # But 0 can have any units, so we can compare.
         eq = a == 0
         ne = a != 0
-        assert np.all(eq == [True, False, False])
+        assert_array_equal(eq, [True, False, False])
         assert np.all(eq != ne)
         # But we do not extend that to arrays; they should have the same unit.
-        d = np.array([0, 1.0, 1000.0])
+        d = xp.asarray([0, 1.0, 1000.0])
         eq = a == d
         ne = a != d
         assert eq is False
         assert ne is True
 
-    def test_quantity_comparison(self):
-        assert u.Quantity(1100, unit=u.meter) > u.Quantity(1, unit=u.kilometer)
-        assert u.Quantity(900, unit=u.meter) < u.Quantity(1, unit=u.kilometer)
+    def test_quantity_comparison(self, xp):
+        assert u.Quantity(xp.asarray(1100.0), unit=u.meter) > u.Quantity(
+            xp.asarray(1.0), unit=u.kilometer
+        )
+        assert u.Quantity(xp.asarray(900.0), unit=u.meter) < u.Quantity(
+            xp.asarray(1.0), unit=u.kilometer
+        )
 
         with pytest.raises(u.UnitsError):
-            assert u.Quantity(1100, unit=u.meter) > u.Quantity(1, unit=u.second)
+            assert u.Quantity(xp.asarray(1100.0), unit=u.meter) > u.Quantity(
+                xp.asarray(1.0), unit=u.second
+            )
 
         with pytest.raises(u.UnitsError):
-            assert u.Quantity(1100, unit=u.meter) < u.Quantity(1, unit=u.second)
+            assert u.Quantity(xp.asarray(1100.0), unit=u.meter) < u.Quantity(
+                xp.asarray(1.0), unit=u.second
+            )
 
-        assert u.Quantity(1100, unit=u.meter) >= u.Quantity(1, unit=u.kilometer)
-        assert u.Quantity(1000, unit=u.meter) >= u.Quantity(1, unit=u.kilometer)
+        assert u.Quantity(xp.asarray(1100.0), unit=u.meter) >= u.Quantity(
+            xp.asarray(1.0), unit=u.kilometer
+        )
+        assert u.Quantity(xp.asarray(1000.0), unit=u.meter) >= u.Quantity(
+            xp.asarray(1.0), unit=u.kilometer
+        )
 
-        assert u.Quantity(900, unit=u.meter) <= u.Quantity(1, unit=u.kilometer)
-        assert u.Quantity(1000, unit=u.meter) <= u.Quantity(1, unit=u.kilometer)
+        assert u.Quantity(xp.asarray(900.0), unit=u.meter) <= u.Quantity(
+            xp.asarray(1.0), unit=u.kilometer
+        )
+        assert u.Quantity(xp.asarray(1000.0), unit=u.meter) <= u.Quantity(
+            xp.asarray(1.0), unit=u.kilometer
+        )
 
         with pytest.raises(u.UnitsError):
-            assert u.Quantity(1100, unit=u.meter) >= u.Quantity(1, unit=u.second)
+            assert u.Quantity(xp.asarray(1100.0), unit=u.meter) >= u.Quantity(
+                xp.asarray(1.0), unit=u.second
+            )
 
         with pytest.raises(u.UnitsError):
-            assert u.Quantity(1100, unit=u.meter) <= u.Quantity(1, unit=u.second)
+            assert u.Quantity(xp.asarray(1100.0), unit=u.meter) <= u.Quantity(
+                xp.asarray(1.0), unit=u.second
+            )
 
-        assert u.Quantity(1200, unit=u.meter) != u.Quantity(1, unit=u.kilometer)
+        assert u.Quantity(xp.asarray(1200.0), unit=u.meter) != u.Quantity(
+            xp.asarray(1.0), unit=u.kilometer
+        )
 
 
+@pytest.mark.numpy_compat
 class TestQuantityDisplay:
     scalarintq = u.Quantity(1, unit="m", dtype=int)
     scalarfloatq = u.Quantity(1.3, unit="m")
@@ -1395,12 +1460,12 @@ class TestQuantityDisplay:
         assert q.to_string(format="latex") == expected
 
 
-def test_decompose():
-    q1 = 5 * u.N
+def test_decompose(xp):
+    q1 = u.Quantity(xp.asarray(5.0), u.N)
     assert q1.decompose() == (5 * u.kg * u.m * u.s**-2)
 
 
-def test_decompose_regression():
+def test_decompose_regression(xp):
     """
     Regression test for bug #1163
 
@@ -1409,12 +1474,13 @@ def test_decompose_regression():
     being referenced not copied, then modified, which changed the original
     value.
     """
-    q = np.array([1, 2, 3]) * u.m / (2.0 * u.km)
-    assert np.all(q.decompose().value == np.array([0.0005, 0.001, 0.0015]))
-    assert np.all(q == np.array([1, 2, 3]) * u.m / (2.0 * u.km))
-    assert np.all(q.decompose().value == np.array([0.0005, 0.001, 0.0015]))
+    q = u.Quantity(xp.asarray([1.0, 2.0, 3.0]), u.m / (2.0 * u.km))
+    assert_array_equal(q.decompose().value, [0.0005, 0.001, 0.0015])
+    assert_array_equal(q.value, [1.0, 2.0, 3.0])
+    assert_array_equal(q.decompose().value, [0.0005, 0.001, 0.0015])
 
 
+@pytest.mark.numpy_compat
 def test_arrays():
     """
     Test using quantities with array values
@@ -1502,26 +1568,28 @@ def test_arrays():
         int(qsec)
 
 
-def test_array_indexing_slicing():
-    q = np.array([1.0, 2.0, 3.0]) * u.m
+def test_array_indexing_slicing(xp):
+    q = u.Quantity(xp.asarray([1.0, 2.0, 3.0]), u.m)
     assert q[0] == 1.0 * u.m
-    assert np.all(q[0:2] == u.Quantity([1.0, 2.0], u.m))
+    assert_array_equal(q[0:2].value, [1.0, 2.0])
+    assert q[0:2].unit == u.m
 
 
+@pytest.mark.numpy_compat
 def test_array_setslice():
     q = np.array([1.0, 2.0, 3.0]) * u.m
     q[1:2] = np.array([400.0]) * u.cm
     assert np.all(q == np.array([1.0, 4.0, 3.0]) * u.m)
 
 
-def test_inverse_quantity():
+def test_inverse_quantity(xp):
     """
     Regression test from issue #679
     """
-    q = u.Quantity(4.0, u.meter / u.second)
+    q = u.Quantity(xp.asarray(4.0), u.meter / u.second)
     qot = q / 2
     toq = 2 / q
-    npqot = q / np.array(2)
+    npqot = q / xp.asarray(2.0)
 
     assert npqot.value == 2.0
     assert npqot.unit == (u.meter / u.second)
@@ -1533,8 +1601,8 @@ def test_inverse_quantity():
     assert toq.unit == (u.second / u.meter)
 
 
-def test_quantity_mutability():
-    q = u.Quantity(9.8, u.meter / u.second / u.second)
+def test_quantity_mutability(xp):
+    q = u.Quantity(xp.asarray(9.8), u.meter / u.second / u.second)
 
     with pytest.raises(AttributeError):
         q.value = 3
@@ -1543,8 +1611,8 @@ def test_quantity_mutability():
         q.unit = u.kg
 
 
-def test_quantity_initialized_with_quantity():
-    q1 = u.Quantity(60, u.second)
+def test_quantity_initialized_with_quantity(xp):
+    q1 = u.Quantity(xp.asarray(60.0), u.second)
 
     q2 = u.Quantity(q1, u.minute)
     assert q2.value == 1
@@ -1576,8 +1644,8 @@ def test_quantity_invalid_unit_string():
         "foo" * u.m
 
 
-def test_implicit_conversion():
-    q = u.Quantity(1.0, u.meter)
+def test_implicit_conversion(xp):
+    q = u.Quantity(xp.asarray(1.0), u.meter)
     # Manually turn this on to simulate what might happen in a subclass
     q._include_easy_conversion_members = True
     assert_allclose(q.centimeter, 100)
@@ -1605,14 +1673,14 @@ def test_implicit_conversion_autocomplete():
         q.l
 
 
-def test_quantity_iterability():
+def test_quantity_iterability(xp):
     """Regressiont est for issue #878.
 
     Scalar quantities should not be iterable and should raise a type error on
     iteration.
     """
 
-    q1 = [15.0, 17.0] * u.m
+    q1 = u.Quantity(xp.asarray([15.0, 17.0]), u.m)
     assert np.iterable(q1)
 
     q2 = next(iter(q1))
@@ -1622,28 +1690,29 @@ def test_quantity_iterability():
         iter(q2)
 
 
-def test_copy():
-    q1 = u.Quantity(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), unit=u.m)
+def test_copy(xp):
+    q1 = u.Quantity(xp.asarray([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), unit=u.m)
     q2 = q1.copy()
 
-    assert np.all(q1.value == q2.value)
+    assert_array_equal(q1.value, q2.value)
     assert q1.unit == q2.unit
     assert q1.dtype == q2.dtype
     assert q1.value is not q2.value
 
 
-def test_deepcopy():
-    q1 = u.Quantity(np.array([1.0, 2.0, 3.0]), unit=u.m)
+def test_deepcopy(xp):
+    q1 = u.Quantity(xp.asarray([1.0, 2.0, 3.0]), unit=u.m)
     q2 = copy.deepcopy(q1)
 
     assert isinstance(q2, u.Quantity)
-    assert np.all(q1.value == q2.value)
+    assert_array_equal(q1.value, q2.value)
     assert q1.unit == q2.unit
     assert q1.dtype == q2.dtype
 
     assert q1.value is not q2.value
 
 
+@pytest.mark.numpy_compat
 def test_equality_numpy_scalar():
     """
     A regression test to ensure that numpy scalars are correctly compared
@@ -1654,16 +1723,16 @@ def test_equality_numpy_scalar():
     assert 10 * u.m != np.int64(10)
 
 
-def test_quantity_pickelability():
+def test_quantity_pickelability(xp):
     """
     Testing pickleability of quantity
     """
 
-    q1 = np.arange(10) * u.m
+    q1 = u.Quantity(xp.arange(10.0), u.m)
 
     q2 = pickle.loads(pickle.dumps(q1))
 
-    assert np.all(q1.value == q2.value)
+    assert_array_equal(q1.value, q2.value)
     assert q1.unit.is_equivalent(q2.unit)
     assert q1.unit == q2.unit
 
@@ -1743,6 +1812,7 @@ def test_quantity_initialisation_string_array(array_str, unit_str):
     assert_array_equal(q.value, np.array([7.0, 8.0, 9.0]))
 
 
+@pytest.mark.numpy_compat
 def test_unsupported():
     q1 = np.arange(10) * u.m
 
@@ -1755,8 +1825,8 @@ def test_unit_identity():
     assert q.unit is u.hour
 
 
-def test_quantity_to_view():
-    q1 = np.array([1000, 2000]) * u.m
+def test_quantity_to_view(xp):
+    q1 = u.Quantity(xp.asarray([1000.0, 2000.0]), u.m)
     q2 = q1.to(u.km)
     assert q1.value[0] == 1000
     assert q2.value[0] == 1
@@ -1767,13 +1837,13 @@ def test_quantity_tuple_power():
         (5.0 * u.m) ** (1, 2)
 
 
-def test_quantity_fraction_power():
-    q = (25.0 * u.m**2) ** Fraction(1, 2)
+def test_quantity_fraction_power(xp):
+    q = u.Quantity(xp.asarray(25.0), u.m**2) ** Fraction(1, 2)
     assert q.value == 5.0
     assert q.unit == u.m
     # Regression check to ensure we didn't create an object type by raising
     # the value of the quantity to a Fraction. [#3922]
-    assert q.dtype.kind == "f"
+    assert q.dtype == xp.float64
 
 
 def test_quantity_from_table():
@@ -1815,6 +1885,7 @@ def test_quantity_from_table():
         u.Quantity(t["a"])
 
 
+@pytest.mark.numpy_compat
 def test_assign_slice_with_quantity_like():
     # Regression tests for gh-5961
     from astropy.table import Column, Table
@@ -1837,22 +1908,22 @@ def test_assign_slice_with_quantity_like():
     xy[ii, 0] = t["x"][ii]
 
 
-def test_insert():
+def test_insert(xp):
     """
     Test Quantity.insert method.  This does not test the full capabilities
     of the underlying np.insert, but hits the key functionality for
     Quantity.
     """
-    q = [1, 2] * u.m
+    q = u.Quantity(xp.asarray([1.0, 2.0]), u.m)
 
     # Insert a compatible float with different units
     q2 = q.insert(0, 1 * u.km)
-    assert np.all(q2.value == [1000, 1, 2])
+    assert_array_equal(q2.value, [1000, 1, 2])
     assert q2.unit is u.m
-    assert q2.dtype.kind == "f"
+    assert q2.dtype == xp.float64
 
     q2 = q.insert(1, [1, 2] * u.km)
-    assert np.all(q2.value == [1, 1000, 2000, 2])
+    assert_array_equal(q2.value, [1, 1000, 2000, 2])
     assert q2.unit is u.m
 
     # Cannot convert 1.5 * u.s to m
@@ -1860,17 +1931,18 @@ def test_insert():
         q.insert(1, 1.5 * u.s)
 
     # Tests with multi-dim quantity
-    q = [[1, 2], [3, 4]] * u.m
+    q = u.Quantity(xp.asarray([[1.0, 2.0], [3.0, 4.0]]), u.m)
     q2 = q.insert(1, [10, 20] * u.m, axis=0)
-    assert np.all(q2.value == [[1, 2], [10, 20], [3, 4]])
+    assert_array_equal(q2.value, [[1, 2], [10, 20], [3, 4]])
 
     q2 = q.insert(1, [10, 20] * u.m, axis=1)
-    assert np.all(q2.value == [[1, 10, 2], [3, 20, 4]])
+    assert_array_equal(q2.value, [[1, 10, 2], [3, 20, 4]])
 
     q2 = q.insert(1, 10 * u.m, axis=1)
-    assert np.all(q2.value == [[1, 10, 2], [3, 10, 4]])
+    assert_array_equal(q2.value, [[1, 10, 2], [3, 10, 4]])
 
 
+@pytest.mark.numpy_compat
 def test_repr_array_of_quantity():
     """
     Test print/repr of object arrays of Quantity objects with different
@@ -1902,24 +1974,24 @@ class TestSpecificTypeQuantity:
         self.Length2 = Length2
         self.Length3 = Length3
 
-    def test_creation(self):
-        l = self.Length(np.arange(10.0) * u.km)
+    def test_creation(self, xp):
+        l = self.Length(u.Quantity(xp.arange(10.0), u.km))
         assert type(l) is self.Length
         with pytest.raises(u.UnitTypeError):
-            self.Length(np.arange(10.0) * u.hour)
+            self.Length(u.Quantity(xp.arange(10.0), u.hour))
 
         with pytest.raises(u.UnitTypeError):
-            self.Length(np.arange(10.0))
+            self.Length(xp.arange(10.0))
 
-        l2 = self.Length2(np.arange(5.0))
+        l2 = self.Length2(xp.arange(5.0))
         assert type(l2) is self.Length2
         assert l2._default_unit is self.Length2._default_unit
 
         with pytest.raises(u.UnitTypeError):
-            self.Length3(np.arange(10.0))
+            self.Length3(xp.arange(10.0))
 
-    def test_operation_precedence_and_fallback(self):
-        l = self.Length(np.arange(5.0) * u.cm)
+    def test_operation_precedence_and_fallback(self, xp):
+        l = self.Length(u.Quantity(xp.arange(5.0), u.cm))
         sum1 = l + 1.0 * u.m
         assert type(sum1) is self.Length
         sum2 = 1.0 * u.km + l
@@ -1932,16 +2004,16 @@ class TestSpecificTypeQuantity:
         assert type(res2) is u.Quantity
 
 
-def test_unit_class_override():
+def test_unit_class_override(xp):
     class MyQuantity(u.Quantity):
         pass
 
     my_unit = u.Unit("my_deg", u.deg)
     my_unit._quantity_class = MyQuantity
-    q1 = u.Quantity(1.0, my_unit)
+    q1 = u.Quantity(xp.asarray(1.0), my_unit)
     assert type(q1) is u.Quantity
     # Results with the unit are instances of its quantity class.
-    q2 = (1.0 * u.deg).to(my_unit)
+    q2 = u.Quantity(xp.asarray(1.0), u.deg).to(my_unit)
     assert type(q2) is MyQuantity
 
 
@@ -1994,6 +2066,7 @@ class TestQuantityMimics:
             u.Quantity(mimic)
 
 
+@pytest.mark.numpy_compat
 def test_numpy_masked_array_of_quantity():
     """numpy masked arrays hold no units; astropy.utils.masked has masked quantities."""
     with pytest.raises(TypeError, match="would drop the unit"):
@@ -2007,29 +2080,31 @@ class TestQuantityConvertIntToFloat:
     VALS = [2741100559643251862, 2733456478647137226]
 
     @pytest.mark.parametrize("value", ["default", "always"])
-    def test_int_is_converted_to_float(self, value):
+    def test_int_is_converted_to_float(self, value, xp):
         with conf.set_temp("quantity_convert_int_to_float", value):
-            q = u.Quantity(self.VALS, u.ct)
-        assert q.dtype.kind == "f"
+            q = u.Quantity(xp.asarray(self.VALS), u.ct)
+        assert q.dtype == xp.float64
 
-    def test_never_keeps_int(self):
+    def test_never_keeps_int(self, xp):
         with conf.set_temp("quantity_convert_int_to_float", "never"):
-            q = u.Quantity(self.VALS, u.ct)
-        assert q.dtype == np.int64
-        assert np.all(q.value == self.VALS)
+            q = u.Quantity(xp.asarray(self.VALS), u.ct)
+        assert q.dtype == xp.int64
+        assert_array_equal(q.value, self.VALS)
 
+    @pytest.mark.numpy_compat
     def test_never_applies_to_multiplication(self):
         """The ``value * unit`` idiom goes through the same code path."""
         with conf.set_temp("quantity_convert_int_to_float", "never"):
             assert (np.array(self.VALS) * u.ct).dtype == np.int64
 
-    def test_never_keeps_int_from_quantity(self):
+    def test_never_keeps_int_from_quantity(self, xp):
         """The fast path for Quantity input is also covered."""
         with conf.set_temp("quantity_convert_int_to_float", "never"):
-            q = u.Quantity(np.array(self.VALS, dtype=np.int64), u.ct)
-            assert u.Quantity(q).dtype == np.int64
-            assert u.Quantity(q, u.ct).dtype == np.int64
+            q = u.Quantity(xp.asarray(self.VALS, dtype=xp.int64), u.ct)
+            assert u.Quantity(q).dtype == xp.int64
+            assert u.Quantity(q, u.ct).dtype == xp.int64
 
+    @pytest.mark.numpy_compat
     @pytest.mark.parametrize("value", ["default", "always", "never"])
     def test_explicit_dtype_wins(self, value):
         """An explicit ``dtype`` is honored whatever the configuration says."""
@@ -2041,6 +2116,7 @@ class TestQuantityConvertIntToFloat:
             # not giving a dtype at all.
             assert u.Quantity(self.VALS, u.ct, dtype=np.inexact).dtype.kind == "f"
 
+    @pytest.mark.numpy_compat
     @pytest.mark.parametrize("value", ["default", "always", "never"])
     @pytest.mark.parametrize(("cls", "unit"), [(Angle, u.deg), (Distance, u.kpc)])
     def test_inherently_float_subclasses(self, cls, unit, value):
@@ -2052,6 +2128,7 @@ class TestQuantityConvertIntToFloat:
         with conf.set_temp("quantity_convert_int_to_float", value):
             assert cls([1, 2], unit).dtype.kind == "f"
 
+    @pytest.mark.numpy_compat
     @pytest.mark.parametrize("value", ["default", "always", "never"])
     @pytest.mark.parametrize("dtype", [np.float32, np.float64, np.complex64, bool])
     def test_non_integer_input_unaffected(self, value, dtype):
@@ -2064,6 +2141,7 @@ class TestQuantityConvertIntToFloat:
         with pytest.raises(TypeError, match="Provided value for configuration item"):
             conf.quantity_convert_int_to_float = "sometimes"
 
+    @pytest.mark.numpy_compat
     @pytest.mark.parametrize(
         ("value", "kind"), [("default", "i"), ("always", "f"), ("never", "i")]
     )
