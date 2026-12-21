@@ -3289,9 +3289,12 @@ class TimeDelta(TimeBase):
                 ) from exc
             args = (unit,) + args[1:]
 
-        return u.Quantity(self._time.jd1 + self._time.jd2, u.day).to_value(
+        value = u.Quantity(self._time.jd1 + self._time.jd2, u.day).to_value(
             *args, **kwargs
         )
+
+        # Scalar times give numpy scalars, as for formats.
+        return value[()] if value.shape == () else value
 
     def _make_value_equivalent(self, item, value):
         """Coerce setitem value into an equivalent TimeDelta object."""
