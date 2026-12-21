@@ -503,6 +503,18 @@ class TestMaskSetting(ArraySetup):
         assert np.may_share_memory(ma.mask, mask)
         assert_array_equal(ma.mask, mask)
 
+    def test_numpy_ma_functions(self):
+        # The functions of numpy.ma find the mask
+        ma = Masked(self.a, self.mask_a)
+
+        assert np.ma.is_masked(ma)
+        assert_array_equal(np.ma.getmask(ma), self.mask_a)
+        assert not np.ma.is_masked(Masked(self.a))
+
+
+class TestMaskedQuantityMaskSetting(TestMaskSetting, QuantitySetup):
+    pass
+
 
 # Following are tests where we trust the initializer works.
 
