@@ -226,7 +226,7 @@ class NDData(NDDataBase):
                     data = data.to(unit)
                 elif unit is None and data.unit is not None:
                     unit = data.unit
-                data = data.value
+                data = data.unmasked.value
 
         if isinstance(data, np.ma.masked_array):
             if mask is not None:
