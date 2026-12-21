@@ -25,84 +25,79 @@ def assert_no_info(a):
 
 
 class TestQuantityInfo:
-    @classmethod
-    def setup_class(cls):
-        cls.q = u.Quantity(np.arange(1.0, 5.0), "m/s")
-        cls.q.info.name = "v"
-        cls.q.info.description = "air speed of a african swallow"
+    @pytest.fixture
+    def q(self, xp):
+        q = u.Quantity(xp.arange(1.0, 5.0), "m/s")
+        q.info.name = "v"
+        q.info.description = "air speed of a african swallow"
+        return q
 
-    def test_copy(self):
-        q_copy1 = self.q.copy()
-        assert_info_equal(q_copy1, self.q)
-        q_copy2 = copy.copy(self.q)
-        assert_info_equal(q_copy2, self.q)
-        q_copy3 = copy.deepcopy(self.q)
-        assert_info_equal(q_copy3, self.q)
+    def test_copy(self, q):
+        q_copy1 = q.copy()
+        assert_info_equal(q_copy1, q)
+        q_copy2 = copy.copy(q)
+        assert_info_equal(q_copy2, q)
+        q_copy3 = copy.deepcopy(q)
+        assert_info_equal(q_copy3, q)
 
-    def test_slice(self):
-        q_slice = self.q[1:3]
-        assert_info_equal(q_slice, self.q)
-        q_take = self.q.take([0, 1])
-        assert_info_equal(q_take, self.q)
+    def test_slice(self, q, xp):
+        q_slice = q[1:3]
+        assert_info_equal(q_slice, q)
+        q_take = q.take(xp.asarray([0, 1]))
+        assert_info_equal(q_take, q)
 
-    def test_item(self):
+    def test_item(self, q):
         # Scalars do not get info set (like for Column); TODO: is this OK?
-        q1 = self.q[1]
+        q1 = q[1]
         assert_no_info(q1)
-        q_item = self.q.item(1)
+        q_item = q.item(1)
         assert_no_info(q_item)
 
-    def test_iter(self):
+    def test_iter(self, q):
         # Scalars do not get info set.
-        for q in self.q:
-            assert_no_info(q)
-        for q in iter(self.q):
-            assert_no_info(q)
+        for element in q:
+            assert_no_info(element)
+        for element in iter(q):
+            assert_no_info(element)
 
-    def test_change_to_equivalent_unit(self):
-        q1 = self.q.to(u.km / u.hr)
-        assert_info_equal(q1, self.q)
-        q2 = self.q.si
-        assert_info_equal(q2, self.q)
-        q3 = self.q.cgs
-        assert_info_equal(q3, self.q)
-        q4 = self.q.decompose()
-        assert_info_equal(q4, self.q)
+    def test_change_to_equivalent_unit(self, q):
+        q1 = q.to(u.km / u.hr)
+        assert_info_equal(q1, q)
+        q2 = q.si
+        assert_info_equal(q2, q)
+        q3 = q.cgs
+        assert_info_equal(q3, q)
+        q4 = q.decompose()
+        assert_info_equal(q4, q)
 
-    def test_reshape(self):
-        q = self.q.reshape(-1, 1, 2)
-        assert_info_equal(q, self.q)
-        q2 = q.squeeze()
-        assert_info_equal(q2, self.q)
+    def test_reshape(self, q):
+        q1 = q.reshape(-1, 1, 2)
+        assert_info_equal(q1, q)
+        q2 = q1.squeeze()
+        assert_info_equal(q2, q)
 
-    def test_insert(self):
-        q = self.q.copy()
-        q.insert(1, 1 * u.cm / u.hr)
-        assert_info_equal(q, self.q)
+    def test_insert(self, q):
+        q1 = q.copy()
+        q1.insert(1, 1 * u.cm / u.hr)
+        assert_info_equal(q1, q)
 
-    def test_unary_op(self):
-        q = -self.q
-        assert_no_info(q)
+    def test_unary_op(self, q):
+        assert_no_info(-q)
 
-    def test_binary_op(self):
-        q = self.q + self.q
-        assert_no_info(q)
+    def test_binary_op(self, q):
+        assert_no_info(q + q)
 
-    def test_unit_change(self):
-        q = self.q * u.s
-        assert_no_info(q)
-        q2 = u.s / self.q
-        assert_no_info(q)
+    def test_unit_change(self, q):
+        assert_no_info(q * u.s)
+        assert_no_info(u.s / q)
 
-    def test_augmented_unit_change(self):
+    def test_augmented_unit_change(self, q):
         # A new unit gives a new quantity, as for other computations.
-        q = self.q.copy()
         q *= u.s
         assert_no_info(q)
 
-    def test_inplace_info_name_change(self):
+    def test_inplace_info_name_change(self, q):
         # see https://github.com/astropy/astropy/issues/17449
-        q = self.q.copy()
 
         q.info.name = "test"
         assert q.info.name == "test"
@@ -116,6 +111,7 @@ class TestQuantityInfo:
             q.info.name = 2.3
 
 
+@pytest.mark.numpy_compat
 class TestStructuredQuantity:
     @classmethod
     def setup_class(cls):

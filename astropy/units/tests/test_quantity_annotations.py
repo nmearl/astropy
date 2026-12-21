@@ -6,7 +6,7 @@ from astropy import units as u
 from astropy.units import Quantity
 
 
-def test_ignore_generic_type_annotations():
+def test_ignore_generic_type_annotations(xp):
     """Test annotations that are not unit related are ignored.
 
     This test passes if the function works.
@@ -17,7 +17,7 @@ def test_ignore_generic_type_annotations():
     def func(x: u.m, y: str):
         return x, y
 
-    i_q, i_str = 2 * u.m, "cool string"
+    i_q, i_str = u.Quantity(xp.asarray(2.0), u.m), "cool string"
     o_q, o_str = func(i_q, i_str)  # if this doesn't fail, it worked.
     assert i_q == o_q
     assert i_str == o_str
@@ -26,43 +26,43 @@ def test_ignore_generic_type_annotations():
 class TestQuantityUnitAnnotations:
     """Test Quantity[Unit] type annotation."""
 
-    def test_simple_annotation(self):
+    def test_simple_annotation(self, xp):
         @u.quantity_input
         def func(x: Quantity[u.m], y: str):
             return x, y
 
-        i_q, i_str = 2 * u.m, "cool string"
+        i_q, i_str = u.Quantity(xp.asarray(2.0), u.m), "cool string"
         o_q, o_str = func(i_q, i_str)
         assert i_q == o_q
         assert i_str == o_str
 
         # checks the input on the 1st arg
         with pytest.raises(u.UnitsError):
-            func(1 * u.s, i_str)
+            func(u.Quantity(xp.asarray(1.0), u.s), i_str)
 
         # but not the second
         o_q, o_str = func(i_q, {"not": "a string"})
         assert i_q == o_q
         assert i_str != o_str
 
-    def test_multiple_annotation(self):
+    def test_multiple_annotation(self, xp):
         @u.quantity_input
         def multi_func(a: Quantity[u.km]) -> Quantity[u.m]:
             return a
 
-        i_q = 2 * u.km
+        i_q = u.Quantity(xp.asarray(2.0), u.km)
         o_q = multi_func(i_q)
         assert o_q == i_q
         assert o_q.unit == u.m
 
-    def test_optional_and_annotated(self):
+    def test_optional_and_annotated(self, xp):
         @u.quantity_input
         def opt_func(x: Quantity[u.m] | None = None) -> Quantity[u.km]:
             if x is None:
                 return 1 * u.km
             return x
 
-        i_q = 250 * u.m
+        i_q = u.Quantity(xp.asarray(250.0), u.m)
         o_q = opt_func(i_q)
         assert o_q.unit == u.km
         assert o_q == i_q
@@ -71,7 +71,7 @@ class TestQuantityUnitAnnotations:
         o_q = opt_func(i_q)
         assert o_q == 1 * u.km
 
-    def test_union_and_annotated(self):
+    def test_union_and_annotated(self, xp):
         #  Union and Annotated
         @u.quantity_input
         def union_func(x: Quantity[u.m] | (Quantity[u.s] | None)):
@@ -80,11 +80,11 @@ class TestQuantityUnitAnnotations:
             else:
                 return 2 * x
 
-        i_q = 1 * u.m
+        i_q = u.Quantity(xp.asarray(1.0), u.m)
         o_q = union_func(i_q)
         assert o_q == 2 * i_q
 
-        i_q = 1 * u.s
+        i_q = u.Quantity(xp.asarray(1.0), u.s)
         o_q = union_func(i_q)
         assert o_q == 2 * i_q
 
@@ -100,12 +100,14 @@ class TestQuantityUnitAnnotations:
 @pytest.mark.parametrize(
     "solarx_unit,solary_unit", [(u.arcsec, u.arcsec), ("angle", "angle")]
 )
-def test_args3(solarx_unit, solary_unit):
+def test_args3(solarx_unit, solary_unit, xp):
     @u.quantity_input
     def myfunc_args(solarx: solarx_unit, solary: solary_unit):
         return solarx, solary
 
-    solarx, solary = myfunc_args(1 * u.arcsec, 1 * u.arcsec)
+    solarx, solary = myfunc_args(
+        u.Quantity(xp.asarray(1.0), u.arcsec), u.Quantity(xp.asarray(1.0), u.arcsec)
+    )
 
     assert isinstance(solarx, Quantity)
     assert isinstance(solary, Quantity)
@@ -117,12 +119,14 @@ def test_args3(solarx_unit, solary_unit):
 @pytest.mark.parametrize(
     "solarx_unit,solary_unit", [(u.arcsec, u.arcsec), ("angle", "angle")]
 )
-def test_args_noconvert3(solarx_unit, solary_unit):
+def test_args_noconvert3(solarx_unit, solary_unit, xp):
     @u.quantity_input()
     def myfunc_args(solarx: solarx_unit, solary: solary_unit):
         return solarx, solary
 
-    solarx, solary = myfunc_args(1 * u.deg, 1 * u.arcmin)
+    solarx, solary = myfunc_args(
+        u.Quantity(xp.asarray(1.0), u.deg), u.Quantity(xp.asarray(1.0), u.arcmin)
+    )
 
     assert isinstance(solarx, Quantity)
     assert isinstance(solary, Quantity)
@@ -132,12 +136,12 @@ def test_args_noconvert3(solarx_unit, solary_unit):
 
 
 @pytest.mark.parametrize("solarx_unit", [u.arcsec, "angle"])
-def test_args_nonquantity3(solarx_unit):
+def test_args_nonquantity3(solarx_unit, xp):
     @u.quantity_input
     def myfunc_args(solarx: solarx_unit, solary):
         return solarx, solary
 
-    solarx, solary = myfunc_args(1 * u.arcsec, 100)
+    solarx, solary = myfunc_args(u.Quantity(xp.asarray(1.0), u.arcsec), 100)
 
     assert isinstance(solarx, Quantity)
     assert isinstance(solary, int)
@@ -148,12 +152,14 @@ def test_args_nonquantity3(solarx_unit):
 @pytest.mark.parametrize(
     "solarx_unit,solary_unit", [(u.arcsec, u.eV), ("angle", "energy")]
 )
-def test_arg_equivalencies3(solarx_unit, solary_unit):
+def test_arg_equivalencies3(solarx_unit, solary_unit, xp):
     @u.quantity_input(equivalencies=u.mass_energy())
     def myfunc_args(solarx: solarx_unit, solary: solary_unit):
         return solarx, solary + (10 * u.J)  # Add an energy to check equiv is working
 
-    solarx, solary = myfunc_args(1 * u.arcsec, 100 * u.gram)
+    solarx, solary = myfunc_args(
+        u.Quantity(xp.asarray(1.0), u.arcsec), u.Quantity(xp.asarray(100.0), u.gram)
+    )
 
     assert isinstance(solarx, Quantity)
     assert isinstance(solary, Quantity)
@@ -165,7 +171,7 @@ def test_arg_equivalencies3(solarx_unit, solary_unit):
 @pytest.mark.parametrize(
     "solarx_unit,solary_unit", [(u.arcsec, u.deg), ("angle", "angle")]
 )
-def test_wrong_unit3(solarx_unit, solary_unit):
+def test_wrong_unit3(solarx_unit, solary_unit, xp):
     @u.quantity_input
     def myfunc_args(solarx: solarx_unit, solary: solary_unit):
         return solarx, solary
@@ -177,13 +183,15 @@ def test_wrong_unit3(solarx_unit, solary_unit):
             f"convertible to '{str(solary_unit)}'."
         ),
     ):
-        solarx, solary = myfunc_args(1 * u.arcsec, 100 * u.km)
+        solarx, solary = myfunc_args(
+            u.Quantity(xp.asarray(1.0), u.arcsec), u.Quantity(xp.asarray(100.0), u.km)
+        )
 
 
 @pytest.mark.parametrize(
     "solarx_unit,solary_unit", [(u.arcsec, u.deg), ("angle", "angle")]
 )
-def test_not_quantity3(solarx_unit, solary_unit):
+def test_not_quantity3(solarx_unit, solary_unit, xp):
     @u.quantity_input
     def myfunc_args(solarx: solarx_unit, solary: solary_unit):
         return solarx, solary
@@ -195,15 +203,17 @@ def test_not_quantity3(solarx_unit, solary_unit):
             "attribute. You should pass in an astropy Quantity instead."
         ),
     ):
-        solarx, solary = myfunc_args(1 * u.arcsec, 100)
+        solarx, solary = myfunc_args(u.Quantity(xp.asarray(1.0), u.arcsec), 100)
 
 
-def test_decorator_override():
+def test_decorator_override(xp):
     @u.quantity_input(solarx=u.arcsec)
     def myfunc_args(solarx: u.km, solary: u.arcsec):
         return solarx, solary
 
-    solarx, solary = myfunc_args(1 * u.arcsec, 1 * u.arcsec)
+    solarx, solary = myfunc_args(
+        u.Quantity(xp.asarray(1.0), u.arcsec), u.Quantity(xp.asarray(1.0), u.arcsec)
+    )
 
     assert isinstance(solarx, Quantity)
     assert isinstance(solary, Quantity)
@@ -215,12 +225,16 @@ def test_decorator_override():
 @pytest.mark.parametrize(
     "solarx_unit,solary_unit", [(u.arcsec, u.deg), ("angle", "angle")]
 )
-def test_kwargs3(solarx_unit, solary_unit):
+def test_kwargs3(solarx_unit, solary_unit, xp):
     @u.quantity_input
     def myfunc_args(solarx: solarx_unit, solary, myk: solary_unit = 1 * u.arcsec):
         return solarx, solary, myk
 
-    solarx, solary, myk = myfunc_args(1 * u.arcsec, 100, myk=100 * u.deg)
+    solarx, solary, myk = myfunc_args(
+        u.Quantity(xp.asarray(1.0), u.arcsec),
+        100,
+        myk=u.Quantity(xp.asarray(100.0), u.deg),
+    )
 
     assert isinstance(solarx, Quantity)
     assert isinstance(solary, int)
@@ -232,14 +246,19 @@ def test_kwargs3(solarx_unit, solary_unit):
 @pytest.mark.parametrize(
     "solarx_unit,solary_unit", [(u.arcsec, u.deg), ("angle", "angle")]
 )
-def test_unused_kwargs3(solarx_unit, solary_unit):
+def test_unused_kwargs3(solarx_unit, solary_unit, xp):
     @u.quantity_input
     def myfunc_args(
         solarx: solarx_unit, solary, myk: solary_unit = 1 * u.arcsec, myk2=1000
     ):
         return solarx, solary, myk, myk2
 
-    solarx, solary, myk, myk2 = myfunc_args(1 * u.arcsec, 100, myk=100 * u.deg, myk2=10)
+    solarx, solary, myk, myk2 = myfunc_args(
+        u.Quantity(xp.asarray(1.0), u.arcsec),
+        100,
+        myk=u.Quantity(xp.asarray(100.0), u.deg),
+        myk2=10,
+    )
 
     assert isinstance(solarx, Quantity)
     assert isinstance(solary, int)
@@ -251,12 +270,14 @@ def test_unused_kwargs3(solarx_unit, solary_unit):
 
 
 @pytest.mark.parametrize("solarx_unit,energy", [(u.arcsec, u.eV), ("angle", "energy")])
-def test_kwarg_equivalencies3(solarx_unit, energy):
+def test_kwarg_equivalencies3(solarx_unit, energy, xp):
     @u.quantity_input(equivalencies=u.mass_energy())
     def myfunc_args(solarx: solarx_unit, energy: energy = 10 * u.eV):
         return solarx, energy + (10 * u.J)  # Add an energy to check equiv is working
 
-    solarx, energy = myfunc_args(1 * u.arcsec, 100 * u.gram)
+    solarx, energy = myfunc_args(
+        u.Quantity(xp.asarray(1.0), u.arcsec), u.Quantity(xp.asarray(100.0), u.gram)
+    )
 
     assert isinstance(solarx, Quantity)
     assert isinstance(energy, Quantity)
@@ -268,7 +289,7 @@ def test_kwarg_equivalencies3(solarx_unit, energy):
 @pytest.mark.parametrize(
     "solarx_unit,solary_unit", [(u.arcsec, u.deg), ("angle", "angle")]
 )
-def test_kwarg_wrong_unit3(solarx_unit, solary_unit):
+def test_kwarg_wrong_unit3(solarx_unit, solary_unit, xp):
     @u.quantity_input
     def myfunc_args(solarx: solarx_unit, solary: solary_unit = 10 * u.deg):
         return solarx, solary
@@ -280,13 +301,16 @@ def test_kwarg_wrong_unit3(solarx_unit, solary_unit):
             f"units convertible to '{str(solary_unit)}'."
         ),
     ):
-        solarx, solary = myfunc_args(1 * u.arcsec, solary=100 * u.km)
+        solarx, solary = myfunc_args(
+            u.Quantity(xp.asarray(1.0), u.arcsec),
+            solary=u.Quantity(xp.asarray(100.0), u.km),
+        )
 
 
 @pytest.mark.parametrize(
     "solarx_unit,solary_unit", [(u.arcsec, u.deg), ("angle", "angle")]
 )
-def test_kwarg_not_quantity3(solarx_unit, solary_unit):
+def test_kwarg_not_quantity3(solarx_unit, solary_unit, xp):
     @u.quantity_input
     def myfunc_args(solarx: solarx_unit, solary: solary_unit = 10 * u.deg):
         return solarx, solary
@@ -298,48 +322,48 @@ def test_kwarg_not_quantity3(solarx_unit, solary_unit):
             "You should pass in an astropy Quantity instead."
         ),
     ):
-        solarx, solary = myfunc_args(1 * u.arcsec, solary=100)
+        solarx, solary = myfunc_args(u.Quantity(xp.asarray(1.0), u.arcsec), solary=100)
 
 
 @pytest.mark.parametrize(
     "solarx_unit,solary_unit", [(u.arcsec, u.deg), ("angle", "angle")]
 )
-def test_kwarg_default3(solarx_unit, solary_unit):
+def test_kwarg_default3(solarx_unit, solary_unit, xp):
     @u.quantity_input
     def myfunc_args(solarx: solarx_unit, solary: solary_unit = 10 * u.deg):
         return solarx, solary
 
-    solarx, solary = myfunc_args(1 * u.arcsec)
+    solarx, solary = myfunc_args(u.Quantity(xp.asarray(1.0), u.arcsec))
 
 
-def test_return_annotation():
+def test_return_annotation(xp):
     @u.quantity_input
     def myfunc_args(solarx: u.arcsec) -> u.deg:
         return solarx
 
-    solarx = myfunc_args(1 * u.arcsec)
+    solarx = myfunc_args(u.Quantity(xp.asarray(1.0), u.arcsec))
     assert solarx.unit is u.deg
 
 
-def test_return_annotation_none():
+def test_return_annotation_none(xp):
     @u.quantity_input
     def myfunc_args(solarx: u.arcsec) -> None:
         pass
 
-    solarx = myfunc_args(1 * u.arcsec)
+    solarx = myfunc_args(u.Quantity(xp.asarray(1.0), u.arcsec))
     assert solarx is None
 
 
-def test_return_annotation_notUnit():
+def test_return_annotation_notUnit(xp):
     @u.quantity_input
     def myfunc_args(solarx: u.arcsec) -> int:
         return 0
 
-    solarx = myfunc_args(1 * u.arcsec)
+    solarx = myfunc_args(u.Quantity(xp.asarray(1.0), u.arcsec))
     assert solarx == 0
 
 
-def test_enum_annotation():
+def test_enum_annotation(xp):
     # Regression test for gh-9932
     from enum import Enum, auto
 
@@ -350,4 +374,4 @@ def test_enum_annotation():
     def myfunc_args(a: BasicEnum, b: u.arcsec) -> None:
         pass
 
-    myfunc_args(BasicEnum.AnOption, 1 * u.arcsec)
+    myfunc_args(BasicEnum.AnOption, u.Quantity(xp.asarray(1.0), u.arcsec))
