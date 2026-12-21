@@ -314,7 +314,7 @@ class ShapedLikeNDArray(NDArrayShapeMethods, metaclass=abc.ABCMeta):
         except IndexError:
             if self.isscalar:
                 raise TypeError(
-                    f"scalar {self.__class.__name__!r} object is not subscriptable."
+                    f"scalar {self.__class__.__name__!r} object is not subscriptable."
                 )
             else:
                 raise
