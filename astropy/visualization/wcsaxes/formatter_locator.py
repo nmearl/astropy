@@ -359,7 +359,7 @@ class AngleFormatterLocator(BaseFormatterLocator):
                     "Spacing is not a multiple of base spacing - resetting spacing to"
                     " match format"
                 )
-                self.spacing = self.base_spacing * max(1, round(ratio))
+                self.spacing = self.base_spacing * max(1, round(float(ratio)))
 
     @property
     def base_spacing(self):
@@ -638,7 +638,7 @@ class ScalarFormatterLocator(BaseFormatterLocator):
                         "Spacing is not a multiple of base spacing - resetting spacing"
                         " to match format"
                     )
-                    self.spacing = self.base_spacing * max(1, round(ratio))
+                    self.spacing = self.base_spacing * max(1, round(float(ratio)))
 
         elif not value.startswith("%"):
             raise ValueError(f"Invalid format: {value}")
