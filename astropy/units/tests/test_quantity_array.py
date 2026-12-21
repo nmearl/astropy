@@ -791,6 +791,16 @@ class TestConversion:
         with pytest.raises(u.UnitConversionError):
             a.to(u.s)
 
+    def test_to_value_of_scalars(self, xp):
+        # Scalars are 0-d arrays, also when converted (numpy gives scalars
+        # for arithmetic on 0-d arrays)
+        a = q(xp, 3.0, u.m)
+        dex = u.Dex(xp.asarray(3.0, dtype=xp.float64))
+
+        assert type(a.to_value(u.cm)) is type(a.value)
+        assert type(a.to_value(u.Hz, u.spectral())) is type(a.value)
+        assert type(dex.to_value(u.mag)) is type(dex.value)
+
     def test_to_copies(self):
         a = Quantity([1.0, 2.0], u.km)
         b = a.to(u.km)
