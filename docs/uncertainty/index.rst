@@ -76,17 +76,15 @@ through::
   >>> f.pdf_std() # doctest: +FLOAT_CMP
   <Quantity 0.08308941 kpc>
   >>> from matplotlib import pyplot as plt # doctest: +SKIP
-  >>> from astropy.visualization import quantity_support # doctest: +SKIP
-  >>> with quantity_support():
-  ...     fig, ax = plt.subplots()  # doctest: +SKIP
-  ...     ax.hist(f.distribution, bins=50)  # doctest: +SKIP
+  >>> fig, ax = plt.subplots()  # doctest: +SKIP
+  >>> ax.hist(f.distribution.to_value(u.kpc), bins=50)  # doctest: +SKIP
+  >>> ax.set_xlabel("kpc")  # doctest: +SKIP
 
 .. plot::
 
   import numpy as np
   from astropy import units as u
   from astropy import uncertainty as unc
-  from astropy.visualization import quantity_support
   from matplotlib import pyplot as plt
   rng = np.random.default_rng()
   a = unc.normal(1*u.kpc, std=30*u.pc, n_samples=10000)
@@ -95,9 +93,9 @@ through::
   d = unc.uniform(center=3*u.kpc, width=800*u.pc, n_samples=10000)
   e = unc.Distribution(((rng.beta(2,5, 10000)-(2/7))/2 + 3)*u.kpc)
   f = (c * d * e) ** (1/3)
-  with quantity_support():
-      fig, ax = plt.subplots()
-      ax.hist(f.distribution, bins=50)
+  fig, ax = plt.subplots()
+  ax.hist(f.distribution.to_value(u.kpc), bins=50)
+  ax.set_xlabel("kpc")
 
 
 Using `astropy.uncertainty`
