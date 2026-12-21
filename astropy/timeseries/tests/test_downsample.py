@@ -9,6 +9,7 @@ from numpy.testing import assert_equal
 
 from astropy import units as u
 from astropy.table import MaskedColumn
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.time import Time
 from astropy.timeseries.downsample import (
     aggregate_downsample,
@@ -34,7 +35,7 @@ def assert_masked_equal(a, b):
     assert type(a) is type(b)
     a_data, a_mask = get_data_and_mask(a)
     b_data, b_mask = get_data_and_mask(b)
-    assert_equal(a_data, b_data)
+    assert_quantity_allclose(a_data, b_data, rtol=0)
     assert_equal(a_mask, b_mask)
 
 
@@ -93,7 +94,9 @@ def test_nanmean_reduceat_masked_quantity():
     indices = [0, 4, 2, 4, 2, 5, 2]
     with_nan = data.filled(np.nan)
     expected_unmasked = nanmean_reduceat(with_nan, indices)
-    assert_equal(expected_unmasked, [0.5, 4.0, np.nan, 4.0, 4.0, 5.0, 4.5] << u.m)
+    assert_quantity_allclose(
+        expected_unmasked, [0.5, 4.0, np.nan, 4.0, 4.0, 5.0, 4.5] << u.m, rtol=0
+    )
     expected = Masked(expected_unmasked, mask=np.isnan(expected_unmasked))
     res1 = nanmean_reduceat(data, indices)
     assert_masked_equal(res1, expected)
@@ -272,7 +275,7 @@ def test_downsample():
         Time(["2016-03-22T12:30:31.000", "2016-03-22T12:30:35.000"]),
     )
     assert down_units["a"].unit.name == "ct"
-    assert_equal(down_units["a"].data, np.array([2.5, 5.0]))
+    assert_equal(down_units["a"].value, np.array([2.5, 5.0]))
 
     # Contiguous bins with uneven bin sizes: `time_bin_size` is an array
     down_uneven_bins = aggregate_downsample(
@@ -494,7 +497,7 @@ def test_downsample_with_masked_time(masked_index, bin_kwargs):
     assert len(down) == len(down_ref)
     assert_masked_equal(down["a"], down_ref["a"])
     assert_equal(down.time_bin_start.jd, down_ref.time_bin_start.jd)
-    assert_equal(down.time_bin_size, down_ref.time_bin_size)
+    assert np.all(down.time_bin_size == down_ref.time_bin_size)
 
 
 def test_downsample_with_masked_bin_edges():
