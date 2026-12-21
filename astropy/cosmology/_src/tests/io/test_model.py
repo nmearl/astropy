@@ -14,6 +14,7 @@ from astropy.cosmology._src.io.builtin.model import (
 )
 from astropy.cosmology._src.tests.helper import get_redshift_methods
 from astropy.modeling.models import Gaussian1D
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.utils.compat.optional_deps import HAS_SCIPY
 
 from .base import ToFromDirectTestBase, ToFromTestMixinBase
@@ -102,7 +103,7 @@ class ToFromModelTestMixin(ToFromTestMixinBase):
 
         got = model(*args)
         expected = getattr(cosmo, method_name)(*args)
-        np.testing.assert_allclose(got, expected)
+        assert_quantity_allclose(got, expected)
 
         # vector result
         if "scalar" not in method_name:
@@ -114,7 +115,7 @@ class ToFromModelTestMixin(ToFromTestMixinBase):
 
             got = model(*args)
             expected = getattr(cosmo, method_name)(*args)
-            np.testing.assert_allclose(got, expected)
+            assert_quantity_allclose(got, expected)
 
     def test_tofromformat_model_instance(
         self, cosmo_cls, cosmo, method_name, to_format, from_format

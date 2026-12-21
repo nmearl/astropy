@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 
 import astropy.constants as const
+import astropy.cosmology.units as cu
 import astropy.units as u
 from astropy.cosmology import FLRW, FlatLambdaCDM, LambdaCDM, Planck18
 from astropy.cosmology._src.core import _COSMOLOGY_CLASSES, dataclass_decorator
@@ -286,7 +287,8 @@ class FLRWTest(
     @pytest.mark.parametrize("z", valid_zs)
     def test_scale_factor(self, cosmo, z):
         """Test :meth:`astropy.cosmology.FLRW.scale_factor`."""
-        assert np.allclose(cosmo.scale_factor(z), 1 / (1 + np.array(z)))
+        expected = 1 / (1 + u.Quantity(z, cu.redshift).value)
+        assert np.allclose(cosmo.scale_factor(z), expected)
 
     # -------------------------------------------
 
@@ -320,7 +322,7 @@ class FLRWTest(
 
         assert isinstance(d, u.Quantity)
         assert d.unit == u.Mpc
-        np.testing.assert_array_equal(d, cosmo.luminosity_distance(np.array(z)))
+        assert np.all(d == cosmo.luminosity_distance(np.array(z)))
 
     # ---------------------------------------------------------------
 

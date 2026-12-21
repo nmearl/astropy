@@ -11,6 +11,7 @@ from astropy import units as u
 from astropy.coordinates import CartesianRepresentation, Distance, Latitude, Longitude
 from astropy.coordinates.builtin_frames import ICRS, Galactic
 from astropy.table import Column
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.units import allclose as quantity_allclose
 from astropy.utils.compat.optional_deps import HAS_SCIPY
 from astropy.utils.exceptions import AstropyWarning
@@ -121,10 +122,10 @@ def test_distances_scipy():
 
     # try different ways to initialize a Distance
     d4 = Distance(z=0.23)  # uses default cosmology - as of writing, WMAP7
-    npt.assert_allclose(d4.z, 0.23, rtol=1e-8)
+    assert_quantity_allclose(d4.z, 0.23, rtol=1e-8)
 
     d5 = Distance(z=0.23, cosmology=WMAP5)
-    npt.assert_allclose(d5.compute_z(WMAP5), 0.23, rtol=1e-8)
+    assert_quantity_allclose(d5.compute_z(WMAP5), 0.23, rtol=1e-8)
 
     d6 = Distance(z=0.23, cosmology=WMAP5, unit=u.km)
     npt.assert_allclose(d6.value, 3.5417046898762366e22)
@@ -138,7 +139,7 @@ def test_distances_scipy():
 
     # vectors!  regression test for #11949
     d4 = Distance(z=[0.23, 0.45])  # as of writing, Planck18
-    npt.assert_allclose(d4.z, [0.23, 0.45], rtol=1e-8)
+    assert_quantity_allclose(d4.z, [0.23, 0.45], rtol=1e-8)
 
 
 def test_distance_change():

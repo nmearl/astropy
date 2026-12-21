@@ -322,8 +322,8 @@ class Parameterm_nuTestMixin(ParameterTestMixin):
         """
         # Test that it works when m_nu has units.
         cosmo = cosmo_cls(*ba.args, **ba.kwargs)
-        np.testing.assert_array_equal(
-            cosmo.m_nu, cosmo_cls.parameters["m_nu"].default
+        assert_quantity_allclose(
+            cosmo.m_nu, cosmo_cls.parameters["m_nu"].default, rtol=0
         )  # (& checks len, unit)
         assert not cosmo.has_massive_nu
         assert cosmo.m_nu.unit == u.eV  # explicitly check unit once.

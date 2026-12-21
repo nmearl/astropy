@@ -155,8 +155,8 @@ class ParameterTestMixin:
     def test_Parameter_descriptor_get(self, cosmo_cls, cosmo, all_parameter):
         """Test :attr:`astropy.cosmology.Parameter.__get__`."""
         # from class
-        np.testing.assert_array_equal(
-            getattr(cosmo_cls, all_parameter.name).default, all_parameter.default
+        assert np.all(
+            getattr(cosmo_cls, all_parameter.name).default == all_parameter.default
         )
 
         # from instance
