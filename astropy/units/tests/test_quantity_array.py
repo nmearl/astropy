@@ -822,6 +822,19 @@ class TestConversion:
             with pytest.raises(u.UnitConversionError):
                 a.to(u.Hz, equivalencies=None)
 
+    def test_equivalencies_giving_quantities(self, xp):
+        # The functions of some equivalencies (e.g. of cosmology) give
+        # quantities, in the unit of the equivalency.
+        equivalency = [
+            (u.m, u.s, lambda x: Quantity(x * 2, u.s), lambda x: Quantity(x / 2, u.m))
+        ]
+        a = q(xp, [1.0, 2.0], u.m)
+
+        assert_quantity(a.to(u.s, equivalency), [2.0, 4.0], u.s, xp)
+        assert_quantity(a.to(u.ms, equivalency), [2000.0, 4000.0], u.ms, xp)
+        assert_quantity(q(xp, [2.0], u.s).to(u.m, equivalency), [1.0], u.m, xp)
+        assert not isinstance(a.to_value(u.s, equivalency), Quantity)
+
     def test_decompose(self, xp):
         a = q(xp, [1.0, 2.0], u.km / u.ms)
         result = a.decompose()
