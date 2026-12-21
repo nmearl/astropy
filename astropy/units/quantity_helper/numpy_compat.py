@@ -10,7 +10,7 @@ import numbers
 import numpy as np
 
 from astropy.units import quantity as _quantity
-from astropy.units.core import dimensionless_unscaled
+from astropy.units.core import UnitBase, dimensionless_unscaled
 from astropy.units.errors import UnitConversionError, UnitsError
 
 from .converters import (
@@ -840,10 +840,11 @@ def array_ufunc(function, method, *inputs, **kwargs):
             )
 
     if isinstance(kwargs.get("where"), _quantity.Quantity) or any(
-        _defers(x) for x in (*inputs, *(outputs or ()))
+        _defers(x) or isinstance(x, UnitBase) for x in (*inputs, *(outputs or ()))
     ):
         # Let other overrides handle their own types; the mask should be a
-        # plain boolean array.
+        # plain boolean array. Units are not arrays (``q * u.s`` gives a
+        # quantity in another unit).
         return NotImplemented
 
     try:
