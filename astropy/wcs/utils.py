@@ -77,10 +77,15 @@ def solar_system_body_frame(object_name, representation_type):
 def solar_system_body_representation_type(
     object_name, baserepresentation, equatorial_radius, flattening
 ):
+    # The equatorial radius and flattening are numbers (the radius in meters),
+    # since the arguments are hashed for the cache (quantities are not hashable).
     return type(
         f"{object_name}{baserepresentation.__name__[4:]}",
         (baserepresentation,),
-        dict(_equatorial_radius=equatorial_radius, _flattening=flattening),
+        dict(
+            _equatorial_radius=equatorial_radius * u.m,
+            _flattening=flattening * u.dimensionless_unscaled,
+        ),
     )
 
 
@@ -188,7 +193,6 @@ def _wcs_to_celestial_frame_builtin(wcs):
                 representation_type_name = "GeodeticRepresentation"
 
             if a_radius == b_radius:
-                equatorial_radius = a_radius * u.m
                 flattening = (a_radius - c_radius) / a_radius
             else:
                 raise NotImplementedError(
@@ -199,7 +203,7 @@ def _wcs_to_celestial_frame_builtin(wcs):
             representation_type = solar_system_body_representation_type(
                 SOLAR_SYSTEM_OBJ_DICT.get(xcoord[:2]),
                 baserepresentation,
-                equatorial_radius,
+                a_radius,
                 flattening,
             )
 
