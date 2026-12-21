@@ -434,8 +434,8 @@ def z_at_value(  # ruff: ignore[PLR0917]
     # `fval` can be a Quantity, which isn't (yet) compatible w/ `numpy.nditer`
     # so we strip it of units for broadcasting and restore the units when
     # passing the elements to `_z_at_scalar_value`.
-    fval = np.asanyarray(fval)
     unit = getattr(fval, "unit", 1)  # can be unitless
+    fval = np.asanyarray(getattr(fval, "value", fval))
     zmin = Quantity(zmin, cu.redshift).value  # must be unitless
     zmax = Quantity(zmax, cu.redshift).value
 
