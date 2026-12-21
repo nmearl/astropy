@@ -388,8 +388,10 @@ def _unit_attribute(value):
 
 def _is_operand(x):
     """Whether ``x`` can be combined with a quantity in arithmetic."""
+    # Lists and tuples go to the array library, which may take them (as numpy
+    # does) or raise.
     return isinstance(
-        x, (Quantity, numbers.Number)
+        x, (Quantity, numbers.Number, list, tuple)
     ) or array_api_compat.is_array_api_obj(x)
 
 
