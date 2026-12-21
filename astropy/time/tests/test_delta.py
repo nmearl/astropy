@@ -711,6 +711,15 @@ def test_no_units_warning():
     assert np.all(TimeDelta(table["t"]).to_value(u.s) == [1, 2, 3])
 
 
+def test_to_value_unit_scalar():
+    # Scalar time deltas give numpy scalars in units, as in formats
+    dt = TimeDelta(1, format="jd")
+
+    assert type(dt.to_value(u.s)) is np.float64
+    assert type(dt.to_value(u.day)) is np.float64
+    assert type(TimeDelta([1, 2], format="jd").to_value(u.s)) is np.ndarray
+
+
 quantity_str_basic_cases = [
     # Simple seconds (seconds always have a decimal point)
     ("1s", "1.0s", 1.0),

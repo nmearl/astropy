@@ -521,7 +521,8 @@ class TestStructuredQuantity(StructuredTestBaseWithUnits):
         assert np.all(pv1["p"] == q_pv["p"].to_value(u.AU))
         assert np.all(pv1["v"] == q_pv["v"].to_value(u.AU / u.day))
         pv11 = q_pv[1].to_value(("AU", "AU/day"))
-        assert type(pv11) is np.void
+        assert type(pv11) is np.ndarray
+        assert pv11.shape == ()
         assert pv11 == pv1[1]
         q_pv_t = Quantity(self.pv_t, self.pv_t_unit)
         q2 = q_pv_t.to((("kpc", "kpc/Myr"), "Myr"))
