@@ -75,7 +75,8 @@ class Test_aszarr:
         x = pd.Series([1, 2, 3, 4, 5])
 
         # Demonstrate Pandas doesn't work with units
-        assert not isinstance(x * u.km, u.Quantity)
+        with pytest.raises(TypeError, match="would drop the unit"):
+            x * u.km
 
         # Test aszarr works with Pandas
         assert isinstance(aszarr(x), np.ndarray)

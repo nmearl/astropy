@@ -36,7 +36,7 @@ class ToFromMappingTestMixin(ToFromTestMixinBase):
         assert m.pop("name") == cosmo.name
         for i, (k, v) in enumerate(cosmo.parameters.items(), start=2):
             assert keys[i] == k
-            np.testing.assert_array_equal(m.pop(k), v)
+            assert np.all(m.pop(k) == v)
         assert keys[-1] == "meta"
         assert m.pop("meta") == cosmo.meta
 
