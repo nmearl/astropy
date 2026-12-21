@@ -37,9 +37,9 @@ class TestSphericalRepresentationSeparateMasks(MaskedSphericalSetup):
         assert_array_equal(self.msph.lon.mask, self.mask_lon)
         assert_array_equal(self.msph.lat.mask, self.mask_lat)
         assert_array_equal(self.msph.distance.mask, self.mask_dis)
-        assert_array_equal(self.msph.unmasked.lon, self.lon)
-        assert_array_equal(self.msph.unmasked.lat, self.lat)
-        assert_array_equal(self.msph.unmasked.distance, self.dis)
+        assert np.all(self.msph.unmasked.lon == self.lon)
+        assert np.all(self.msph.unmasked.lat == self.lat)
+        assert np.all(self.msph.unmasked.distance == self.dis)
 
         assert_array_equal(self.msph.mask, self.mask)
         assert_array_equal(self.msph.get_mask(), self.mask)
@@ -87,12 +87,12 @@ class TestSphericalRepresentationSeparateMasks(MaskedSphericalSetup):
         msph = self.msph.copy()
         msph[0] = self.msph[1]
         assert_array_equal(msph.mask, np.concatenate(([True], self.mask[1:])))
-        assert_array_equal(
-            msph.unmasked.lon, np.concatenate((msph.lon[1:2], self.lon[1:]))
+        assert np.all(
+            msph.unmasked.lon == np.concatenate((msph.lon[1:2], self.lon[1:]))
         )
         msph[0] = self.msph[0]
         assert_array_equal(msph.mask, self.mask)
-        assert_array_equal(msph.unmasked.lon, self.lon)
+        assert np.all(msph.unmasked.lon == self.lon)
 
     def test_set_masked_item_on_unmasked_instance(self):
         # Currently, the mask on items is *ignored*, just as it is for ndarray,
@@ -103,11 +103,11 @@ class TestSphericalRepresentationSeparateMasks(MaskedSphericalSetup):
         sph[0] = self.msph[1]
         assert not sph.masked
         assert_array_equal(sph.mask, np.zeros_like(self.mask))
-        assert_array_equal(sph.lon, np.concatenate((sph.lon[1:2], self.lon[1:])))
+        assert np.all(sph.lon == np.concatenate((sph.lon[1:2], self.lon[1:])))
         sph[0] = self.msph[0].unmasked
         assert not sph.masked
         assert_array_equal(sph.mask, np.zeros_like(self.mask))
-        assert_array_equal(sph.unmasked.lon, self.lon)
+        assert np.all(sph.unmasked.lon == self.lon)
 
     def test_set_np_ma_masked_on_unmasked_instance(self):
         sph = self.msph.copy().unmasked
@@ -116,17 +116,17 @@ class TestSphericalRepresentationSeparateMasks(MaskedSphericalSetup):
         assert_array_equal(
             sph.mask, np.concatenate(([True], np.zeros_like(self.mask[1:])))
         )
-        assert_array_equal(sph.unmasked.lon, self.lon)
+        assert np.all(sph.unmasked.lon == self.lon)
         sph[0] = np.ma.nomask
         assert sph.masked  # Does not get reset
         assert_array_equal(sph.mask, np.zeros_like(self.mask))
-        assert_array_equal(sph.unmasked.lon, self.lon)
+        assert np.all(sph.unmasked.lon == self.lon)
 
     def test_set_np_ma_nomasked_on_unmasked_instance(self):
         sph = self.msph.copy().unmasked
         sph[0] = np.ma.nomask
         assert not sph.masked
-        assert_array_equal(sph.unmasked.lon, self.lon)
+        assert np.all(sph.unmasked.lon == self.lon)
 
     def test_filled(self):
         unmasked = self.msph.unmasked
@@ -227,9 +227,9 @@ class TestFrame(MaskedSphericalSetup):
         assert_array_equal(self.fk5.get_mask("ra", "dec"), self.mask_ang)
 
         unmasked = self.fk5.unmasked
-        assert_array_equal(unmasked.ra, self.lon)
-        assert_array_equal(unmasked.dec, self.lat)
-        assert_array_equal(unmasked.distance, self.dis)
+        assert np.all(unmasked.ra == self.lon)
+        assert np.all(unmasked.dec == self.lat)
+        assert np.all(unmasked.distance == self.dis)
 
     def test_cache_clearing(self):
         mfk5 = self.fk5.copy()

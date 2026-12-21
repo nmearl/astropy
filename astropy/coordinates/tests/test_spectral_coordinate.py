@@ -318,7 +318,7 @@ def test_init_wrong_type():
         u.UnitsError,
         match=(
             "Argument 'radial_velocity' to function "
-            "'__new__' must be in units convertible to 'km / s'"
+            "'__init__' must be in units convertible to 'km / s'"
         ),
     ):
         SpectralCoord(10 * u.GHz, radial_velocity=1 * u.kg)
@@ -326,7 +326,7 @@ def test_init_wrong_type():
     with pytest.raises(
         TypeError,
         match=(
-            "Argument 'radial_velocity' to function '__new__' has no 'unit' attribute."
+            "Argument 'radial_velocity' to function '__init__' has no 'unit' attribute."
             " You should pass in an astropy Quantity instead."
         ),
     ):

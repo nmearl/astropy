@@ -860,7 +860,7 @@ class TestPhysicsSphericalRepresentation:
         )
         assert_allclose_quantity(got.rho, expected.rho, atol=5e-17 * u.kpc)
         assert_allclose_quantity(got.phi, expected.phi, atol=3e-16 * u.deg)
-        assert_array_equal(got.z, expected.z)
+        assert np.all(got.z == expected.z)
 
         got = sph.represent_as(RadialRepresentation, RadialDifferential)
         assert np.may_share_memory(sph.r, got.distance)
@@ -1446,17 +1446,17 @@ class TestCylindricalRepresentation:
             z=3 * u.kpc,
         )
         sph = cyl.represent_as(PhysicsSphericalRepresentation)
-        assert_allclose(sph.r, 3 * u.kpc)
-        assert_allclose(sph.theta, 0 * u.deg)
+        assert_allclose_quantity(sph.r, 3 * u.kpc)
+        assert_allclose_quantity(sph.theta, 0 * u.deg)
         assert cyl.phi == 23.5 * u.deg  # phi is preserved exactly
 
     def test_to_physicsspherical_small_theta(self):
         """Test that the transformation to physicsspherical is accurate for small theta."""
         cyl = CylindricalRepresentation(rho=1 * u.m, phi=10 * u.deg, z=1e8 * u.m)
         got = cyl.represent_as(PhysicsSphericalRepresentation)
-        assert_allclose(got.r, 1e8 * u.m)
-        assert_allclose(got.phi, 10 * u.deg)
-        assert_allclose(got.theta, 1e-8 * u.rad)
+        assert_allclose_quantity(got.r, 1e8 * u.m)
+        assert_allclose_quantity(got.phi, 10 * u.deg)
+        assert_allclose_quantity(got.theta, 1e-8 * u.rad)
 
 
 class TestUnitSphericalCosLatDifferential:
@@ -1680,10 +1680,8 @@ def test_subclass_representation():
     from astropy.coordinates.builtin_frames import ICRS
 
     class Longitude180(Longitude):
-        def __new__(cls, angle, unit=None, wrap_angle=180 * u.deg, **kwargs):
-            return super().__new__(
-                cls, angle, unit=unit, wrap_angle=wrap_angle, **kwargs
-            )
+        def __init__(self, angle, unit=None, wrap_angle=180 * u.deg, **kwargs):
+            super().__init__(angle, unit=unit, wrap_angle=wrap_angle, **kwargs)
 
     class SphericalWrap180Representation(SphericalRepresentation):
         attr_classes = {"lon": Longitude180, "lat": Latitude, "distance": u.Quantity}
@@ -2049,7 +2047,7 @@ class TestCartesianRepresentationWithDifferential:
         )
         # Just to be sure components_equal and the represent_as work as advertised,
         # a sanity check: d_lat is always defined and should be the same.
-        assert_array_equal(sph.differentials["s"].d_lat, usph.differentials["s"].d_lat)
+        assert np.all(sph.differentials["s"].d_lat == usph.differentials["s"].d_lat)
 
     def test_getitem(self):
         d = CartesianDifferential(
@@ -2082,12 +2080,12 @@ class TestCartesianRepresentationWithDifferential:
             x=np.arange(5) * u.m, y=-np.arange(5) * u.m, z=3 * u.km, differentials=d
         )
         s[:2] = s[2]
-        assert_array_equal(s.x, [2, 2, 2, 3, 4] * u.m)
-        assert_array_equal(s.y, [-2, -2, -2, -3, -4] * u.m)
-        assert_array_equal(s.z, [3, 3, 3, 3, 3] * u.km)
-        assert_array_equal(s.differentials["s"].d_x, [2, 2, 2, 3, 4] * u.m / u.s)
-        assert_array_equal(s.differentials["s"].d_y, [-2, -2, -2, -3, -4] * u.m / u.s)
-        assert_array_equal(s.differentials["s"].d_z, [1, 1, 1, 1, 1] * u.m / u.s)
+        assert np.all(s.x == [2, 2, 2, 3, 4] * u.m)
+        assert np.all(s.y == [-2, -2, -2, -3, -4] * u.m)
+        assert np.all(s.z == [3, 3, 3, 3, 3] * u.km)
+        assert np.all(s.differentials["s"].d_x == [2, 2, 2, 3, 4] * u.m / u.s)
+        assert np.all(s.differentials["s"].d_y == [-2, -2, -2, -3, -4] * u.m / u.s)
+        assert np.all(s.differentials["s"].d_z == [1, 1, 1, 1, 1] * u.m / u.s)
 
         s2 = s.represent_as(SphericalRepresentation, SphericalDifferential)
 
@@ -2285,7 +2283,7 @@ def test_unitphysics(unitphysics):
 
     asphys = obj.represent_as(PhysicsSphericalRepresentation)
     assert asphys.phi == obj.phi
-    assert_allclose(asphys.theta, obj.theta)
+    assert_allclose_quantity(asphys.theta, obj.theta)
     assert_allclose_quantity(asphys.r, 1 * u.dimensionless_unscaled)
 
     assph = obj.represent_as(SphericalRepresentation)

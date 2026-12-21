@@ -264,7 +264,7 @@ def test_barycentric_pos_posvel_same():
     # Check that the two routines give identical results.
     ep1 = get_body_barycentric("earth", Time("2016-03-20T12:30:00"))
     ep2, _ = get_body_barycentric_posvel("earth", Time("2016-03-20T12:30:00"))
-    np.testing.assert_array_equal(ep1.xyz, ep2.xyz)
+    assert np.all(ep1.xyz == ep2.xyz)
 
 
 def test_earth_barycentric_velocity_rough():

@@ -245,7 +245,7 @@ def test_separation_3d_distance_dimension_mismatch(length_class, dimensionless_c
     dimensionless_coord = dimensionless_class(1 * u.deg, -2 * u.deg, 14)
     length_coord = length_class(-1 * u.deg, 2 * u.deg, 21 * u.pc)
     error_message = (
-        "^Can only apply 'subtract' function to quantities with compatible dimensions$"
+        "^Can only apply 'subtract' to quantities with compatible dimensions"
     )
     with pytest.raises(u.UnitConversionError, match=error_message):
         dimensionless_coord.separation_3d(length_coord)
@@ -264,10 +264,7 @@ def test_separation_3d_no_distance(coord_class):
         coord_no_distance.separation_3d(coord_with_distance)
     with pytest.raises(
         u.UnitConversionError,
-        match=(
-            "^Can only apply 'subtract' function to quantities with compatible"
-            " dimensions$"
-        ),
+        match="^Can only apply 'subtract' to quantities with compatible dimensions",
     ):
         coord_with_distance.separation_3d(coord_no_distance)
 

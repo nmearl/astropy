@@ -265,7 +265,7 @@ class TestSetShape(ShapeSetup):
         assert self.s1.lon.shape == (2, 3, 7)
         assert self.s1.lat.shape == (2, 3, 7)
         assert self.s1.distance.shape == (2, 3, 7)
-        assert self.s1.distance.strides == (0, 0, 0)
+        assert self.s1.distance.value.strides == (0, 0, 0)
 
         # but this one does not.
         oldshape = self.s1.shape
@@ -283,16 +283,16 @@ class TestSetShape(ShapeSetup):
         s2 = SphericalRepresentation(
             self.s1.lon.copy(), self.s1.lat, self.s1.distance, copy=False
         )
-        assert 0 not in s2.lon.strides
-        assert 0 in s2.lat.strides
+        assert 0 not in s2.lon.value.strides
+        assert 0 in s2.lat.value.strides
         with pytest.raises(AttributeError):
             s2.shape = (42,)
         assert s2.shape == oldshape
         assert s2.lon.shape == oldshape
         assert s2.lat.shape == oldshape
         assert s2.distance.shape == oldshape
-        assert 0 not in s2.lon.strides
-        assert 0 in s2.lat.strides
+        assert 0 not in s2.lon.value.strides
+        assert 0 in s2.lat.value.strides
 
 
 class TestShapeFunctions(ShapeSetup):

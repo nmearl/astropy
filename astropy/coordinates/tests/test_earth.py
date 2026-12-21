@@ -204,7 +204,8 @@ class TestInput:
         assert loc_slice1.unit is locwgs72.unit
         assert loc_slice1.ellipsoid == locwgs72.ellipsoid == "WGS72"
         assert not loc_slice1.shape
-        with pytest.raises(TypeError):
+        # Scalars are arrays with zero dimensions.
+        with pytest.raises(IndexError):
             loc_slice1[0]
         with pytest.raises(IndexError):
             len(loc_slice1)
@@ -406,6 +407,6 @@ def test_gravitational_redshift():
 def test_read_only_input():
     lon = np.array([80.0, 440.0]) * u.deg
     lat = np.array([45.0]) * u.deg
-    lon.flags.writeable = lat.flags.writeable = False
+    lon.value.flags.writeable = lat.value.flags.writeable = False
     loc = EarthLocation.from_geodetic(lon=lon, lat=lat)
     assert quantity_allclose(loc[1].x, loc[0].x)

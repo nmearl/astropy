@@ -1061,7 +1061,7 @@ def test_none_transform():
 
     sc_arr2 = sc_arr.transform_to(ICRS)
     sc_arr5 = sc_arr.transform_to("fk5")
-    npt.assert_array_equal(sc_arr5.ra, sc_arr2.transform_to("fk5").ra)
+    assert np.all(sc_arr5.ra == sc_arr2.transform_to("fk5").ra)
 
 
 def test_position_angle_directly():
@@ -1797,13 +1797,13 @@ def test_guess_from_table():
     tabgal = Table([b, l], names=("b", "l"))
 
     sc_cart = SkyCoord.guess_from_table(tabcart, representation_type="cartesian")
-    npt.assert_array_equal(sc_cart.x, x)
-    npt.assert_array_equal(sc_cart.y, y)
-    npt.assert_array_equal(sc_cart.z, z)
+    assert np.all(sc_cart.x == x)
+    assert np.all(sc_cart.y == y)
+    assert np.all(sc_cart.z == z)
 
     sc_gal = SkyCoord.guess_from_table(tabgal, frame="galactic")
-    npt.assert_array_equal(sc_gal.l, l)
-    npt.assert_array_equal(sc_gal.b, b)
+    assert np.all(sc_gal.l == l)
+    assert np.all(sc_gal.b == b)
 
     # also try some column names that *end* with the attribute name
     tabgal["b"].name = "gal_b"
