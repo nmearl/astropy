@@ -184,7 +184,7 @@ def test_nddata_init_data_quantity(data):
     quantity = data * u.adu
     ndd = NDData(quantity)
     assert ndd.unit == quantity.unit
-    assert_array_equal(ndd.data, np.array(quantity))
+    assert_array_equal(ndd.data, quantity.value)
     if ndd.data.size > 1:
         # check that if it is an array it is not copied
         quantity.value[1] = 100
@@ -207,6 +207,7 @@ def test_nddata_init_data_masked_quantity():
     m = False
     mq = Masked(q, mask=m)
     nd = NDData(mq)
+    assert type(nd.data) is np.ndarray
     assert_array_equal(nd.data, a)
     # This test failed before the change in nddata init because the masked
     # arrays data (which in fact was a quantity was directly saved)
@@ -377,7 +378,7 @@ def test_param_mask():
     nd3 = NDData(np.ma.array([1], mask=False), mask=True)
     assert nd3.mask
     # (masked quantity)
-    mq = np.ma.array(np.array([2, 3]) * u.m, mask=False)
+    mq = Masked(np.array([2, 3]) * u.m, mask=False)
     nd4 = NDData(mq, mask=True)
     assert nd4.mask
 
@@ -392,7 +393,7 @@ def test_param_unit():
     assert nd.unit != q.unit
     assert nd.unit == u.cm
     # (masked quantity)
-    mq = np.ma.array(np.array([2, 3]) * u.m, mask=False)
+    mq = Masked(np.array([2, 3]) * u.m, mask=False)
     nd2 = NDData(mq, unit=u.pc)
     assert nd2.unit == u.pc
     # (another NDData as data)

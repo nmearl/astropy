@@ -123,9 +123,9 @@ def test_init_fake_with_quantity(UncertClass):
     assert_array_equal(fake_uncert.array, uncert.value)
     assert fake_uncert.array is not uncert.value
     assert fake_uncert.unit is u.adu
-    # Try without copy (should not work, quantity.value always returns a copy)
+    # Without copy, the array of the quantity is used
     fake_uncert = UncertClass(uncert, copy=False)
-    assert fake_uncert.array is not uncert.value
+    assert np.may_share_memory(fake_uncert.array, uncert.value)
     assert fake_uncert.unit is u.adu
     # Now try with an explicit unit parameter too
     fake_uncert = UncertClass(uncert, unit=u.m)
