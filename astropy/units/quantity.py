@@ -1197,7 +1197,10 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         if unit is None:
             return self._value
 
-        return self._to_value(Unit(unit), equivalencies)
+        value = self._to_value(Unit(unit), equivalencies)
+
+        # Scalars are 0-d arrays; numpy gives scalars for arithmetic on them.
+        return np.asarray(value) if isinstance(value, np.generic) else value
 
     def _to_value(self, unit, equivalencies):
         if unit is self._unit:
