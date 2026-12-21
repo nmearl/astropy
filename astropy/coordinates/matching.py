@@ -112,7 +112,7 @@ def match_coordinates_3d(
     # Querying NaN returns garbage
     if np.isnan(matchflatxyz.value).any():
         raise ValueError("Matching coordinates cannot contain NaN entries.")
-    dist, idx = kdt.query(matchflatxyz.T, nthneighbor)
+    dist, idx = kdt.query(matchflatxyz.value.T, nthneighbor)
 
     if nthneighbor > 1:  # query gives 1D arrays if k=1, 2D arrays otherwise
         dist = dist[:, -1]
