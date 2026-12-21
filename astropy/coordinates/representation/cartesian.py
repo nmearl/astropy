@@ -6,7 +6,7 @@ from erfa import ufunc as erfa_ufunc
 
 import astropy.units as u
 
-from .base import BaseDifferential, BaseRepresentation
+from .base import BaseDifferential, BaseRepresentation, _as_component
 
 
 class CartesianRepresentation(BaseRepresentation):
@@ -52,7 +52,7 @@ class CartesianRepresentation(BaseRepresentation):
         if y is None and z is None:
             if isinstance(x, (np.ndarray, u.Quantity)) and x.dtype.kind not in "OV":
                 # Short-cut for 3-D array input.
-                x = u.Quantity(x, unit, copy=copy, subok=True)
+                x = _as_component(x, unit=unit, copy=copy)
                 # Keep a link to the array with all three coordinates
                 # so that we can return it quickly if needed in get_xyz.
                 self._xyz = x
@@ -92,9 +92,9 @@ class CartesianRepresentation(BaseRepresentation):
             )
 
         if unit is not None:
-            x = u.Quantity(x, unit, copy=copy, subok=True)
-            y = u.Quantity(y, unit, copy=copy, subok=True)
-            z = u.Quantity(z, unit, copy=copy, subok=True)
+            x = _as_component(x, unit=unit, copy=copy)
+            y = _as_component(y, unit=unit, copy=copy)
+            z = _as_component(z, unit=unit, copy=copy)
             copy = False
 
         super().__init__(x, y, z, copy=copy, differentials=differentials)
@@ -339,7 +339,7 @@ class CartesianDifferential(BaseDifferential):
         if d_y is None and d_z is None:
             if isinstance(d_x, (np.ndarray, u.Quantity)) and d_x.dtype.kind not in "OV":
                 # Short-cut for 3-D array input.
-                d_x = u.Quantity(d_x, unit, copy=copy, subok=True)
+                d_x = _as_component(d_x, unit=unit, copy=copy)
                 # Keep a link to the array with all three coordinates
                 # so that we can return it quickly if needed in get_xyz.
                 self._d_xyz = d_x
@@ -368,9 +368,9 @@ class CartesianDifferential(BaseDifferential):
             )
 
         if unit is not None:
-            d_x = u.Quantity(d_x, unit, copy=copy, subok=True)
-            d_y = u.Quantity(d_y, unit, copy=copy, subok=True)
-            d_z = u.Quantity(d_z, unit, copy=copy, subok=True)
+            d_x = _as_component(d_x, unit=unit, copy=copy)
+            d_y = _as_component(d_y, unit=unit, copy=copy)
+            d_z = _as_component(d_z, unit=unit, copy=copy)
             copy = False
 
         super().__init__(d_x, d_y, d_z, copy=copy)

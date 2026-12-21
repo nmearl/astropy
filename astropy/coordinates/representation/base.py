@@ -35,6 +35,21 @@ def _fqn_class(cls):
     return cls.__module__ + "." + cls.__qualname__
 
 
+def _as_component(value, cls=u.Quantity, unit=None, copy=True):
+    """The value of a component as an instance of ``cls``.
+
+    Instances of subclasses of ``cls`` (e.g. a `~astropy.coordinates.Distance`
+    for `~astropy.units.Quantity`) keep their class.
+    """
+    if not isinstance(value, cls):
+        return cls(value, unit, copy=copy)
+
+    if unit is not None:
+        return value.to(unit, copy=copy)
+
+    return value.copy() if copy else value
+
+
 @functools.cache
 def get_reprdiff_cls_hash():
     """
@@ -231,7 +246,7 @@ class BaseRepresentationOrDifferential(MaskableShapedLikeNDArray):
 
         # Pass attributes through the required initializing classes.
         attrs = [
-            self.attr_classes[component](attr, copy=copy, subok=True)
+            _as_component(attr, self.attr_classes[component], copy=copy)
             for component, attr in zip(components, attrs)
         ]
         try:
