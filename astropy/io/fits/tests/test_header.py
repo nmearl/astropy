@@ -2455,6 +2455,21 @@ class TestHeaderFunctions(FitsTestCase):
         with pytest.raises(ValueError, match="Illegal value: b'Hello'."):
             h.set("TEST", b"Hello")
 
+    def test_assign_zero_dimensional_array(self):
+        # Arrays with zero dimensions (e.g. the values of scalar quantities)
+        # are their scalar
+        h = fits.Header()
+        h["TEST"] = np.array(1.5)
+        h["TEST2"] = (np.array(2), "comment")
+
+        assert h["TEST"] == 1.5
+        assert h["TEST2"] == 2
+        assert str(h.cards["TEST"]).startswith("TEST    =                  1.5 ")
+        with pytest.raises(ValueError, match="Illegal value"):
+            h.set("TEST", np.array([1.5]))
+        with pytest.raises(ValueError):
+            h.set("TEST", np.array(np.nan))
+
     def test_header_strip_whitespace(self):
         """
         Regression test for https://aeon.stsci.edu/ssb/trac/pyfits/ticket/146, and

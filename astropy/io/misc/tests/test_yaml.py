@@ -126,15 +126,18 @@ def test_ndarray_subclasses(c):
     assert c.dtype == cy.dtype
     assert type(c) is type(cy)
 
+    # The flags of quantities are those of their values
+    c_flags = (c.value if isinstance(c, u.Quantity) else c).flags
+    cy_flags = (cy.value if isinstance(cy, u.Quantity) else cy).flags
     cc = "C_CONTIGUOUS"
     fc = "F_CONTIGUOUS"
-    if c.flags[cc] or c.flags[fc]:
-        assert c.flags[cc] == cy.flags[cc]
-        assert c.flags[fc] == cy.flags[fc]
+    if c_flags[cc] or c_flags[fc]:
+        assert c_flags[cc] == cy_flags[cc]
+        assert c_flags[fc] == cy_flags[fc]
     else:
         # Original was not contiguous but round-trip version
         # should be c-contig.
-        assert cy.flags[cc]
+        assert cy_flags[cc]
 
     if hasattr(c, "unit"):
         assert c.unit == cy.unit
@@ -157,6 +160,14 @@ def compare_coord(c, cy, has_data=True):
     if has_data:
         for attr in c.representation_component_names:
             assert np.all(getattr(c, attr) == getattr(cy, attr))
+
+
+def test_scalar_quantity():
+    # The values of scalar quantities are written as numbers
+    assert dump(2.5 * u.m) == (
+        "!astropy.units.Quantity\nunit: !astropy.units.Unit {unit: m}\nvalue: 2.5\n"
+    )
+    assert load(dump(2.5 * u.m)) == 2.5 * u.m
 
 
 def test_skycoord_galactocentric():
