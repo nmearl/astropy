@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from astropy import units as u
 from astropy.nddata import block_reduce, block_replicate, reshape_as_blocks
 
 
@@ -94,6 +95,11 @@ class TestBlockReduce:
         result = block_reduce(data, 2)
         assert np.all(result == expected)
 
+    def test_quantity(self):
+        data = np.arange(16.0).reshape(4, 4) * u.Jy
+        result = block_reduce(data, 2)
+        assert np.all(result == [[10.0, 18.0], [42.0, 50.0]] * u.Jy)
+
     def test_2d_mean(self):
         """Test 2D array with func=np.mean."""
         data = np.arange(4).reshape(2, 2)
@@ -150,6 +156,11 @@ class TestBlockReplicate:
         expected = np.array([[0, 0], [0, 0], [0.25, 0.25], [0.25, 0.25]])
         result = block_replicate(data, 2)
         assert np.all(result == expected)
+
+    def test_quantity(self):
+        data = np.arange(2.0).reshape(2, 1) * u.Jy
+        result = block_replicate(data, 2)
+        assert np.all(result == [[0, 0], [0, 0], [0.25, 0.25], [0.25, 0.25]] * u.Jy)
 
     def test_2d_conserve_sum(self):
         """Test 2D array with conserve_sum=False."""

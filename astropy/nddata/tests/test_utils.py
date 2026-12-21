@@ -566,6 +566,12 @@ class TestCutout2D:
             assert c.slices_original == (slice(1, 4), slice(1, 4))
             assert c.slices_cutout == (slice(0, 3), slice(0, 3))
 
+    def test_cutout_quantity(self):
+        data = self.data * u.Jy
+        c = Cutout2D(data, (2.1, 1.9), 3)
+
+        assert np.all(c.data == data[1:4, 1:4])
+
     def test_size_length(self):
         with pytest.raises(ValueError):
             Cutout2D(self.data, (2, 2), (1, 1, 1))

@@ -782,11 +782,11 @@ def test_arithmetics_stddevuncertainty_one_missing():
         (np.array([1, 2, 3]), np.array([2, 3, 4])),
         (np.array([1, 2, 3]) * u.m, np.array([2, 3, 4])),
         (np.array([1, 2, 3]), np.array([2, 3, 4])) * u.m,
-        (np.array([1, 2, 3]) * u.m, np.array([2, 3, 4])) * u.m,
+        (np.array([1, 2, 3]) * u.m, np.array([2, 3, 4]) * u.m),
         (np.array([1, 2, 3]) * u.cm, np.array([2, 3, 4])),
         (np.array([1, 2, 3]), np.array([2, 3, 4])) * u.cm,
-        (np.array([1, 2, 3]) * u.cm, np.array([2, 3, 4])) * u.cm,
-        (np.array([1, 2, 3]) * u.km, np.array([2, 3, 4])) * u.cm,
+        (np.array([1, 2, 3]) * u.cm, np.array([2, 3, 4]) * u.cm),
+        (np.array([1, 2, 3]) * u.km, np.array([2, 3, 4]) * u.cm),
     ],
 )
 def test_arithmetics_stddevuncertainty_with_units(uncert1, uncert2):
@@ -889,11 +889,11 @@ def test_arithmetics_stddevuncertainty_with_units(uncert1, uncert2):
         (np.array([1, 2, 3]), np.array([2, 3, 4])),
         (np.array([1, 2, 3]) * u.m, np.array([2, 3, 4])),
         (np.array([1, 2, 3]), np.array([2, 3, 4])) * u.m,
-        (np.array([1, 2, 3]) * u.m, np.array([2, 3, 4])) * u.m,
+        (np.array([1, 2, 3]) * u.m, np.array([2, 3, 4]) * u.m),
         (np.array([1, 2, 3]) * u.cm, np.array([2, 3, 4])),
         (np.array([1, 2, 3]), np.array([2, 3, 4])) * u.cm,
-        (np.array([1, 2, 3]) * u.cm, np.array([2, 3, 4])) * u.cm,
-        (np.array([1, 2, 3]) * u.km, np.array([2, 3, 4])) * u.cm,
+        (np.array([1, 2, 3]) * u.cm, np.array([2, 3, 4]) * u.cm),
+        (np.array([1, 2, 3]) * u.km, np.array([2, 3, 4]) * u.cm),
     ],
 )
 def test_arithmetics_varianceuncertainty_with_units(uncert1, uncert2):
@@ -996,11 +996,11 @@ def test_arithmetics_varianceuncertainty_with_units(uncert1, uncert2):
         (np.array([1, 2, 3]), np.array([2, 3, 4])),
         (np.array([1, 2, 3]) * u.m, np.array([2, 3, 4])),
         (np.array([1, 2, 3]), np.array([2, 3, 4])) * u.m,
-        (np.array([1, 2, 3]) * u.m, np.array([2, 3, 4])) * u.m,
+        (np.array([1, 2, 3]) * u.m, np.array([2, 3, 4]) * u.m),
         (np.array([1, 2, 3]) * u.cm, np.array([2, 3, 4])),
         (np.array([1, 2, 3]), np.array([2, 3, 4])) * u.cm,
-        (np.array([1, 2, 3]) * u.cm, np.array([2, 3, 4])) * u.cm,
-        (np.array([1, 2, 3]) * u.km, np.array([2, 3, 4])) * u.cm,
+        (np.array([1, 2, 3]) * u.cm, np.array([2, 3, 4]) * u.cm),
+        (np.array([1, 2, 3]) * u.km, np.array([2, 3, 4]) * u.cm),
     ],
 )
 def test_arithmetics_inversevarianceuncertainty_with_units(uncert1, uncert2):
