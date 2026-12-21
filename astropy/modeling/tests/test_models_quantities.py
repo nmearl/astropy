@@ -676,9 +676,9 @@ def test_models_evaluate_with_units_x_array(model):
     for args in model["evaluation"]:
         if len(args) == 2:
             x, y = args
-            x_arr = u.Quantity([x, x], subok=True)
+            x_arr = np.stack([x, x])
             result = m(x_arr)
-            assert_quantity_allclose(result, u.Quantity([y, y], subok=True))
+            assert_quantity_allclose(result, np.stack([y, y]))
         else:
             x, y, z = args
             x_arr = u.Quantity([x, x])
@@ -707,9 +707,9 @@ def test_models_evaluate_with_units_param_array(model):
     for args in model["evaluation"]:
         if len(args) == 2:
             x, y = args
-            x_arr = u.Quantity([x, x], subok=True)
+            x_arr = np.stack([x, x])
             result = m(x_arr)
-            assert_quantity_allclose(result, u.Quantity([y, y], subok=True))
+            assert_quantity_allclose(result, np.stack([y, y]))
         else:
             x, y, z = args
             x_arr = u.Quantity([x, x])

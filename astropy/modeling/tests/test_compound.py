@@ -1009,7 +1009,7 @@ def test_fit_multiplied_compound_model_with_mixed_units():
     # The unfit model is 10 kg m^2 / s for x=0s and goes up to 60 kg m^2 / s
     # for x=1s, whereas the actual data being fit goes from 5 to 10, so we need
     # to correct this.
-    assert_allclose(unfit_output / 10 + 4 * u.kg * u.m / u.s, fit_output)
+    assert_quantity_allclose(unfit_output / 10 + 4 * u.kg * u.m / u.s, fit_output)
 
     assert_quantity_allclose(fit.slope_0, 1 * u.m / u.s / u.s)
     assert_quantity_allclose(fit.intercept_0, 1.0 * u.m / u.s)
@@ -1049,7 +1049,9 @@ def test_fit_multiplied_recursive_compound_model_with_mixed_units():
     # The unfit model is 100 kg m^2 / s for x=0s and goes up to 600 kg m^2 / s
     # for x=1s, whereas the actual data being fit goes from 5 to 10, so we need
     # to correct this.
-    assert_allclose(unfit_output / 100 + 4 * u.kg * u.m * u.m / u.s, fit_output)
+    assert_quantity_allclose(
+        unfit_output / 100 + 4 * u.kg * u.m * u.m / u.s, fit_output
+    )
 
     assert_quantity_allclose(fit.slope_0, 1 * u.m / u.s / u.s)
     assert_quantity_allclose(fit.intercept_0, 1.0 * u.m / u.s)
@@ -1087,7 +1089,9 @@ def test_fit_multiplied_recursive_compound_model_with_mixed_units():
     # The unfit model is 1000 kg m^2 / s for x=0s and goes up to 6000 kg m^2 / s
     # for x=1s, whereas the actual data being fit goes from 5 to 10, so we need
     # to correct this.
-    assert_allclose(unfit_output / 1000 + 4 * u.kg * u.kg * u.m * u.m / u.s, fit_output)
+    assert_quantity_allclose(
+        unfit_output / 1000 + 4 * u.kg * u.kg * u.m * u.m / u.s, fit_output
+    )
 
     assert_quantity_allclose(fit.slope_0, 1 * u.m / u.s / u.s)
     assert_quantity_allclose(fit.intercept_0, 1.0 * u.m / u.s)
@@ -1127,7 +1131,9 @@ def test_fit_divided_compound_model_with_mixed_units():
     # The unfit model is 0.1 kg m / s for x=0s and goes up to 0.5 kg m / s for
     # x=1s, whereas the actual data being fit goes from 5 to 10, so we need
     # to correct this.
-    assert_allclose(unfit_output * 10 + 4 * u.kg * u.m / u.s, fit_output, rtol=1e-4)
+    assert_quantity_allclose(
+        unfit_output * 10 + 4 * u.kg * u.m / u.s, fit_output, rtol=1e-4
+    )
 
     assert_quantity_allclose(fit.slope_0, 1 * u.kg * u.m / u.s)
     assert_quantity_allclose(fit.intercept_0, 1.0 * u.kg * u.m)
@@ -1167,7 +1173,7 @@ def test_fit_mixed_recursive_compound_model_with_mixed_units():
     # The unfit model is 1 kg m^2 / s for x=0s and goes up to 6 kg m^2 / s for
     # x=1s, whereas the actual data being fit goes from 5 to 10, so we need
     # to correct this.
-    assert_allclose(unfit_output + 4 * u.kg * u.m * u.m / u.s, fit_output)
+    assert_quantity_allclose(unfit_output + 4 * u.kg * u.m * u.m / u.s, fit_output)
 
     assert_quantity_allclose(fit.slope_0, 1 * u.kg * u.m / u.s)
     assert_quantity_allclose(fit.intercept_0, 1.0 * u.kg * u.m)
@@ -1206,7 +1212,9 @@ def test_fit_mixed_recursive_compound_model_with_mixed_units():
     # for x=1s, whereas the actual data being fit goes from 5 to 10, so we need
     # to correct this.
 
-    assert_allclose(unfit_output / 10 + 4 * u.kg * u.kg * u.m * u.m / u.s, fit_output)
+    assert_quantity_allclose(
+        unfit_output / 10 + 4 * u.kg * u.kg * u.m * u.m / u.s, fit_output
+    )
 
     assert_quantity_allclose(fit.slope_0, 1 * u.kg * u.m / u.s)
     assert_quantity_allclose(fit.intercept_0, 1.0 * u.kg * u.m)

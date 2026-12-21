@@ -198,6 +198,23 @@ def test_fitting_incompatible_units(fitter):
 
 
 @pytest.mark.skipif(not HAS_SCIPY, reason="requires scipy")
+@pytest.mark.parametrize("fitter", fitters_bounds)
+def test_fitting_quantity_weights(fitter):
+    x, y = _fake_gaussian_data()
+    weights = np.linspace(1.0, 2.0, x.size)
+
+    g = fitter()(models.Gaussian1D(), x, y, weights=weights)
+    gq = fitter()(models.Gaussian1D(), x, y, weights=(weights / u.Jy).to(1 / u.mJy))
+
+    assert_quantity_allclose(gq.amplitude.quantity, g.amplitude.quantity)
+    assert_quantity_allclose(gq.mean.quantity, g.mean.quantity)
+    assert_quantity_allclose(gq.stddev.quantity, g.stddev.quantity)
+
+    with pytest.raises(UnitsError):
+        fitter()(models.Gaussian1D(), x, y, weights=weights / u.s)
+
+
+@pytest.mark.skipif(not HAS_SCIPY, reason="requires scipy")
 @pytest.mark.filterwarnings(r"ignore:The fit may be unsuccessful.*")
 @pytest.mark.filterwarnings(r"ignore:divide by zero encountered.*")
 @pytest.mark.parametrize("model", compound_models_no_units)
@@ -219,7 +236,7 @@ def test_compound_without_units(model, fitter):
     res_fit = fitter(model, np.arange(10) * u.Unit("Angstrom"), y)
     assert all(res_fit[i]._has_units for i in range(3))
     z = res_fit(x)
-    assert isinstance(z, np.ndarray)
+    assert z.unit == u.dimensionless_unscaled
 
 
 # FIXME: See https://github.com/astropy/astropy/issues/10675

@@ -605,7 +605,7 @@ class Test_BoundingDomain:
                 assert mkPrepare.call_args_list == [
                     mk.call(
                         bounding_box,
-                        evaluate.return_value,
+                        evaluate.return_value.value,
                         valid_index,
                         input_shape,
                         fill_value,

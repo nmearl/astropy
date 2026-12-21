@@ -844,7 +844,7 @@ def test_prepare_outputs_sparse_grid():
 def test_coerce_units():
     model = models.Polynomial1D(1, c0=1, c1=2)
 
-    MESSAGE = r"Can only apply 'add' function to dimensionless quantities when other .*"
+    MESSAGE = r"Can only apply 'add' to dimensionless quantities when other .*"
     with pytest.raises(u.UnitsError, match=MESSAGE):
         model(u.Quantity(10, u.m))
 
