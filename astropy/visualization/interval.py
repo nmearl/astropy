@@ -9,6 +9,7 @@ import abc
 
 import numpy as np
 
+from astropy.units import Quantity
 from astropy.utils.masked import get_data_and_mask
 
 from .transform import BaseTransform
@@ -67,7 +68,10 @@ class BaseInterval(BaseTransform):
         result : 1D ndarray
             The processed values.
         """
-        data, mask = get_data_and_mask(np.asanyarray(values))
+        if not isinstance(values, Quantity):
+            values = np.asanyarray(values)
+
+        data, mask = get_data_and_mask(values)
         ok = np.isfinite(data)
         if mask is not None:
             ok &= ~mask
