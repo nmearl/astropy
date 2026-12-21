@@ -4,6 +4,8 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 
+from astropy import units as u
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.utils import NumpyRNGContext
 from astropy.utils.masked import Masked
 from astropy.visualization.interval import (
@@ -120,6 +122,24 @@ class TestIntervalMaskedNDArray(TestInterval):
     # Make sure intervals work with MaskedArray
     data = np.concatenate((np.linspace(-20.0, 60.0, 100), np.full(100, 1e6)))
     data = Masked(data, data > 1000)
+
+
+def test_quantity():
+    # Limits of quantities are quantities in their unit
+    data = np.linspace(-20.0, 60.0, 100) * u.Jy
+
+    vmin, vmax = MinMaxInterval().get_limits(data)
+    assert_quantity_allclose(vmin, -20.0 * u.Jy)
+    assert_quantity_allclose(vmax, 60.0 * u.Jy)
+
+    vmin, vmax = PercentileInterval(62.2).get_limits(data)
+    assert_quantity_allclose(vmin, -4.88 * u.Jy)
+    assert_quantity_allclose(vmax, 44.88 * u.Jy)
+
+    data = Masked(np.concatenate([data, [1e6, 1e6] * u.Jy]), [False] * 100 + [True] * 2)
+    vmin, vmax = MinMaxInterval().get_limits(data)
+    assert_quantity_allclose(vmin, -20.0 * u.Jy)
+    assert_quantity_allclose(vmax, 60.0 * u.Jy)
 
 
 def test_zscale():

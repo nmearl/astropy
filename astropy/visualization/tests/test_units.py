@@ -127,6 +127,11 @@ def test_nested():
 
 
 @pytest.mark.skipif(not HAS_PLT, reason="requires matplotlib")
+@pytest.mark.xfail(
+    reason="matplotlib converts the data of histograms with numpy before units",
+    raises=TypeError,
+    strict=True,
+)
 def test_empty_hist():
     with quantity_support():
         fig = Figure()
