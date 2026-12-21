@@ -34,7 +34,7 @@ def select_step_degree(dv):
         degree_steps = minsec_steps_ + minsec_steps_ + degree_steps_
         degree_units = second_units + minute_units + degree_units
 
-        n = degree_limits.searchsorted(dv.to(u.degree))
+        n = degree_limits.searchsorted(dv.to_value(u.degree))
         step = degree_steps[n]
         unit = degree_units[n]
 
@@ -64,7 +64,7 @@ def select_step_hour(dv):
         hour_steps = minsec_steps_ + minsec_steps_ + hour_steps_
         hour_units = second_units + minute_units + hour_units
 
-        n = hour_limits.searchsorted(dv.to(u.hourangle))
+        n = hour_limits.searchsorted(dv.to_value(u.hourangle))
         step = hour_steps[n]
         unit = hour_units[n]
 
