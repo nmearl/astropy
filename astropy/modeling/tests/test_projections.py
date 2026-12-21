@@ -398,7 +398,7 @@ def test_AffineTransformation2D_inverse():
     )
 
     x_new, y_new = model3.inverse(*model3(x * u.m, y * u.m))
-    assert_allclose([x, y], [x_new, y_new], atol=1e-10)
+    assert_quantity_allclose([x, y] * u.m, [x_new, y_new], atol=1e-10 * u.m)
 
     model4 = projections.AffineTransformation2D(
         matrix=[[1.2, 3.4], [5.6, 7.8]] * u.m, translation=[9.1, 10.11] * u.km

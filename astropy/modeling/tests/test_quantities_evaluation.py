@@ -59,7 +59,7 @@ def test_evaluate_with_quantities():
     # We also can't evaluate the model without quantities with a quantity
     with pytest.raises(
         UnitsError,
-        match=r"Can only apply 'subtract' function to dimensionless quantities .*",
+        match=r"Can only apply 'subtract' to dimensionless quantities .*",
     ):
         g(3 * u.m)
     # TODO: determine what error message should be here

@@ -20,6 +20,7 @@ from astropy.modeling import (
     tabular,
 )
 from astropy.modeling.math_functions import ArctanhUfunc
+from astropy.tests.helper import assert_quantity_allclose
 from astropy.utils.compat.optional_deps import HAS_SCIPY
 
 MATH_FUNCTIONS = [func for func in math_functions.__all__ if func != "ArctanhUfunc"]
@@ -129,9 +130,9 @@ def test_pickle_physical_models(inputs, model):
     m = getattr(physical_models, model)()
     m1 = loads(dumps(m))
     if m.n_inputs == 1:
-        assert_allclose(m(inputs[0]), m1(inputs[0]))
+        assert_quantity_allclose(m(inputs[0]), m1(inputs[0]))
     else:
-        assert_allclose(m(*inputs), m1(*inputs))
+        assert_quantity_allclose(m(*inputs), m1(*inputs))
 
 
 @pytest.mark.parametrize("model", POLYNOMIALS_1D)

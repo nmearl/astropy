@@ -907,9 +907,9 @@ class TestUnits:
             world=wcs,
             scheduler="synchronous",
         )
-        assert_allclose(model_fit.amplitude.quantity, 2 * u.Jy)
-        assert_allclose(model_fit.mean.quantity, 1.1 * u.um)
-        assert_allclose(model_fit.stddev.quantity, 0.1 * u.um)
+        assert_quantity_allclose(model_fit.amplitude.quantity, 2 * u.Jy)
+        assert_quantity_allclose(model_fit.mean.quantity, 1.1 * u.um)
+        assert_quantity_allclose(model_fit.stddev.quantity, 0.1 * u.um)
 
     def test_units_with_wcs_2d(self):
         # Fit a 2D model with mixed units to a dataset
@@ -953,9 +953,9 @@ class TestUnits:
             world=wcs,
             scheduler="synchronous",
         )
-        assert_allclose(model_fit.slope_x.quantity, slope_x)
-        assert_allclose(model_fit.slope_y.quantity, slope_y)
-        assert_allclose(model_fit.intercept.quantity, intercept)
+        assert_quantity_allclose(model_fit.slope_x.quantity, slope_x)
+        assert_quantity_allclose(model_fit.slope_y.quantity, slope_y)
+        assert_quantity_allclose(model_fit.intercept.quantity, intercept)
 
 
 def test_skip_empty_data(tmp_path):
@@ -1072,9 +1072,9 @@ def test_support_nddata():
         scheduler="synchronous",
     )
 
-    assert_allclose(model_fit.amplitude.quantity, 2 * u.Jy)
-    assert_allclose(model_fit.mean.quantity, 1.1 * u.um)
-    assert_allclose(model_fit.stddev.quantity, 0.1 * u.um)
+    assert_quantity_allclose(model_fit.amplitude.quantity, 2 * u.Jy)
+    assert_quantity_allclose(model_fit.mean.quantity, 1.1 * u.um)
+    assert_quantity_allclose(model_fit.stddev.quantity, 0.1 * u.um)
 
 
 def test_support_nddata_uncert():

@@ -276,8 +276,7 @@ def test_parameter_quantity_arithmetic():
 
     # However, addition of a quantity + scalar should not work
     MESSAGE = (
-        r"Can only apply 'add' function to dimensionless quantities when other"
-        r" argument .*"
+        r"Can only apply 'add' to dimensionless quantities when other arguments .*"
     )
     with pytest.raises(UnitsError, match=MESSAGE):
         g.mean + 1
@@ -303,8 +302,7 @@ def test_parameter_quantity_comparison():
     assert 2 * u.m > g.mean
 
     MESSAGE = (
-        r"Can only apply 'less' function to dimensionless quantities when other"
-        r" argument .*"
+        r"Can only apply 'less' to dimensionless quantities when other arguments .*"
     )
     with pytest.raises(UnitsError, match=MESSAGE):
         g.mean < 2  # noqa: B015
