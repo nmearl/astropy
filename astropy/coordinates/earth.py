@@ -669,7 +669,7 @@ class EarthLocation(u.Quantity):
         # Broadcast for a single position at multiple times, but don't attempt
         # to be more general here.
         if obstime and self.size == 1 and obstime.shape:
-            self = np.broadcast_to(self, obstime.shape)
+            self = np.broadcast_to(self, obstime.shape, subok=True)
 
         # do this here to prevent a series of complicated circular imports
         from .builtin_frames import ITRS
