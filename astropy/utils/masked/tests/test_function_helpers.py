@@ -1266,6 +1266,20 @@ class TestSortFunctions(MaskedArraySetup):
         expected = ma[np.lexsort((ma.unmasked.imag, ma.unmasked.real, ma.mask))]
         assert_masked_equal(o, expected)
 
+    def test_searchsorted(self):
+        # Masked elements are after all others, as for sort.
+        ma = Masked([1.0, 2.0, 3.0, 4.0], mask=[False, False, True, True])
+        assert np.searchsorted(ma, 2.5) == 2
+        assert_array_equal(np.searchsorted(ma, [0.0, 2.0, 9.0]), [0, 1, 2])
+        assert_array_equal(
+            np.searchsorted(ma, [0.0, 2.0, 9.0], side="right"), [0, 2, 2]
+        )
+        # Indices for masked values are masked.
+        o = np.searchsorted(ma, Masked([0.0, 9.0], mask=[False, True]))
+        assert_array_equal(o.unmasked, [0, 2])
+        assert_array_equal(o.mask, [False, True])
+        assert ma.searchsorted(9.0) == 2
+
     def test_partition(self):
         o = np.partition(self.ma, 1)
         expected = self.ma.copy()
