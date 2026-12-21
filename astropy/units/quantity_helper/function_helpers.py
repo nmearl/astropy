@@ -133,7 +133,9 @@ def invariant_x_helper(x, *args, **kwargs):
 
 
 def _quantity_out_as_array(out):
-    if _is_quantity(out):
+    from astropy.units import Quantity
+
+    if isinstance(out, Quantity):
         return _data_array(out)
     else:
         # TODO: for an ndarray output, one could in principle
@@ -185,18 +187,12 @@ def _data_array(q):
     return q._value
 
 
-def _is_quantity(x):
-    """Whether x is a quantity."""
+def putmask_impl(a, /, mask, values):
     from astropy.units import Quantity
 
-    return isinstance(x, Quantity)
-
-
-def putmask_impl(a, /, mask, values):
-
-    if _is_quantity(a):
+    if isinstance(a, Quantity):
         return (_data_array(a), mask, a._to_own_unit(values)), {}, a.unit, None
-    elif _is_quantity(values):
+    elif isinstance(values, Quantity):
         return (a, mask, values.to_value(dimensionless_unscaled)), {}, None, None
     else:
         raise NotImplementedError
@@ -217,9 +213,11 @@ else:
 
 @function_helper
 def place(arr, mask, vals):
-    if _is_quantity(arr):
+    from astropy.units import Quantity
+
+    if isinstance(arr, Quantity):
         return (_data_array(arr), mask, arr._to_own_unit(vals)), {}, arr.unit, None
-    elif _is_quantity(vals):
+    elif isinstance(vals, Quantity):
         return (arr, mask, vals.to_value(dimensionless_unscaled)), {}, None, None
     else:
         raise NotImplementedError
@@ -227,9 +225,11 @@ def place(arr, mask, vals):
 
 @function_helper
 def copyto(dst, src, *args, **kwargs):
-    if _is_quantity(dst):
+    from astropy.units import Quantity
+
+    if isinstance(dst, Quantity):
         return (_data_array(dst), dst._to_own_unit(src)) + args, kwargs, None, None
-    elif _is_quantity(src):
+    elif isinstance(src, Quantity):
         return (dst, src.to_value(dimensionless_unscaled)) + args, kwargs, None, None
     else:
         raise NotImplementedError
@@ -591,16 +591,18 @@ def select(condlist, choicelist, default=0):
 def piecewise(x, condlist, funclist, *args, **kw):
     # Copied implementation from numpy.lib._function_base_impl.piecewise,
     # taking care of units of function outputs.
+    from astropy.units import Quantity
+
     n2 = len(funclist)
     # undocumented: single condition is promoted to a list of one condition
     if np.isscalar(condlist) or (
         not isinstance(condlist[0], (list, np.ndarray))
-        and not _is_quantity(condlist[0])
+        and not isinstance(condlist[0], Quantity)
         and x.ndim != 0
     ):
         condlist = [condlist]
 
-    if any(_is_quantity(c) for c in condlist):
+    if any(isinstance(c, Quantity) for c in condlist):
         raise NotImplementedError
 
     condlist = np.array(condlist, dtype=bool)
@@ -721,7 +723,9 @@ def array_equiv(a1, a2):
 
 @function_helper
 def bincount(x, /, weights=None, minlength=0):
-    if _is_quantity(x):
+    from astropy.units import Quantity
+
+    if isinstance(x, Quantity):
         raise NotImplementedError
     return (x, weights.value, minlength), {}, weights.unit, None
 
@@ -733,10 +737,12 @@ def digitize(x, bins, *args, **kwargs):
 
 
 def _check_bins(bins, unit):
+    from astropy.units import Quantity
+
     check = _as_quantity(bins)
     if check.ndim > 0:
         return check.to_value(unit)
-    elif _is_quantity(bins):
+    elif isinstance(bins, Quantity):
         # bins should be an integer (or at least definitely not a Quantity).
         raise NotImplementedError
     else:
@@ -791,6 +797,8 @@ def histogram(a, bins=10, range=None, density=None, weights=None):
 
 @function_helper
 def histogram2d(x, y, bins=10, range=None, density=None, weights=None):
+    from astropy.units import Quantity
+
     if weights is not None:
         weights = _as_quantity(weights)
         unit = weights.unit
@@ -803,13 +811,13 @@ def histogram2d(x, y, bins=10, range=None, density=None, weights=None):
         n = len(bins)
     except TypeError:
         # bins should be an integer (or at least definitely not a Quantity).
-        if _is_quantity(bins):
+        if isinstance(bins, Quantity):
             raise NotImplementedError
 
     else:
         if n == 1:
             raise NotImplementedError
-        elif n == 2 and not _is_quantity(bins):
+        elif n == 2 and not isinstance(bins, Quantity):
             bins = [_check_bins(b, unit) for (b, unit) in zip(bins, (x.unit, y.unit))]
         else:
             bins = _check_bins(bins, x.unit)
@@ -833,6 +841,8 @@ def histogram2d(x, y, bins=10, range=None, density=None, weights=None):
 
 @function_helper
 def histogramdd(sample, bins=10, range=None, density=None, weights=None):
+    from astropy.units import Quantity
+
     if weights is not None:
         weights = _as_quantity(weights)
         unit = weights.unit
@@ -858,7 +868,7 @@ def histogramdd(sample, bins=10, range=None, density=None, weights=None):
         M = len(bins)
     except TypeError:
         # bins should be an integer
-        if _is_quantity(bins):
+        if isinstance(bins, Quantity):
             raise NotImplementedError
     else:
         if M != D:
@@ -945,14 +955,17 @@ def geomspace(start, stop, *args, **kwargs):
 
 @function_helper
 def interp(x, xp, fp, left=None, right=None, period=None):
+    from astropy.units import Quantity
+
     (x, xp), x_unit = _quantities2arrays(x, xp)
 
-    if _is_quantity(period):
+    if isinstance(period, Quantity):
         period = period.to_value(x_unit)
 
-    if _is_quantity(fp):
+    if isinstance(fp, Quantity):
         left, right = (
-            val.to_value(fp.unit) if _is_quantity(val) else val for val in (left, right)
+            val.to_value(fp.unit) if isinstance(val, Quantity) else val
+            for val in (left, right)
         )
 
         unit = fp.unit
@@ -1333,7 +1346,7 @@ def merge_arrays(
     ``asrecarray`` are not supported at this time and will raise a ValueError if
     not `False`.
     """
-    from astropy.units import StructuredUnit
+    from astropy.units import Quantity, StructuredUnit
 
     if asrecarray:
         # TODO? implement if Quantity ever supports rec.array
@@ -1343,7 +1356,7 @@ def merge_arrays(
         raise ValueError("usemask=True is not supported.")
 
     # Do we have a single Quantity as input?
-    if _is_quantity(seqarrays):
+    if isinstance(seqarrays, Quantity):
         seqarrays = (seqarrays,)
 
     # Note: this also converts ndarray -> Quantity[dimensionless]
