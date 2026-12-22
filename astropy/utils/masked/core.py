@@ -728,6 +728,15 @@ class MaskedNDArray(Masked, np.ndarray, base_cls=np.ndarray, data_cls=np.ndarray
 
         return result
 
+    def astype(self, *args, **kwargs):
+        """Like `numpy.ndarray.astype`, also copying the mask with the data."""
+        result = super().astype(*args, **kwargs)
+
+        if result is not self and isinstance(result, Masked):
+            result._set_mask(self._mask.copy())
+
+        return result
+
     def __array_finalize__(self, obj):
         # If we're a new object or viewing an ndarray, nothing has to be done.
         if obj is None or obj.__class__ is np.ndarray:
@@ -1371,8 +1380,7 @@ class MaskedNDArray(Masked, np.ndarray, base_cls=np.ndarray, data_cls=np.ndarray
         result = x.sum(
             axis=axis, dtype=dtype, out=out, keepdims=keepdims, where=where_final
         )
-        n -= ddof
-        n = np.maximum(n, 0, out=n)
+        n = np.maximum(n - ddof, 0)
         result /= n
         result._mask |= n == 0
         return result
