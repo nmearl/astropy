@@ -365,19 +365,31 @@ def _optional_unit(unit):
 
 
 def _fill(name, fill_value, unit, default_unit=None):
-    """The value of fill_value and the unit of the result."""
+    """The value of fill_value and the unit of the result.
+
+    Values with zero dimensions are given as Python scalars where these are
+    exact, as the standard defines fill values, which also lets values of
+    any array library (e.g. physical constants) fill arrays of any other.
+    """
     value, fill_unit = split(fill_value)
 
     if unit is not None:
         unit = Unit(unit)
 
-        if not _is_quantity_unit(fill_unit):
-            return value, unit
+        if _is_quantity_unit(fill_unit):
+            value = apply_converter(value, converter(fill_unit, unit, name))
     else:
         candidates = (default_unit, fill_unit)
         unit = next((u for u in candidates if _is_quantity_unit(u)), None)
+        value = apply_converter(value, converter(fill_unit, unit, name))
 
-    return apply_converter(value, converter(fill_unit, unit, name)), unit
+    if getattr(value, "ndim", None) == 0:
+        scalar = _python_scalar(value)
+
+        if scalar is not value and scalar == value:
+            value = scalar
+
+    return value, unit
 
 
 def _full(xp, shape, fill_value, *, dtype=None, device=None):
@@ -400,19 +412,30 @@ def _full(xp, shape, fill_value, *, dtype=None, device=None):
 
 
 def _python_scalar(value):
-    """``value`` as a Python scalar."""
-    if isinstance(value, (int, float)):
+    """``value`` as a Python scalar of the same kind, where it converts."""
+    if isinstance(value, (bool, int, float, complex)):
         return value
 
-    try:
-        return operator.index(value)
-    except TypeError:
-        pass
+    if hasattr(value, "dtype"):
+        xp = array_namespace(value)
+        kinds = [
+            ("bool", bool),
+            ("integral", int),
+            ("real floating", float),
+            ("complex floating", complex),
+        ]
+        types = [type_ for kind, type_ in kinds if xp.isdtype(value.dtype, kind)]
+    else:
+        types = [operator.index, float]
 
-    try:
-        return float(value)
-    except Exception:
-        return value
+    for type_ in types:
+        try:
+            return type_(value)
+        except Exception:
+            # E.g. values traced by JAX.
+            pass
+
+    return value
 
 
 def _range_values(name, args, unit):
@@ -790,13 +813,18 @@ class QuantityNamespace:
         """
         value, x_unit = split(x)
         fill_value, unit = _fill("full_like", fill_value, unit, x_unit)
-        result = _full(
-            self._xp,
-            value.shape,
-            fill_value,
-            dtype=value.dtype if dtype is None else dtype,
-            device=array_api_compat.device(value) if device is None else device,
-        )
+
+        if isinstance(fill_value, (bool, int, float, complex)):
+            # The library's function keeps the array class of x (e.g. masked).
+            result = self._xp.full_like(value, fill_value, dtype=dtype, device=device)
+        else:
+            result = _full(
+                self._xp,
+                value.shape,
+                fill_value,
+                dtype=value.dtype if dtype is None else dtype,
+                device=array_api_compat.device(value) if device is None else device,
+            )
 
         return _wrap(result, unit, (x,))
 
