@@ -397,6 +397,11 @@ class UnitBase:
             return NotImplemented
 
         try:
+            # Units of different physical types are never equal, and comparing
+            # them directly is faster than the error of a failed conversion.
+            if self._physical_type_id != other._physical_type_id:
+                return False
+
             return is_effectively_unity(self._to(other))
         except UnitsError:
             return False
