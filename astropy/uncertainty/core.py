@@ -15,6 +15,7 @@ from astropy import stats
 from astropy import units as u
 from astropy.units.quantity import _register_class_version
 from astropy.utils.compat import NUMPY_LT_2_5
+from astropy.utils.masked import Masked
 
 from .function_helpers import FUNCTION_HELPERS
 
@@ -210,6 +211,10 @@ class Distribution:
         return super().astype(dtype, *args, **kwargs)
 
     def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
+        if any(isinstance(input_, Masked) for input_ in inputs):
+            # Masks are outside distributions, as masked arrays combine them.
+            return NotImplemented
+
         converted = []
         outputs = kwargs.pop("out", None)
         if outputs:
@@ -754,7 +759,19 @@ class QuantityDistribution(_DistributionRepr, _QuantityDistribution):
     pass
 
 
+def _distribution_version(cls):
+    """The version of the quantity class ``cls`` for distribution values.
+
+    Masks are outside distributions (e.g. ``Masked(qd)``), so the version of a
+    masked class is the masked version of the distribution class.
+    """
+    if issubclass(cls, Masked):
+        return Masked(_distribution_version(cls._data_cls))
+
+    return Distribution._get_distribution_cls(cls)
+
+
 # Quantities with distributions as values are instances of the distribution
 # versions of their classes.
 Distribution._generated_subclasses[u.Quantity] = QuantityDistribution
-_register_class_version(Distribution, Distribution._get_distribution_cls)
+_register_class_version(Distribution, _distribution_version)
