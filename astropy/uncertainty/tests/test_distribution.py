@@ -13,6 +13,7 @@ from astropy.uncertainty import distributions as ds
 from astropy.uncertainty.core import Distribution
 from astropy.utils import NumpyRNGContext
 from astropy.utils.compat.optional_deps import HAS_ARRAY_API_STRICT, HAS_SCIPY
+from astropy.utils.masked import Masked
 
 if HAS_SCIPY:
     from scipy.stats import norm  # pylint: disable=W0611
@@ -759,3 +760,27 @@ def test_scalar_distribution_ellipsis():
     result_empty = s[()]
     assert isinstance(result_empty, type(s))
     assert result_empty is not s
+
+
+def test_distribution_and_masked_quantity():
+    qd = Distribution([[1.0, 3.0], [2.0, 4.0]] * u.m)
+    mq = Masked([2.0, 3.0] * u.m, mask=[False, True])
+
+    for result in [qd * mq, mq * qd]:
+        assert isinstance(result, Masked)
+        assert isinstance(result, Distribution)
+        assert result.unit == u.m**2
+        assert_array_equal(result.mask, [False, True])
+        assert_array_equal(result.unmasked.pdf_mean().value, [4.0, 9.0])
+
+
+def test_distribution_and_masked_array():
+    d = Distribution([[1.0, 3.0], [2.0, 4.0]])
+    m = Masked([2.0, 3.0], mask=[False, True])
+
+    result = d * m
+
+    assert isinstance(result, Masked)
+    assert isinstance(result, Distribution)
+    assert_array_equal(result.mask, [False, True])
+    assert_array_equal(result.unmasked.pdf_mean(), [4.0, 9.0])
