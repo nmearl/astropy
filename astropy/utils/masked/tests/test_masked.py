@@ -1741,3 +1741,38 @@ def test_plt_scatter_masked():
     # *some* masked
     x = Masked([1, 2, 3], mask=[False, True, False])
     ax.scatter(x, x, c=x)
+
+
+def test_astype_copies_the_mask():
+    ma = Masked([1, 2, 3], mask=[False, True, False])
+
+    for result in [ma.astype(float), ma.astype(int, copy=True)]:
+        result.mask[0] = True
+
+        assert_array_equal(ma.mask, [False, True, False])
+
+    assert ma.astype(int, copy=False) is ma
+
+
+def test_astype_of_masked_quantity_copies_the_mask():
+    mq = Masked([1.0, 2.0] * u.m, mask=[False, True])
+
+    result = mq.astype(np.float32)
+    result.mask[0] = True
+
+    assert_array_equal(mq.mask, [False, True])
+
+
+def test_var_with_float_ddof():
+    ma = Masked([1, 2, 4], mask=[False, False, True])
+
+    assert ma.var(ddof=1.0) == 0.5
+    assert ma.std(ddof=0.0) == 0.5
+
+
+def test_var_of_masked_quantity_in_the_namespace():
+    mq = Masked([1.0, 2.0, 4.0] * u.m, mask=[False, False, True])
+    xp = mq.__array_namespace__()
+
+    assert xp.var(mq) == 0.25 * u.m**2
+    assert xp.std(mq, correction=1) == np.sqrt(0.5) * u.m
