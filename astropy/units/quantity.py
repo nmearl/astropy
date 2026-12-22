@@ -789,17 +789,22 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
         """
         return result
 
-    def _unit_operation_result(self, function, unit):
-        """The result of multiplying or dividing by a unit, which gives ``unit``.
+    def _unit_operation_result(self, function, other, unit):
+        """The result of multiplying or dividing by the unit ``other``.
 
-        A unit that leaves the unit unchanged keeps the class. Other units make
-        it a calculation, whose class is given by ``_arithmetic_result`` (e.g.
-        a spectral quantity divided by a time is a velocity, not a spectral
-        quantity).
+        ``unit`` is the unit of the result. Units equal to
+        ``dimensionless_unscaled`` leave the unit unchanged, and keep the class.
+        Other units make it a calculation, whose class is given by
+        ``_arithmetic_result`` (e.g. a spectral quantity divided by a time is a
+        velocity, not a spectral quantity).
         """
         result = self._new_like(self._value, unit)
 
-        if unit == self._unit:
+        # Comparing units of different physical types is slow.
+        if (
+            other._physical_type_id == dimensionless_unscaled._physical_type_id
+            and other == dimensionless_unscaled
+        ):
             return result
 
         return self._arithmetic_result(function, result)
@@ -995,7 +1000,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
     def __mul__(self, other):
         if isinstance(other, UnitBase):
-            return self._unit_operation_result("multiply", self._unit * other)
+            return self._unit_operation_result("multiply", other, self._unit * other)
 
         if not _is_operand(other):
             return NotImplemented
@@ -1004,7 +1009,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
     def __rmul__(self, other):
         if isinstance(other, UnitBase):
-            return self._unit_operation_result("multiply", other * self._unit)
+            return self._unit_operation_result("multiply", other, other * self._unit)
 
         if not _is_operand(other):
             return NotImplemented
@@ -1013,7 +1018,7 @@ class Quantity(_numpy_compat.NumpyCompatMixin, _array_methods.ArrayMethodsMixin)
 
     def __truediv__(self, other):
         if isinstance(other, UnitBase):
-            return self._unit_operation_result("divide", self._unit / other)
+            return self._unit_operation_result("divide", other, self._unit / other)
 
         if not _is_operand(other):
             return NotImplemented
