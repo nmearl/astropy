@@ -1495,6 +1495,25 @@ class TestMaskedQuantityMethods(TestMaskedArrayMethods, QuantitySetup):
             assert type(result) is type(mq)
             assert_array_equal(result.mask, mq.mask)
 
+    def test_namespace_like_functions(self):
+        mq = Masked([1.0, 2.0], mask=[True, False]) * u.m
+        xp = mq.__array_namespace__()
+
+        # The mask of empty_like is not initialized, as its data.
+        assert type(xp.empty_like(mq)) is type(mq)
+
+        for result in [
+            xp.zeros_like(mq),
+            xp.ones_like(mq),
+            xp.full_like(mq, 3.0 * u.cm),
+            xp.full_like(mq, 0),
+        ]:
+            assert type(result) is type(mq)
+            assert result.unit == u.m
+            assert_array_equal(result.mask, [False, False])
+
+        assert_array_equal(xp.full_like(mq, 3.0 * u.cm).unmasked.value, [0.03, 0.03])
+
 
 class TestMaskedLongitudeMethods(TestMaskedArrayMethods, LongitudeSetup):
     test_sum_hash = TestMaskedQuantityMethods.test_sum_hash

@@ -1823,6 +1823,14 @@ class TestCreation:
         assert result.dtype == xp.bool
         assert_array_equal(to_numpy(result.value), [True, True])
 
+    def test_full_with_numpy_fill_value(self, xp, ns):
+        # Quantities with numpy values, as for physical constants.
+        a = q(xp, [1.0, 2.0], u.m)
+        fill = Quantity(3.0, u.m)
+
+        assert_quantity(ns.full(2, fill), [3.0, 3.0], u.m, xp)
+        assert_quantity(ns.full_like(a, fill), [3.0, 3.0], u.m, xp)
+
     def test_like(self, xp, ns):
         a = q(xp, [1.0, 2.0], u.km)
 
