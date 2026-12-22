@@ -1001,6 +1001,22 @@ def test_compare_with_none():
     assert u.m != None
 
 
+def test_compare_units_of_different_physical_types():
+    assert u.m / u.s != u.m
+    assert u.s != u.dimensionless_unscaled
+    assert u.percent != u.dimensionless_unscaled
+    assert u.m / u.m == u.dimensionless_unscaled
+
+
+def test_compare_irreducible_units_with_the_same_name():
+    foo = u.def_unit("foo")
+    other_foo = u.def_unit("foo")
+
+    assert foo._physical_type_id == other_foo._physical_type_id
+    assert foo != other_foo
+    assert foo == foo
+
+
 def test_sanitize_power_detect_fraction():
     frac = utils.sanitize_power(1.1666666666666665)
     assert isinstance(frac, Fraction)
